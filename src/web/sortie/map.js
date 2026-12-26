@@ -4,7 +4,9 @@ function installVisitReview({desk,travel,reset,releaseKeys}){
   const panel=document.createElement('div')
   panel.id='rally'
   document.body.append(panel)
-  let pending=null,frame=null,receipt=null
+  let pending=null,frame=null,receipt=null,run=null
+  const layout=new URLSearchParams(location.search).get('layout')==='lane'?'lane':'kiyosu'
+  const storageKey=def.id+'@'+def.version+':'+layout
   const site=id=>desk.roster[id-1]
   function button(label,run){
     const b=document.createElement('button')
@@ -18,9 +20,11 @@ function installVisitReview({desk,travel,reset,releaseKeys}){
   }
   function choose(){
     pending=null
-    label('演义试战')
+    label(layout==='lane'?'丁字街':'直街')
+    button(layout==='lane'?'换直街':'换丁字街',()=>location.search=layout==='lane'?'':'?layout=lane')
     for(const [key,r] of Object.entries(def.roles))button(r.name+'　·　'+site(r.site).name,()=>{
       receipt=null
+      try{sessionStorage.removeItem(storageKey)}catch{}
       pending=key
       if(travel.arrived===r.site){arrive(site(r.site));return}
       const order=travel.go(null,site(r.site))
@@ -46,7 +50,8 @@ function installVisitReview({desk,travel,reset,releaseKeys}){
     releaseKeys()
     desk.suspended=true;travel.stopClock()
     frame=document.createElement('iframe')
-    frame.src='./sortie.html?role='+role
+    run=crypto.randomUUID()
+    frame.src='./sortie.html?role='+role+'&layout='+layout+'&run='+run
     frame.title=def.title
     frame.onload=()=>frame?.contentWindow.focus()
     $('interior').append(frame);$('interior').hidden=false;$('leave').hidden=true
@@ -58,7 +63,11 @@ function installVisitReview({desk,travel,reset,releaseKeys}){
     $('interior').hidden=true;panel.hidden=false
     if(!result){arrive(site(def.roles[role].site));reset(9,site(def.roles[role].site));return}
     const finish=site(result.site)
-    receipt={...result,...def.outcomes[result.code]}
+    receipt={...result,...def.outcomes[result.code],run,layout}
+    if(run)try{sessionStorage.setItem(storageKey,JSON.stringify(receipt))}catch{}
+    present(role,finish)
+  }
+  function present(role,finish){
     pending=null
     const target=travel.landing(finish)
     travel.resume({...target,id:finish.id})
@@ -75,6 +84,7 @@ function installVisitReview({desk,travel,reset,releaseKeys}){
   }
   window.addEventListener('message',event=>{
     if(!frame||event.source!==frame.contentWindow||event.data?.kind!=='rally:exit')return
+    if(event.data.run!==run||receipt?.run===run)return
     const r=event.data.result
     if(r&&(r.role!==pending||r.key!==def.id+'@'+def.version||!Object.hasOwn(def.outcomes,r.code)||![81,206].includes(r.site)))return
     exit(r)
@@ -94,5 +104,11 @@ function installVisitReview({desk,travel,reset,releaseKeys}){
     }
     previous()
   }
-  choose()
+  let saved
+  try{saved=JSON.parse(sessionStorage.getItem(storageKey))}catch{}
+  if(saved?.layout===layout&&saved.key===def.id+'@'+def.version&&Object.hasOwn(def.roles,saved.role)&&
+      Object.hasOwn(def.outcomes,saved.code)&&[81,206].includes(saved.site)){
+    receipt={...saved,...def.outcomes[saved.code]}
+    present(saved.role,site(saved.site))
+  }else choose()
 }

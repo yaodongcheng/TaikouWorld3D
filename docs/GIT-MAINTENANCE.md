@@ -8,7 +8,7 @@
 
 生涯评审图路径由环境变量 `TAIKOU_CAREER_ART` 或游戏根下的 `.local/career-art.txt` 指定，两者都没有时使用 `.local/career-art/`。这些路径只在本机配置。
 
-1. 在游戏根目录执行 `npm ci --offline --ignore-scripts --no-audit --no-fund` 和 `npm run test:core`。主工程当前锁定 Astra 0.15.0 和资源工具 1.1.0。三个实验入口保留各自的锁文件。[自动检查](../.github/workflows/core.yml) 仅检查不依赖外部资产的规则。
+1. 在游戏根目录执行 `npm ci --offline --ignore-scripts --no-audit --no-fund` 和 `npm run test:core`。主工程当前锁定 Astra 0.17.1 和资源工具 1.1.0。核心测试显式使用无素材夹具。真实街区另按 [Astra 建筑恢复](file:///D:/Astra/docs/settlement.md) 从受控备份恢复 architecture.lock.json 的两项依赖，执行 `npm run test:town`。三个实验入口保留各自的锁文件。[自动检查](../.github/workflows/core.yml) 仅检查不依赖外部资产的规则。
 2. 有授权的工作站可从自己的备份按原相对路径恢复本机输入。城镇图录需要 `assets/town/catalog.json`、缩览及 `assets/materials/`。沙盘需要 `assets/world/` 下的地名与路线数据、地表和海图，以及 `docs/worldmap/settlements-1560.csv`。生涯预览还需要 `src/web/career/text.json`、`book-ja.json` 和 `assets/career/washi.webp`。截图、资料及本机索引分别留在原目录和 `docs/.local/`。
 3. [实验场恢复说明](../labs/README.md) 对应 `labs/inputs.json`、道馆与动作来源。恢复 `labs/elements/atlases/` 的图片、原本机转换结果和资源目录后，核对 `resources.lock.json` 的指纹。锁文件不能还原实体。先核对依赖，避免覆盖现有输入。
 4. 完整游戏检查继续执行 [README](../README.md#构建与验收) 的候选与独立验收流程。下文原始盘点的数字和忽略草案只描述首次迁移前的情况，实际以 [.gitignore](../.gitignore)、[labs 白名单](../labs/.gitignore) 与对应入口的锁文件为准。

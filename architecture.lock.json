@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "resources": [
+    {
+      "id": "architecture/jp-sengoku/machiya",
+      "version": "1.0.0",
+      "sha256": "7227c86fb6ce02ac6579bc6d0ca15f7e0fc48e490ae8f0bac90d42502065fbce",
+      "metadata": "ecdfaf800eebd1ef64c62a8120260f5e34107dde93d87015eae5b9d2407557dc",
+      "deps": [
+        "materials/jp-sengoku/finishes"
+      ]
+    },
+    {
+      "id": "materials/jp-sengoku/finishes",
+      "version": "1.0.0",
+      "sha256": "253978276146b367e3f92c547c80a0f4a4f456f4754edefae04554e96d689168",
+      "metadata": "8d6c7e394900bca36035e3bf36eb6760181d1fdc35f37dc8306532d3d1783cd0",
+      "deps": []
+    }
+  ]
+}

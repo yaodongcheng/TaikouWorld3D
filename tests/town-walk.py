@@ -5,6 +5,7 @@ import os,shutil,sys
 if not __debug__: raise RuntimeError('Run without -O so route checks remain enabled')
 waterfront='--banks' in sys.argv
 combat='--roles' in sys.argv
+lane='--lane' in sys.argv
 courts='--courts' in sys.argv
 if sum([combat,waterfront,courts])>1: raise ValueError('Run separate passes for --roles, --courts and --banks')
 dest=Path(tempfile.mkdtemp(prefix='taikou-streets-'))
@@ -59,14 +60,95 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
     if ev(expr):return
     time.sleep(.05)
    raise AssertionError((expr,ev("document.body.innerText.slice(-300)")))
+  if '--campaign' in sys.argv:
+   c('Page.enable')
+   c('Network.enable')
+   c('Network.emulateNetworkConditions',offline=True,latency=0,downloadThroughput=0,uploadThroughput=0)
+   # Only the offline pair is present in the clean candidate directory.
+   offline=profile/'standalone'
+   offline.mkdir()
+   for name in ['sortie-world.html','sortie.html']:
+    shutil.copyfile(root/name,offline/name)
+   panel="document.querySelector('#rally')?.innerText"
+   def click(text):
+    js="Array.from(document.querySelectorAll('#rally button')).find(b=>b.textContent.includes("+json.dumps(text)+"))"
+    wait_for("!!"+js,55)
+    ev(js+'.click()')
+   for layout in ('kiyosu','lane'):
+    c('Page.navigate',url=(offline/'sortie-world.html').as_uri()+'?layout='+layout)
+    wait_for("location.search==='?layout="+layout+"' && document.querySelector('#rally')?.innerText.includes('信长')",55)
+    click('信长')
+    click('进入战场')
+    time.sleep(1.8)
+    def child():
+     tree=c('Page.getFrameTree')['frameTree']
+     return next((t['frame']['id'] for t in tree.get('childFrames',[]) if 'sortie.html?' in t['frame']['url']),None)
+    frame=child()
+    assert frame,(ev(panel),ev("document.querySelector('iframe')?.src"))
+    def context():return c('Page.createIsolatedWorld',frameId=frame,worldName='read-preview')['executionContextId']
+    ctx=context()
+    def sub(expr):
+     return c('Runtime.evaluate',expression=expr,contextId=ctx,returnByValue=True)['result'].get('value')
+    def until(expr,n=450):
+     for _ in range(n):
+      if sub(expr):return
+      time.sleep(.1)
+     raise AssertionError(sub('document.body.innerText.slice(-400)'))
+    until("document.querySelector('#wait')?.hidden")
+    assert 'layout='+layout in sub("location.search")
+    ev("document.querySelector('#interior iframe').contentWindow.focus()")
+    press('KeyE')
+    until("document.querySelector('#time').textContent.includes('88 秒')")
+    sub('location.reload()')
+    time.sleep(2)
+    ctx=context()
+    until("document.querySelector('#wait')?.hidden")
+    assert '90 秒' not in sub("document.querySelector('#time').textContent")
+    ev("document.querySelector('#interior iframe').contentWindow.focus()")
+    press('KeyE')
+    until("!document.querySelector('#result').hidden")
+    assert '本职达成' in sub("document.querySelector('#report').textContent")
+    sub("document.querySelector('#result .home').click()")
+    wait_for(panel+".includes('军报送达')")
+    receipt="sessionStorage.getItem('kiyosu.rally@1:"+layout+"')"
+    before=ev(receipt)
+    assert json.loads(before)['achieved'] and json.loads(before)['layout']==layout
+    c('Page.reload')
+    time.sleep(1)
+    wait_for("document.querySelector('#rally')?.innerText.includes('军报送达')",55)
+    assert before==ev(receipt) and ev("document.querySelectorAll('#rally p').length")==1
+    click('随先队')
+    wait_for(panel+".includes('先队抵达鸣海')",65)
+    print(layout,'battle reload, single receipt and arrival at 82 passed',flush=True)
+   ws.close()
+   sys.exit(0)
   if combat:
    for role in ['runner','warden','hunter','lord']:
-    query='?role='+role
+    query='?role='+role+('&layout=lane&sample=1' if lane else '')
     c('Page.navigate',url=(root/'sortie.html').as_uri()+query)
     wait_for("location.search==='"+query+"' && document.querySelector('#wait')?.hidden")
     time.sleep(.7)
     shot('water-'+role)
-    if role=='lord':
+    if lane:
+     sample="JSON.parse(document.querySelector('#game').dataset.sample)"
+     def until(check):wait_for("((a)=>"+check+")("+sample+")",22)
+     until('a.gate===16')
+     if role=='lord':press('KeyE')
+     else:
+      key('ShiftLeft')
+      if role!='runner':key('KeyJ')
+      if role=='hunter':
+       key('KeyD');until('a.x<=2.7');key('KeyD','keyUp')
+       until("a.owner==='hunter'")
+       key('KeyW');key('KeyD');until('a.x<=.5');key('KeyD','keyUp')
+      elif role=='runner':
+       key('KeyD');key('KeyW');until('a.x>=3.93');key('KeyD','keyUp')
+       until('a.y>=-2');key('KeyA');until('a.x<=.3');key('KeyA','keyUp')
+      else:
+       key('KeyE');key('KeyW')
+       until('a.y<6');key('KeyA');until('a.x>=3.91');key('KeyA','keyUp')
+       until('a.y<-7.5');key('KeyW','keyUp')
+    elif role=='lord':
      press('KeyE')
     elif role=='hunter':
      for k in ['ShiftLeft','KeyJ','KeyD']:key(k)
@@ -86,8 +168,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
     shots['water-'+role+'-end']['report']=result
     assert '本职达成' in result and ('军报失守' if role=='hunter' else '军报送达') in result
     for k in ['ShiftLeft','KeyE','KeyJ','KeyW','KeyD']:key(k,'keyUp')
-  for name in ([] if combat else ['kiyosu'] if waterfront else ['valley','kiyosu']):
-   c('Page.navigate',url=(root/'sortie.html').as_uri()+'?sample=1&walk='+name)
+  for name in ([] if combat else ['kiyosu'] if waterfront or lane else ['valley','kiyosu']):
+   c('Page.navigate',url=(root/'sortie.html').as_uri()+'?sample=1&walk='+name+('&layout=lane' if lane else ''))
 
    def state():
     return ev("document.querySelector('#game')?.dataset.sample?JSON.parse(document.querySelector('#game').dataset.sample):null")
@@ -108,7 +190,26 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
     print(name,k,j,state(),flush=True)
     assert j<899
    shot(name+'-road')
-   if courts:
+   if lane:
+    assert state()['gate']==16
+    move('KeyW','y',-14.96)
+    drag(314,-15);shot('lane-shop')
+    move('KeyW','x',2.32)
+    drag(0,-100);shot('lane-tiles')
+    drag(0,245);shot('lane-plinth')
+    drag(0,-130)
+    move('KeyW','x',7.4);shot('lane-interior')
+    move('KeyW','x',12.91)
+    drag(-314);shot('lane-court')
+    move('KeyW','y',-5.12)
+    move('KeyA','x',4.24);shot('lane-east')
+    press('KeyT');shot('lane-plan');press('KeyT')
+    move('KeyW','y',1.1);move('KeyA','x',.1)
+    move('KeyW','y',10)
+    shot('lane-gate')
+    move('KeyW','y',18.5)
+    assert state()['y']>16
+   elif courts:
     east=name=='kiyosu'
     sign=1 if east else -1
     def capture(s):shot(name+'-'+s)

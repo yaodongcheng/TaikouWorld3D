@@ -4,7 +4,35 @@
 
 [项目进度](../PROGRESS.md) · [清洲急递](PLAYABLE-EVENTS.md) · [Astra 城镇地编研究](file:///D:/Astra/docs/town-study.md) · [引擎分工](file:///D:/Astra/docs/engine-plan.md)
 
-## 给 Astra 的任务
+## 2026-12-26 接收记录
+
+按[项目进度](../PROGRESS.md)，清洲急递已废弃。下文的旧场景只用于验证迁移，结局、战斗与沙盘测试不代表产品排期。游戏的战役、角色、历史布点和胜负条件留在原仓。
+
+- 接收前核对并归档 83254f572f4b 的 23 个源码输入及 0804cdcef6c6 的 75 项引用。源码备份在同级 Backups/Taikou3d-town-83254f572f4b 与 Backups/Astra-migration-01a2affe。此后游戏的 Git 源码基线已改为 cf1b080。旧工程、只读研究资料和旧包均保留。
+- Astra 本地 e5a7792、fe5fbad。主工程用 vendor/astra-engine-0.17.1.tgz，53830 字节，SHA-256 `603091d2917b53f860562bb6415cdc7c850f6b0ed337e6a5e3d928d0ba57028d`。0.17.0 试包留本机。三个 labs 的运行时未升级。开发工具 1.1.0。新增入口 @astra/engine/settlement 处理坐标、分地、填高、房间和院界、插槽及门两侧的碰撞与视线。plan.mjs 设定布点、手工覆盖与用途，machiya.mjs 和 courts.mjs 保留 Three 批次绘制。
+- architecture.lock.json 锁町屋配方与材质色值 1.0.0。原始对象 1373 字节，含清单交付 2052 字节，备份含索引 2654 字节。游戏沿用原本机工艺图集和地面贴图，公共候选不含这些输入。可替换格栅与下屋，门前土间、作业院和后巷连通。丁字街用临街切分增加横屋和西排地块，桥不动，城门从 y=15 移到 16。存档核对版本、种子、实例与构件引用。旧战斗试验只验证同标签页会话恢复。
+- 本地页面 sortie.html 从 4854108 到 4877815 字节，sortie-world.html 从 147367903 到 147369071 字节。两条路线在同一个页面中。旧图录 candidate/index.html 重建前后均为 13905677 字节，相同 SHA-256，独立 QC 的 156 个视图仍因画面误差阻塞，未发布。
+- [带材质实走图册](../.local/kiyosu-017/index.html) 共 12 景，含页面 1440867 字节。[计量与备份恢复](file:///D:/Astra/docs/settlement.md)。已验证的是参数化近景和实走，未验收洛东品质等同、显存峰值、几何分簇分页或其他设备。原实现及备份保留。
+
+从游戏根执行下列命令。纯源码核心测试显式选择合成构件夹具，真实版本检查与构建必须能读取按锁恢复的内容及本机输入。失配时恢复配套的引擎包、内容锁、构建表和游戏适配器，不能只退一个包或覆盖原件。
+
+```powershell
+npm run test:core
+npm run test:town
+node tools/measure-town.mjs
+npm run build -- --sortie
+python -B tests/town-walk.py
+python -B tests/town-walk.py --courts
+python -B tests/town-walk.py --banks
+python -B tests/town-walk.py --roles
+python -B tests/town-walk.py --lane
+python -B tests/town-walk.py --lane --roles
+python -B tests/town-walk.py --campaign
+```
+
+其中 --campaign 把两页复制到空临时目录并断网，分别验证旧试验的读档、沙盘回写和到达 82。生成图册用 `python -B tools/street-review.py 默认截图目录 院落截图目录 丁字街截图目录`，只创建新目录。
+
+## 接收前任务与原验收要求
 
 先按 [Astra 完整任务书](file:///D:/Astra/docs/resource-library.md) 处理 Git 范围、内容版本与依赖。多个街区共用构件和材质时，以相同资源引用和不同实例变换表达，独立交付按选用依赖去重。
 

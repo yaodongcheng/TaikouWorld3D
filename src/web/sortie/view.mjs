@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {createFixedClock} from '@astra/engine/simulation'
 import {createViewRig} from '@astra/engine/controls'
-import {createBattle,step,dist,visible,blocked,walkStep} from './rules.mjs'
-import {buildings,walk,inValley,well,floorHeight} from '../towns/plan.mjs'
+import {createBattle,gatePortal,saveBattle,loadBattle,step,dist,visible,blocked,walkStep} from './rules.mjs'
+import {buildings,walk,inValley,well,floorHeight,lane} from '../towns/plan.mjs'
 import {quarter} from './quarter.mjs'
 import {moat} from '../towns/ground.mjs'
 const $=id=>document.getElementById(id),def=JSON.parse($('data').textContent)
@@ -15,7 +15,7 @@ const loader=new T.TextureLoader()
 const [craft,...ground]=await Promise.all([$('surface').src,...JSON.parse($('ground').textContent)].map(url=>loader.loadAsync(url)))
 const {gate,tower,cutaway,water}=quarter(scene,craft,ground,renderer)
 const touring=inValley||walk==='kiyosu'
-const sample=touring&&new URLSearchParams(location.search).has('sample')
+const sample=new URLSearchParams(location.search).has('sample')
 // Include both the reflected scene and the main pass in survey counts.
 if(sample)renderer.info.autoReset=false
 const intervals=[]
@@ -97,7 +97,19 @@ const draw=(touring?def.actors.slice(0,1):def.actors).map(([id,side])=>figure({i
 const seal=new T.Mesh(new T.OctahedronGeometry(.33),new T.MeshBasicMaterial({color:0xffca53}));scene.add(seal)
 const embedded=window.parent!==window
 const locked=new URLSearchParams(location.search).get('role')
-const home=()=>{if(embedded)parent.postMessage({kind:'rally:exit',result:w.result},'*');else $('roles').hidden=false}
+const run=new URLSearchParams(location.search).get('run')
+const slot='kiyosu-battle:'+run
+let leaving=false
+const home=()=>{
+  if(embedded){
+    leaving=true
+    if(run)try{sessionStorage.removeItem(slot)}catch{}
+    parent.postMessage({kind:'rally:exit',run,result:w.result},'*')
+  }else $('roles').hidden=false
+}
+addEventListener('pagehide',()=>{
+  if(run&&!leaving&&playing&&!touring)try{sessionStorage.setItem(slot,saveBattle(w))}catch{}
+})
 function init(key,start){
   role=key;playing=start;paused=!start;ready=false
   if(touring){
@@ -137,10 +149,12 @@ $('resume').onclick=toggle
 for(const b of document.querySelectorAll('.again'))b.onclick=()=>init(role,true)
 for(const b of document.querySelectorAll('.home')){
   b.textContent=embedded?'返回沙盘':'另选人物'
-  b.onclick=()=>touring?location.assign(location.href.split('?')[0]):embedded?home():init('runner',false)
+  b.onclick=()=>touring?location.assign(location.href.split('?')[0]+(lane?'?layout=lane':'')):embedded?home():init('runner',false)
   if(touring)b.textContent='返回选人'
 }
-for(const key of ['kiyosu','valley'])$(key).onclick=()=>location.search='?walk='+key
+$('layout').textContent=lane?'当前丁字街 · 换直街':'当前直街 · 换丁字街'
+$('layout').onclick=()=>location.search=lane?'':'?layout=lane'
+for(const key of ['kiyosu','valley'])$(key).onclick=()=>location.search='?walk='+key+(lane&&key==='kiyosu'?'&layout=lane':'')
 $('look').onclick=()=>rig.setMode(rig.mode==='follow'?'overhead':'follow')
 $('stop').onclick=toggle
 onkeydown=e=>{
@@ -191,7 +205,7 @@ function radar(){
   if(!inValley){
     ctx.fillStyle='#2e5b67';ctx.fillRect(0,105-3*moat.north,144,(moat.north-moat.south)*3)
     ctx.fillStyle='#c3af7c';ctx.fillRect(72-3*moat.deckHalf,75-1.5*moat.span,6*moat.deckHalf,3*moat.span)
-    ctx.fillStyle=w.gate?'#4f8c75':'#963923';ctx.fillRect(64,59,16,4)
+    ctx.fillStyle=w.gate?'#4f8c75':'#963923';ctx.fillRect(64,104-3*moat.gate,16,4)
   }
   ctx.fillStyle='#88714b'
   for(const h of buildings)ctx.fillRect(72+3*(h.x-h.w/2),105-3*(h.y+h.d/2),3*h.w,3*h.d)
@@ -209,7 +223,7 @@ function ui(){
   const a=w.player
   if(touring){radar();return}
   $('health').value=a.hp/a.max
-  $('time').textContent=(a.y>=15?'清洲城':a.y>=7?'堀桥':'清洲町')+'　'+Math.max(0,Math.ceil(def.limit-w.t))+' 秒'
+  $('time').textContent=(gatePortal.beyond(a.x,a.y)?'清洲城':a.y>=moat.south?'堀桥':'清洲町')+'　'+Math.max(0,Math.ceil(def.limit-w.t))+' 秒'
   $('cue').textContent=!ready?(role==='lord'?'E　发令出援 · 开始':role==='warden'?'E　开门接应 · 开始':'移动或按空格开始'):
     !a.hp?'负伤倒下　·　余众仍在行动':w.until>w.t?w.notice:
     role==='warden'&&!w.gate&&dist(a,w.at.gate)<3?'E　升起门闸':role==='lord'&&!w.call?'E　传令近卫出桥':
@@ -239,7 +253,7 @@ function frame(now){
     cutaway(a,camera.position,rig.mode==='overhead',touring&&eyeLevel&&rig.mode==='follow')
   }
   gate.visible=!w.gate
-  tower.visible=rig.mode!=='overhead'||Math.abs(a.x)>5||Math.abs(a.y-15)>5
+  tower.visible=rig.mode!=='overhead'||Math.abs(a.x)>5||Math.abs(a.y-moat.gate)>5
   seal.visible=!!w.dropped
   if(w.dropped)seal.position.set(w.dropped.x,floorHeight(w.dropped.x,w.dropped.y)+.56,-w.dropped.y)
   w.units.forEach((u,i)=>draw[i](u))
@@ -250,12 +264,21 @@ function frame(now){
   if(sample){
     if(intervals.length>600)intervals.shift()
     const {calls,triangles}=renderer.info.render
-    $('game').dataset.sample=JSON.stringify({x:a.x,y:a.y,view:rig.mode,yaw:rig.yaw,
+    $('game').dataset.sample=JSON.stringify({gate:moat.gate,open:w.gate,owner:w.owner,x:a.x,y:a.y,view:rig.mode,yaw:rig.yaw,
       eye:camera.position.toArray(),calls,triangles,ms:intervals.at(-1),frames:renderer.info.render.frame})
   }
   requestAnimationFrame(frame)
 }
 init(!touring&&locked&&Object.hasOwn(def.roles,locked)?locked:'runner',touring||!!locked)
+if(run&&!touring&&locked){
+  let saved
+  try{saved=sessionStorage.getItem(slot)}catch{}
+  if(saved){
+    const restored=loadBattle(def,saved)
+    if(restored.role!==locked)throw Error('存档身份不匹配')
+    w=restored
+  }
+}
 if(sample)window.streetTimes=()=>intervals.slice()
 $('wait').hidden=true
 requestAnimationFrame(frame)

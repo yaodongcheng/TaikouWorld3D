@@ -2,10 +2,12 @@ import {createHeightField} from '@astra/engine/terrain'
 
 // Metres in the same east/north frame as the parcels. The river bed and the
 // bridge deck are separate elevations. The gate is on the far bank.
+const params=new URLSearchParams(globalThis.location?.search)
+export const gateShift=params.get('walk')!=='valley'&&params.get('layout')==='lane'?1:0
 export const moat=Object.freeze({
   south:7,north:13,level:-.46,bed:-1.68,span:6.4,
   deckHalf:2.84,railX:2.69,postHalf:.092,deckTop:.12,boards:27,
-  gate:15,gateHalf:2.215,wallBack:16.55
+  gate:15+gateShift,gateHalf:2.215,wallBack:16.55+gateShift,wallFront:13+gateShift
 })
 const ramp=(v,a,b)=>{
   const t=Math.min(1,Math.max(0,(v-a)/(b-a)))
@@ -42,8 +44,8 @@ export function moatBarriers(){
     const lip=m.railX-m.postHalf
     // Conservative shoulder along the actual wooden handrail and gate posts.
     blocks.push({x:s*(32+lip)/2,y:10,w:32-lip,d:m.span,low:true})
-    blocks.push({x:s*(32+m.gateHalf)/2,y:(m.wallBack+m.north)/2,
-      w:32-m.gateHalf,d:m.wallBack-m.north})
+    blocks.push({x:s*(32+m.gateHalf)/2,y:(m.wallBack+m.wallFront)/2,
+      w:32-m.gateHalf,d:m.wallBack-m.wallFront})
   }
   return blocks
 }

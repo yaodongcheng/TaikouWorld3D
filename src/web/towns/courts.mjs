@@ -138,10 +138,13 @@ function gutter(lot,g,rand){
   for(const sign of [-1,1]){
     b(0,-.082,v+sign*(t+.018),span+.17,.204,.061,ash,0,1)
     b(sign*(span/2-.014),-.051,v,.075,.143,throat+.07,ash)
-    const count=Math.ceil(span/.71)
+    const curb=lot.parts.drain
+    const count=Math.ceil(span/curb.shape.pitch)
     for(let i=0;i<count;i++){
       const u=(i+.5)*span/count-span/2
       b(u,-.042,v+sign*(t+.051),span/count-.009,.16+rand()*.032,.122,rand()<.45?old:ash,0,1)
+      if(Math.abs(u-lot.offset)>planks/2+.21)
+        b(u,.014,v+sign*(t+.145),span/count-.014,.04+rand()*.011,.133,curb.tone,0,2)
       if(Math.abs(u-lot.offset)>planks/2+.085)b(u,.027,v+sign*(t+.12),.065,.111,.063,dark)
     }
   }
@@ -161,7 +164,7 @@ function screen(g,a,rand){
   const {u,v,width,depth}=a,side=a.kind==='return',span=side?depth:width
   const strip=(x,y,z,w,h,d,tone,skin=1)=>side?
     g.board(u+z,y,v+x,d,h,w,tone,0,skin):g.board(u+x,y,v+z,w,h,d,tone,0,skin)
-  const n=Math.ceil(span/.156),bays=Math.max(1,Math.round(span/1.5))
+  const n=Math.ceil(span/(a.pitch??.156)),bays=Math.max(1,Math.round(span/1.5))
   for(let i=0;i<n;i++){
     const x=span*((i+.5)/n-.5)
     const h=1.66+rand()*.09
@@ -213,7 +216,7 @@ export function streetEdge(lot,g,rand){
   const b=g.board
   for(const a of lot.fittings){
     const {kind,u,v,width:w}=a
-    if(kind==='paling'||kind==='return')screen(g,a,rand)
+    if(kind==='paling'||kind==='return')screen(g,kind==='paling'?{...a,pitch:lot.parts.yard.shape.pitch}:a,rand)
     if(kind==='airer')drying(g,a,rand)
     if(kind==='cistern'){
       // Staved well curb with crossed square timbers, rope and a drawing pail.

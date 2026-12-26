@@ -3,6 +3,7 @@ import {createRandom} from '@astra/engine/simulation'
 import {crossing,reflectingWater,outerWard} from '../towns/moat.mjs'
 import {groundMaterial,greenery,terrainGeometry} from '../towns/yard.mjs'
 import {buildings,inValley,well,land,drains,inside,houses,trees} from '../towns/plan.mjs'
+import {gateShift,moat} from '../towns/ground.mjs'
 import {townscape} from '../towns/machiya.mjs'
 
 // Local metres. Game north = -Z. This is an original compressed rehearsal area.
@@ -132,10 +133,12 @@ export function quarter(scene,atlas,ground,renderer){
     box(x+.37,z,h-.79,.34,.07,.34,slip,0,0,pi/4)
     box(x+.37,z,h-.79,.16,.08,.16,s,0,0,pi/4)
   }
+  const wall=new Map()
   const cutaway=townscape(scene,atlas)
   const water=inValley?null:reflectingWater(scene,renderer)
   if(!inValley){
     crossing(scene,ground[3],atlas,{box,wood,ball,post,part})
+    batches=wall
     outerWard({box,part,wood,lime,ball,post,roof,banner})
     batches=upper
     box(0,-15,4.27,6.7,3.64,.53,brown)
@@ -183,9 +186,11 @@ export function quarter(scene,atlas,ground,renderer){
   roof(wx,wz,2.91,2.72,2.21,.55)
   batches=street
   greenery(scene,atlas)
-  const tower=new T.Group();scene.add(tower)
+  const tower=new T.Group(),ward=new T.Group()
+  tower.position.z=ward.position.z=-gateShift
+  scene.add(tower,ward)
   const wellGroup=new T.Group();wellGroup.position.y=land.groundAt(wx,-wz);scene.add(wellGroup)
-  for(const [batch,parent] of [[street,scene],[upper,tower],[wellParts,wellGroup]])for(const [k,instances] of batch){
+  for(const [batch,parent] of [[street,scene],[upper,tower],[wall,ward],[wellParts,wellGroup]])for(const [k,instances] of batch){
     const o=new T.InstancedMesh(geo[Math.floor(k/10)],materials[k%10],instances.length)
     instances.forEach(([m,c],i)=>{o.setMatrixAt(i,m);o.setColorAt(i,c)})
     o.castShadow=o.receiveShadow=true;parent.add(o)
@@ -193,11 +198,11 @@ export function quarter(scene,atlas,ground,renderer){
   const gate=new T.Group();scene.add(gate)
   for(let i=-8;i<=8;i++){
     const board=new T.Mesh(new T.BoxGeometry(.281,3.68,.35),materials[1])
-    board.position.set(i*.285,1.84,-15);board.castShadow=true;gate.add(board)
+    board.position.set(i*.285,1.84,-moat.gate);board.castShadow=true;gate.add(board)
   }
   for(const y of [.42,1.65,3.22]){
     const strap=new T.Mesh(new T.BoxGeometry(4.9,.25,.43),new T.MeshLambertMaterial({color:ink}))
-    strap.position.set(0,y,-15);gate.add(strap)
+    strap.position.set(0,y,-moat.gate);gate.add(strap)
   }
   return {gate,tower,cutaway,water}
 }

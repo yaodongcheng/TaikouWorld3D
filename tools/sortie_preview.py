@@ -1,6 +1,7 @@
 """Build a separate local event review without changing the Town delivery."""
 import json
 import hashlib
+import subprocess
 from world_preview import page, uri, write_preview
 from kiyosu_preview import scene_modules
 
@@ -15,7 +16,7 @@ def build_sortie(root):
         return (web/name).read_text('utf8')
     event = read('kiyosu.json')
     json.loads(event)
-    modules = scene_modules(root, ('controls', 'navigation', 'simulation','terrain','webgl','water'))
+    modules = scene_modules(root, ('controls', 'navigation', 'simulation','terrain','webgl','water','settlement'))
     mirror = (root/'labs/elements/node_modules/three/examples/jsm/objects/Reflector.js').read_bytes()
     if hashlib.sha256(mirror).hexdigest()!='b5240b9cc39185ea5a9dfabad87631e4ff0e4555838c630e1bd56518ec8c3162':
         raise ValueError('Unexpected Three r188 Reflector')
@@ -28,7 +29,11 @@ def build_sortie(root):
     ground = [library[name][slot] for name,slot in [('brown_mud_03','color'),('brown_mud_03','normal'),
               ('forest_ground_04','color'),('rock_wall_03','color')]]
     towns=('plan','machiya','yard','ground','moat','courts')
+    recipe = subprocess.check_output(['node','--input-type=module','-e',
+        "import {kit} from './src/web/towns/style.mjs';process.stdout.write(JSON.stringify(kit))"],cwd=root)
+    modules['towns/style'] = 'export const kit='+json.dumps(json.loads(recipe),separators=(',',':'))
     def resolve(source, prefix):
+        source=source.replace("from '#machiya'", "from 'towns/style'")
         for item in towns:
             source=source.replace(f"from '{prefix}{item}.mjs'", f"from 'towns/{item}'")
         return source

@@ -63,11 +63,29 @@ function carpentry(material,rand){
 const old=0x998778,oak=0xd5b998,soot=0x5b504a,chalk=0xfff4d7,grey=0x81776b
 const pi=Math.PI
 
+// Half-round courses and a stepped disc at the eave. All faces use the craft atlas.
+function tileRun(frame,x,height,z,angle,length,radius,tone){
+  const tint=new T.Color(tone),si=Math.sin(angle),co=Math.cos(angle)
+  function point(i,d,r){
+    const a=i*pi/6,h=Math.sin(a)*r
+    return [x+Math.cos(a)*r,height+h*co-d*si,z+h*si+d*co]
+  }
+  const half=length/2
+  for(let i=0;i<6;i++)frame.face(point(i,-half,radius),point(i,half,radius),
+    point(i+1,half,radius),point(i+1,-half,radius),tint,[.01+i*.04,.02,.04,.435])
+  const profile=[[1,0],[1.22,.008],[1.24,.035],[1.04,.042],[.93,.033],[.65,.034],[.49,.045],[.01,.049]]
+  for(let j=1;j<profile.length;j++){
+    const [a,b]=profile[j-1],[c,d]=profile[j]
+    for(let i=0;i<12;i++)frame.face(point(i,half+b,radius*a),point(i+1,half+b,radius*a),
+      point(i+1,half+d,radius*c),point(i,half+d,radius*c),tint,[.12,.08,.035,.043],j===5?.48:.88)
+  }
+}
+
 function rafters(lot,frame,rand){
   const {height:h,width,depth,palette,slope,apron,type,bays}=lot
   const r=frame.board,span=width+.58,run=depth/2+.58
   const peak=h+run*slope,theta=Math.atan(slope),length=run/Math.cos(theta)
-  const tile=type==='hall'
+  const tile=!!lot.parts.ridge
   // Roof sheathing, projecting rafters, ridge caps and the transverse battens
   // retaining the shingle courses. The lower pent roof has a separate pitch.
   for(const sign of [-1,1]){
@@ -80,7 +98,11 @@ function rafters(lot,frame,rand){
     for(let j=0;j<strips;j++){
       const x=span*((j+.5)/strips-.5)
       plank(x,length/2,.05,span/strips-.006,length+.08*rand(),.047,palette)
-      if(tile)plank(x,length/2,.104,.064,length+.06,.078,grey)
+      if(tile){
+        const ay=peak-length/2*Math.sin(theta)+.086*Math.cos(theta)
+        const az=sign*(length/2*Math.cos(theta)+.086*Math.sin(theta))
+        tileRun(frame,x,ay,az,sign===1?theta:pi-theta,length+.06,.061,lot.parts.ridge.tone)
+      }
       if(j%2===0)plank(x,length/2,-.105,.084,length+.03,.14,oak,0)
     }
     for(let j=1;j<=7;j++){
@@ -99,6 +121,13 @@ function rafters(lot,frame,rand){
   }
   r(0,peak+.11,0,span+.29,.24,.36,soot)
   r(0,peak+.257,0,span+.37,.072,.424,old)
+  if(tile){
+    const {shape,tone,span:len,z}=lot.parts.ridge
+    const count=Math.ceil(len/shape.pitch)
+    for(let k=0;k<count;k++)r((k+.5)*len/count-len/2,z+.063,0,len/count-.005,.124,.375,tone,0,2)
+    for(const side of [-1,1])for(let j=0;j<4;j++)
+      r(side*(len/2-.116+.029*j),z+.111+.056*j,0,.268-.046*j,.073,.46-.083*j,tone,0,2)
+  }
   for(const sign of [-1,1]){
     const x=sign*width/2
     for(let j=0;j<14;j++){
@@ -112,13 +141,18 @@ function rafters(lot,frame,rand){
     }
   }
   if(apron>.5){
-    const d=apron+.25,a=.233,at=depth/2+apron/2,y=type==='residence'?3.96:2.66
+    const {shape,tone,v:at,z:y}=lot.parts.lower
+    const d=apron+.25,a=shape.angle
     r(0,y,at,width+.26,.081,d,old,a)
-    const count=bays*9
+    const count=Math.ceil((width+.26)/shape.pitch)
     for(let j=0;j<count;j++){
       const x=(width+.26)*((j+.5)/count-.5)
-      r(x,y+.065,at,(width+.26)/count-.007,.05,d+.05*rand(),palette,a,1)
-      if(j%2===0)r(x,y-.102,at,.073,.121,d,oak,a)
+      r(x,y+.065,at,(width+.26)/count-.007,.05,d+.05*rand(),shape.round?tone:palette,a,shape.round?2:1)
+      if(shape.round)tileRun(frame,x,y+.092,at,a,d+.073,shape.round,tone)
+      if(j%2===0){
+        r(x,y-.102,at,shape.rafter,.121,d+.07,oak,a)
+        r(x,y-.101-d*.115,at+d*.49,.101,.141,.095,old,a)
+      }
     }
     r(0,y-d*.115-.112,at+d*.48,width+.43,.127,.139,old)
   }
@@ -140,13 +174,19 @@ function shop(lot,g,rand,cover){
     for(let j=0;j<=3;j++)pillar(sign*half,f-j*depth/3)
     for(const y of [.14,1.56,2.25,h-.16])b(sign*half,y,0,.185,.142,depth+.22,oak)
   }
-  for(const [lo,hi] of rooms){
+  for(const [i,[lo,hi]] of rooms.entries()){
     const w=hi-lo,x=(lo+hi)/2
     if((type==='dyer'&&lo<0)||(type==='joiner'&&lo>0)){
       workshop(lot,g,cover,rand,pillar)
       continue
     }
+    const base=lot.parts['base'+i],count=Math.ceil(w/base.shape.pitch)
     b(x,.19,0,w,.38,depth,grey,0,2)
+    for(let row=0;row<2;row++)for(let j=0;j<count+row;j++){
+      const len=w/(count+row),cx=lo+(j+.5)*len
+      b(cx,.093+row*.186,f+.004,len-.013,.182,.147+rand()*.043,base.tone,0,2)
+      if(!row)b(cx,.053,f+.106,len-.018,.1,.026,soot,0,2)
+    }
     b(x,.432,0,w,.103,depth+.12,oak)
     if(gap){
       const side=lo< -half+.01?hi:lo,dir=side<0?1:-1
@@ -187,8 +227,12 @@ function shop(lot,g,rand,cover){
       for(const u of [.054,.37])g.vessel(x+u,1.104,f-.23,[[0,.057],[.032,.058],[.112,.141],[.123,.135],[.057,.071],[.05,0]],0xbb7851)
     }else{
       b(x,1.36,f-.067,w,1.85,.083,type==='store'?old:0x413936,0,1)
-      const n=Math.round(w/(type==='store'?.215:.108))
-      for(let k=0;k<n;k++)b(lo+(k+.5)*w/n,1.35,f+.032,type==='store'?w/n-.009:.038,1.76,.071,oak,0,1)
+      const panel=lot.parts['panel'+i],n=Math.round(w/(panel?.shape.pitch??.215))
+      for(let k=0;k<n;k++){
+        const u=lo+(k+.5)*w/n
+        b(u,1.35,f+.032,panel?.shape.rail??w/n-.009,1.76,.071,panel?.tone??oak,0,1)
+        if(panel?.ref==='slats')b(u,.709,f+.049,w/n-.013,.418,.066,old,0,1)
+      }
       for(const y of [.52,.93,1.81,2.17])b(x,y,f+.069,w,.077,.063,old)
     }
     for(const z of [-f,f])for(const y of [.46,2.24,h-.15])b(x,y,z,w+.14,.137,.21,oak)
@@ -218,11 +262,13 @@ function shop(lot,g,rand,cover){
     }
   }
   if(type==='dyer'||type==='inn'){
-    const hue=new T.Color(type==='dyer'?0xc5dcff:0xf6c6a0)
-    const n=type==='dyer'?Math.floor((half+offset-gap/2-.12)/.452):4,x=type==='dyer'?-half+.13:offset-gap/2
-    b(x+n*.226,2.35,f+.195,n*.452+.27,.073,.079,oak)
+    const {tone,u:x,v,z,shape}=lot.parts.cloth
+    const hue=new T.Color(type==='dyer'?tone:0xf6c6a0)
+    const n=type==='dyer'?Math.floor((half+offset-gap/2-.12)/shape.width):4
+    b(x+n*shape.width/2,z,v,n*shape.width+.27,.073,.079,oak)
+    for(const side of [x,x+n*shape.width])b(side,z+.094,v,.036,.223,.043,soot)
     for(let i=0;i<n;i++){
-      const u=x+i*.452,fall=.51+rand()*.16
+      const u=x+i*shape.width,fall=shape.drop+rand()*.16
       const pt=(a,t)=>[u+.44*a,2.33-fall*t,f+.21+(.045*Math.sin(2*pi*a)+.097*t*t)]
       for(let j=0;j<8;j++)g.face(pt(j/8,1),pt((j+1)/8,1),pt((j+1)/8,0),pt(j/8,0),
         hue,[.514+j*.057,.012,.056,.466],.88)
@@ -342,8 +388,9 @@ export function townscape(scene,atlas){
     }
     rafters(lot,top,rand)
     const group=new T.Group(),cover=top.mesh()
-    group.name=lot.id;group.position.set(lot.x,land.groundAt(lot.x,lot.y),-lot.y)
+    group.name=lot.id;group.position.set(lot.x,lot.base.level,-lot.y)
     group.rotation.y=Math.atan2(lot.s,lot.c)
+    if(lot.base.fill>.005)shell.board(0,-lot.base.fill/2,0,lot.width,lot.base.fill+.012,lot.depth,grey,0,2)
     group.add(shell.mesh(),cover);scene.add(group)
     roofs.push({lot,cover,base:group.position.y})
   }

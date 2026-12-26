@@ -1,4 +1,36 @@
-import {landscape} from './ground.mjs'
+import {landscape,gateShift,moat} from './ground.mjs'
+import {kit} from '#machiya'
+import {localBox,inside,partition,validateLots,connectParts,foundation,divideFrontage} from '@astra/engine/settlement'
+// The former transform and overlap implementations are retained for comparison.
+export {localBox,inside}
+export const seed=1560
+const query=new URLSearchParams(globalThis.location?.search)
+export const walk=query.get('walk')
+export const inValley=walk==='valley'
+export const lane=gateShift!==0
+export const land=landscape(inValley)
+export function fitParts(lot,replace={}){
+  const {width,depth,rooms,type,height,slope,apron,offset,gap,drain,yard}=lot
+  const sockets=[],choose={},f=depth/2
+  function add(id,type,ref,u,v,z,span,clearance=0){
+    sockets.push({id,type,u,v,z,span,clearance});choose[id]=ref
+  }
+  if(type!=='residence')for(const [i,[lo,hi]] of rooms.entries()){
+    if(type==='dyer'&&lo<0||type==='joiner'&&lo>0)continue
+    const x=(lo+hi)/2
+    add('base'+i,'foot','stone',x,f,.012,hi-lo)
+    if(type!=='inn'&&type!=='store')add('panel'+i,'bay',lane?'slats':'lattice',x,f+.02,.47,hi-lo)
+  }
+  if(apron>.5)add('lower','canopy',type==='dyer'||type==='hall'||lane&&type==='inn'?'tiled':'shingle',
+    0,f+apron/2,type==='residence'?3.96:2.66,width,kit.doorHeight)
+  if(type==='dyer'||type==='inn')add('cloth','hanger','banner',type==='dyer'?-width/2+.13:offset-gap/2,f+.195,2.35,gap,kit.doorHeight)
+  if(type==='hall'||type==='dyer'||type==='residence')add('ridge','cap','crest',0,0,height+(f+kit.overhang)*slope+.29,width+.95)
+  if(drain)add('drain','channel','coping',0,drain.v,0,drain.span)
+  if(yard)add('yard','rear','fence',0,-f-yard,0,width)
+  const parts=connectParts(lot,sockets,{...choose,...replace},kit)
+  return Object.fromEntries(parts.map(p=>[p.socket,{...p,shape:kit.pieces[p.ref],tone:kit.materials[p.material]}]))
+}
+
 // Ground coordinates in metres, +y north. A shop's local +v points out the front.
 // Facing is the number of clockwise model quarter-turns from a south-facing facade.
 const orientations={S:[1,0],E:[0,1],N:[-1,0],W:[0,-1]}
@@ -11,11 +43,11 @@ export const styles={
   hall:     {height:3.55,slope:.44,apron:1.15,palette:0x736e67},
   residence:{height:4.27,slope:.48,apron:1.25,palette:0x746964}
 }
-export function localBox(lot,u,v,width,depth){
+function legacyLocalBox(lot,u,v,width,depth){
   const {x,y,c,s}=lot
   return {x:x+c*u+s*v,y:y+s*u-c*v,w:s?depth:width,d:s?width:depth}
 }
-export function inside(b,x,y,r=0){
+function legacyInside(b,x,y,r=0){
   return Math.abs(x-b.x)<b.w/2+r&&Math.abs(y-b.y)<b.d/2+r
 }
 export function parcel([id,type,x,y,facing,bays,depth,yard=0]){
@@ -24,15 +56,13 @@ export function parcel([id,type,x,y,facing,bays,depth,yard=0]){
     throw Error('宅地参数无效 '+id)
   if(!Number.isFinite(yard)||yard<0||yard>0&&(yard<2.9||!styles[type].passage))
     throw Error('作业院净深不足或宅地无后门 '+id)
-  const [c,s]=orientations[facing],style=styles[type],width=bays*1.8
+  const [c,s]=orientations[facing],style=styles[type],width=bays*kit.bay
   const lot={id,type,x,y,c,s,width,depth,bays,...style}
   const body=localBox(lot,0,0,width,depth)
   // Front and rear openings share a dirt passage. Two side rooms are solid.
   const gap=style.passage?(type==='inn'?2.72:2.24):0
   const offset=type==='joiner'?-.48:type==='dyer'?.46:0
-  const left=offset-gap/2,right=offset+gap/2
-  const rooms=gap?[[-width/2,left],[right,width/2]]:[[-width/2,width/2]]
-  const walls=rooms.map(([a,b])=>localBox(lot,(a+b)/2,0,b-a,depth))
+  const {left,right,rooms,walls,entries}=partition(lot,{gap,offset})
   if(type==='residence'){
     if(bays<5||depth<5)throw Error('主屋净深不足 '+id)
     walls.length=0
@@ -45,7 +75,7 @@ export function parcel([id,type,x,y,facing,bays,depth,yard=0]){
     }
   }
   const porch=localBox(lot,0,style.apron/2,width+.52,depth+style.apron+1.08)
-  const entries=gap?[1,-1].map(side=>localBox(lot,offset,side*(depth/2+.6),gap,.1)):[]
+
   const fittings=[]
   function add(kind,u,v,w,d,low=false){
     fittings.push({kind,u,v,width:w,depth:d,foot:{...localBox(lot,u,v,w,d),low}})
@@ -99,7 +129,10 @@ export function parcel([id,type,x,y,facing,bays,depth,yard=0]){
     }
   }
   const drain=gap?{v:f+style.apron+.39,span:width-.24,throat:.29,planks:gap-.26}:null
-  return {...lot,...body,rooms,walls,entries,offset,gap,porch,fittings,yard,drain}
+  const built={...lot,...body,rooms,walls,entries,offset,gap,porch,fittings,yard,drain}
+  built.parts=fitParts(built)
+  if(yard)fittings.find(f=>f.kind==='paling').foot=built.parts.yard.foot
+  return built
 }
 const kiyosu=[
   ['southern-inn','inn',-7.3,-21,'E',4,5.4,3.43],
@@ -134,7 +167,7 @@ const valley=[
   ['residence','residence',-1,24,'S',6,6.6],
   ['cook-house','dwelling',10,22,'W',4,4.6]
 ]
-export function assemble(rows){
+function legacyAssemble(rows){
   const lots=rows.map(parcel)
   const ids=new Set()
   for(const a of lots){
@@ -157,11 +190,31 @@ export function assemble(rows){
   }
   return lots
 }
-export const plans={kiyosu:assemble(kiyosu),valley:assemble(valley)}
-export const walk=new URLSearchParams(globalThis.location?.search).get('walk')
-export const inValley=walk==='valley'
-export const land=landscape(inValley)
-export const houses=inValley?plans.valley:plans.kiyosu
+export function assemble(rows,terrain=land){
+  const lots=rows.map(parcel)
+  try{validateLots(lots,.49)}catch(e){
+    const kind={Duplicate:'宅地重复',Overlap:'建筑相交',Entrance:'入口被占',Court:'作业院相交'}
+    throw Error((kind[e.message.split(' ')[0]]||'宅地参数')+' '+e.message)
+  }
+  for(const lot of lots)lot.base=foundation(lot,terrain.groundAt,1.25)
+  return lots
+}
+// Reserve the east work yards and the approach to the bridge. A cross street
+// terminates the view from the south. Its east end leads back from the dye shop.
+const cross=divideFrontage({id:'market',x:-5.1,y:-6.32,c:1,s:0,length:9,bay:kit.bay,choices:[4],
+  seed,depth:3.4,eave:.6,reserved:[{id:'well',x:-4,y:-8,w:1.8,d:1.8}]})
+if(!cross.lots.length)throw Error(JSON.stringify(cross.conflicts))
+const flank=divideFrontage({id:'back',x:-13.8,y:-25.4,c:0,s:1,length:31.5,bay:kit.bay,
+  choices:[3,4],seed,depth:5.2,alley:1.25,eave:.48})
+const branch=[...kiyosu.filter(([id])=>!/^lane-1-[0-3]$/.test(id)),
+  ...cross.lots.map(p=>[p.id,'hall',p.x,p.y,'S',p.bays,p.depth]),
+  ...flank.lots.map(p=>[p.id,'dwelling',p.x,p.y,'E',p.bays,p.depth])]
+const flat=inValley?landscape(false):land
+export const plans={kiyosu:assemble(kiyosu,flat),valley:assemble(valley,inValley?land:landscape(true)),lane:assemble(branch,flat)}
+export const layoutId=inValley?'valley':lane?'lane':'kiyosu'
+export const houses=plans[layoutId]
+export const layoutRef={id:layoutId,seed,gate:moat.gate,version:1,engine:kit.engine,content:kit.version,hash:kit.hash,
+  plots:houses.map(h=>[h.id,h.type,h.x,h.y,h.c,h.s,h.bays,h.depth,h.yard,Object.values(h.parts).map(p=>p.ref)])}
 export const drains=houses.filter(l=>l.drain).map(l=>{
   const {v,span,throat,planks}=l.drain
   return {cut:localBox(l,0,v,span,throat),bridge:localBox(l,l.offset,v,planks,.68)}

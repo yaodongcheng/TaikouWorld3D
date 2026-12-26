@@ -4,7 +4,7 @@
 
 [项目首页](../README.md) · [游戏顶层设计《太阁世界》](design/README.md)
 
-**[Astra agent 完整任务书](file:///D:/Astra/docs/resource-library.md)** · [公共资源库](file:///D:/Astra/ResourceLibrary/README.md)　Astra 已设置 Git 忽略资源实体和本机参考资料，只放行资源库的三份说明。游戏侧尚未切换，原素材保留。主工程和各实验场的代码依赖仍沿用各自 vendor 与锁文件。
+**[Astra agent 完整任务书](file:///D:/Astra/docs/resource-library.md)** · [公共资源库](file:///D:/Astra/ResourceLibrary/README.md)　Astra 已设置 Git 忽略资源实体和本机参考资料，只放行资源库的三份说明。沙盘与道馆已切换到只读索引，原素材保留。主工程和各实验场的代码依赖仍沿用各自 vendor 与锁文件。
 
 - [x] [Astra] docs/resource-library.md · labs/elements/build.mjs、tools/world_preview.py | 资源工具 1.0.0 已完成第一批按锁共享及独立候选核对，后续动作与建筑验收各见下方原待办。
 
@@ -18,17 +18,17 @@
 
 [动作文件去向、依赖、许可和验收](design/ASTRA-ANIMATION-HANDOFF.md)　清单批次 `955e0c5d36a1`，本机道馆 20 组、2,524 条动作记录，分组校验相符，原道馆回归 49 项通过。未迁移实物。
 
-- [ ] [Astra] docs/design/ASTRA-ANIMATION-HANDOFF.md · tools/world_preview.py、labs/elements/build.mjs | 缺跨入口动作索引、骨架与配对轨检查、按用途选段打包 | 对照 3661 包 0 与 30 的姿态、位移及锁镰 198 组配对，复测沙盘和道馆 | 首个共用目录样例交回或替换现有读取路径前复查。仅本机研究素材保留原位
+- [x] [Astra] docs/design/ASTRA-ANIMATION-HANDOFF.md · tools/world_preview.py、labs/elements/build.mjs | 资源工具 1.1.0 共用索引、选段、3661 双段与 198 组锁镰回归通过。20 条超长事件保留为警告。原件和独立候选仅本机研究。
 
 ## 当前分工 · 城镇生成交接，游戏聚焦战役与人物
 
-**[Astra 城镇生成交接书](design/ASTRA-TOWN-HANDOFF.md)**　引擎侧待接手地块划分、建筑拼装、公共素材工具和空间查询。洛东单体细节与全材质预览继续作为美术要求。游戏侧暂停扩写生成器，保留清洲、谷地作回归基线。下方旧记录的建筑迭代顺序和归属以本条为准。
+**[Astra 城镇生成交接书](design/ASTRA-TOWN-HANDOFF.md)**　已接入 Astra 0.17.1 的地块划分、拼装与空间查询，以及 1.0.0 町屋配方。[本机带材质实走](.local/kiyosu-017/index.html)。洛东单体细节与全材质预览继续作为美术要求。游戏侧暂停扩写生成器，保留清洲、谷地作回归基线。下方旧记录的建筑迭代顺序和归属以本条为准。
 
 **游戏侧下一步**　沿用[清洲急递](design/PLAYABLE-EVENTS.md)，把沙盘抵达、四人各自能看见和能下令的事、夺报与出援、战果回写串成同一份事件记录。先用现有街区验证关门与开门两条战况，换布局后复跑。
 
-**文件交接**　[逐文件去向、快照及回退](design/ASTRA-TOWN-HANDOFF.md#文件怎么交谁负责切换)。本机源码批次 `83254f572f4b` 已在独立目录核对哈希并离线恢复，23 项 Node 测试通过。素材另列清单。待正式归档和接收，源码仍在游戏侧。
+**文件交接**　[逐文件去向、快照及回退](design/ASTRA-TOWN-HANDOFF.md#文件怎么交谁负责切换)。本机源码批次 `83254f572f4b` 已在独立目录核对哈希并离线恢复，23 项 Node 测试通过。素材另列清单。已在同级 Backups 归档。保留旧实现，清洲急递仅作历史回归。
 
-- [ ] [Astra] docs/design/ASTRA-TOWN-HANDOFF.md · 批次 83254f572f4b，从 src/web/towns/plan.mjs 提炼，游戏在 src/web/sortie/quarter.mjs 与 rules.mjs 接回 | 缺通用地块划分、构件拼装、素材清单校验及门与通路的统一数据。建筑几何参考 Nanite，分别验证近景精度、包体、显存与逐帧绘制量 | 带材质町屋拼出两种街形，复测开闭门、四人战斗和沙盘回写 | 首个版本化布局样例交回时核对锁包与接入，扩建下一街区前复查
+- [ ] [Astra] docs/design/ASTRA-TOWN-HANDOFF.md · 批次 83254f572f4b，从 src/web/towns/plan.mjs 提炼，游戏在 src/web/sortie/quarter.mjs 与 rules.mjs 接回 | 0.17.1 已接通直街与丁字街，带材质实走、移门、四身份和沙盘回写通过。尚缺洛东单体近景最终评审、显存峰值和几何分簇对照 | 用同镜位比较瓦口、椽木、墙脚，记录前后帧时、驻留和缺页 | 扩建下一街区前复查，不再扩展已废弃的急递内容
 
 ## 历史基线 · 洛东品质与城镇模块化拼装
 

@@ -1,5 +1,6 @@
 import {createGridPlanner} from '@astra/engine/navigation'
-import {buildings,inValley,well,trunks} from '../towns/plan.mjs'
+import {districtSpace} from '@astra/engine/settlement'
+import {buildings,inValley,well,trunks,layoutRef} from '../towns/plan.mjs'
 import {moat,moatBarriers} from '../towns/ground.mjs'
 export {houses} from '../towns/plan.mjs'
 
@@ -8,10 +9,12 @@ const point=([x,y])=>({x,y})
 const box=(x,y,w,d)=>({x,y,w,d})
 export const solids=[...buildings,...trunks,box(well.x,well.y,1.8,1.8)]
 if(!inValley)solids.push(...moatBarriers())
+const space=districtSpace(solids,[{id:'gate',x:0,y:moat.gate,c:1,s:0,width:2*moat.deckHalf,depth:.6,approach:1.5}])
+export const gatePortal=space.gates[0]
+const opened={gate:true},closed={gate:false}
 export function blocked(x,y,open,r=.39,sight=false){
   if(Math.abs(x)>18-r||y< -27+r||y>30-r&&(inValley||Math.abs(x)>6.3-r||y>35.3-r))return true
-  if(!inValley&&!open&&Math.abs(y-moat.gate)<.3+r&&Math.abs(x)<moat.deckHalf)return true
-  return solids.some(b=>!(sight&&b.low)&&Math.abs(x-b.x)<b.w/2+r&&Math.abs(y-b.y)<b.d/2+r)
+  return space.blocked(x,y,r,open||inValley?opened:closed,sight)
 }
 export function walkStep(a,dx,dy){
   if(!blocked(a.x+dx,a.y,true))a.x+=dx
@@ -38,12 +41,19 @@ function index(a,gate){
 const cells=Array.from({length:grid*rows},(_,i)=>({x:i%grid-18,y:Math.floor(i/grid)-27}))
 const planners=[false,true].map(open=>createGridPlanner(grid,rows,cells.map(a=>blocked(a.x,a.y,open,.49)?0:1)))
 function waypoint(w,a,b){
-  if(clear(a,b,w.gate))return b
+  // Route with shoulder clearance. A clear line of sight can still graze a corner.
+  const reaches=p=>{
+    if(layoutRef.id!=='lane')return clear(a,p,w.gate)
+    const n=Math.ceil(dist(a,p)*10)
+    for(let i=1;i<=n;i++)if(blocked(a.x+(p.x-a.x)*i/n,a.y+(p.y-a.y)*i/n,w.gate,.412))return false
+    return true
+  }
+  if(reaches(b))return b
   const start=index(a,w.gate),end=index(b,w.gate)
   if(start<0||end<0)return b
   const route=planners[+w.gate](start,end,{bias:1})
   if(!route.path)return b
-  for(const i of route.path.reverse())if(clear(a,cells[i],w.gate))return cells[i]
+  for(const i of route.path.reverse())if(reaches(cells[i]))return cells[i]
   return b
 }
 const facts={
@@ -71,15 +81,49 @@ export function createBattle(def,role){
       (r.finish&&!def.outcomes[r.effect]))throw Error('无效事件 '+r.id)
     rules.add(r.id)
   }
+  const at=Object.fromEntries(Object.entries(def.anchors).map(([k,v])=>[k,{id:k,...point(v)}]))
+  at.gate={id:gatePortal.id,x:gatePortal.x,y:gatePortal.y}
+  at.well={id:'well',...well}
   const units=def.actors.map(([id,side,x,y,hp,speed])=>{
+    if(def.spawns){
+      const [key,u,v]=def.spawns[id]||[],anchor=at[key]
+      if(!anchor||![u,v].every(Number.isFinite))throw Error('无效出生锚点 '+id)
+      x=anchor.x+u;y=anchor.y+v
+    }
     if(blocked(x,y,false))throw Error('出生点受阻 '+id)
+    const start=index({x,y},true),end=index(at.rally,true)
+    if(start<0||end<0||start!==end&&!planners[1](start,end,{bias:1}).path)throw Error('出生点不可达 '+id)
     return {id,side,x,y,hp,max:hp,speed,dir:side===1&&id==='runner'?0:Math.PI,
       cd:0,hit:0,stride:0,swing:0,nav:0}
   })
   const people=Object.fromEntries(units.map(a=>[a.id,a]))
-  const at=Object.fromEntries(Object.entries(def.anchors).map(([k,v])=>[k,point(v)]))
+
   return {def,role,at,people,units,player:people[role],t:0,owner:def.dispatch.owner,gate:false,call:false,
     dropped:null,flags:{},seen:{},journal:[],result:null,notice:'',until:0}
+}
+// Store destinations by stable ID when an AI is following another actor.
+export function saveBattle(w){
+  const {def,at,people,player,units,...state}=w
+  return JSON.stringify({layout:layoutRef,event:[def.id,def.version],doors:{gate:w.gate},
+    state,units:units.map(({dest,...actor})=>({...actor,dest:dest?.side?{actor:dest.id}:dest}))})
+}
+export function loadBattle(def,raw){
+  const data=JSON.parse(raw),{state,units,doors}=data
+  if(JSON.stringify(data.layout)!==JSON.stringify(layoutRef)||data.event[0]!==def.id||
+    data.event[1]!==def.version||typeof doors.gate!=='boolean'||doors.gate!==state.gate)
+    throw Error('布局或事件版本不匹配')
+  const w=createBattle(def,state.role)
+  if(units.length!==w.units.length||!Number.isFinite(state.t)||state.t<0)throw Error('存档无效')
+  for(const key of ['t','owner','gate','call','dropped','flags','seen','journal','result','notice','until'])w[key]=state[key]
+  units.forEach((a,i)=>{
+    const target=w.units[i]
+    if(a.id!==target.id||a.side!==target.side||![a.hp,a.x,a.y].every(Number.isFinite)||blocked(a.x,a.y,w.gate))
+      throw Error('存档位置无效')
+    for(const key of ['hp','x','y','dir','cd','hit','stride','swing','nav','block','target'])
+      if(Object.hasOwn(a,key))target[key]=a[key]
+    if(a.dest)target.dest=a.dest.actor?w.people[a.dest.actor]:a.dest
+  })
+  return w
 }
 export function can(w,a,right){
   return a.hp>0&&!!w.def.roles[a.id]?.rights.includes(right)
@@ -104,7 +148,7 @@ export function evaluate(w){
       const goal=w.def.goals[w.def.roles[w.role].goal]
       const achieved=goal.outcome===r.effect&&goal.standing.every(id=>w.people[id].hp>0)&&
         (!goal.gateOpen||w.gate)&&(goal.requires||[]).every(effect=>w.flags[effect])
-      const site=w.player.y>=15?w.def.sites.keep:w.def.sites.town
+      const site=gatePortal.beyond(w.player.x,w.player.y)?w.def.sites.keep:w.def.sites.town
       w.result={key:w.def.id+'@'+w.def.version,code:r.effect,role:w.role,site,
         achieved,seconds:Math.ceil(w.t-1e-8),
         standing:w.units.filter(a=>a.hp).map(a=>a.id),...w.def.outcomes[r.effect]}
@@ -168,7 +212,7 @@ function plan(w,a,enemy){
     if(w.t>=4||w.flags.deploy)command(w,a)
     return w.at.gate
   }
-  if(a.side===1&&a===holder)return w.gate?w.people.lord:{x:0,y:13.5}
+  if(a.side===1&&a===holder)return w.gate?w.people.lord:gatePortal.outside
   if(a.side===-1&&a===holder)return w.at.withdraw
   if(w.dropped&&can(w,a,'carry'))return w.dropped
   if(a.side===1&&!w.gate)return null
