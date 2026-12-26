@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "flare_low",
+  "author": "Astra lab",
+  "source": "bake-plume.py",
+  "license": "Original project simulation",
+  "sourceHash": "b92f60c648c236a32701ade06cfebd21df5cbb378adc306c997c9117e79a2530",
+  "sha256": "a21d182c35ac9485d24fb2eff7088ad398d6753eb3b29e292bce020177e9c5c3",
+  "colorSpace": "srgb",
+  "alpha": "straight",
+  "width": 888,
+  "height": 888,
+  "columns": 6,
+  "rows": 6,
+  "frames": 36,
+  "fps": 55.0,
+  "padding": 2,
+  "loop": null
+}

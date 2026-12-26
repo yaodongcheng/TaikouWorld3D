@@ -1,0 +1,43 @@
+/* Sprite-only review skin. The map canvas and its camera remain live. */
+body:not(.observing) #commands #enter,body:not(.observing) #visitRows,#commands:not(.inTown) #visitRows{display:none}
+.observing{--panelW:min(37.25vw,64vh);--inset:clamp(10px,1.15vw,23px);--row:clamp(34px,5.9vh,68px)}
+.observing #commands:not([hidden]){
+ inset:0 auto 0 0;width:var(--panelW);height:100%;padding:4vh var(--inset) 3vh;
+ background:var(--sho-panel) center/100% 100% no-repeat,var(--sho-paper) center/100% 100% no-repeat,#282627;
+ border:0;box-shadow:none;scrollbar-width:thin
+}
+.observing #commands :is(#siteClass,#banner,#origin),.observing #commands :is(summary,button) svg,
+.observing #commands #returnMap kbd,.observing #commands.arrived #depart,
+.observing #commands:not(.inTown) #enter,.observing #commands.dealing>:is(#estate,button){display:none}
+.observing #commands #ink{display:none}
+.observing #summaryText{padding-inline:.4em;line-height:1.35;margin-bottom:4vh;font:clamp(16px,1.6vw,28px)/1.35 STKaiti,KaiTi,serif;letter-spacing:.02em}
+.observing #visitRows{order:2}
+.observing #commands #enter{--symbol:var(--sho-door);border-top:none}
+.observing #depart{--symbol:var(--sho-move)}
+.observing #estate{--symbol:var(--sho-hammer)}
+.observing #rotateSite{--symbol:var(--sho-visit)}
+.observing #planSite{--symbol:var(--sho-flag)}
+.observing #returnMap{--symbol:var(--sho-leave)}
+.observing #commands>button:not(.barOnly),.observing #commands #estate summary,.observing #visitRows button{
+ position:relative;display:flex;align-items:center;width:100%;gap:.52em;padding:.19em 0;min-height:var(--row);
+ font:normal clamp(17px,1.65vw,29px)/1.2 STKaiti,KaiTi,serif;letter-spacing:.04em;
+ border:0;color:#fffdf7;white-space:normal;text-align:left;background:var(--sho-rule) bottom/100% 2px no-repeat
+}
+.observing #commands :is(button,summary):is(:hover,:focus-visible),.observing #commands #estate[open] summary{
+ background:var(--sho-rule) bottom/100% 2px no-repeat,var(--sho-highlight) center/100% 100% no-repeat;color:white
+}
+.observing #commands>button:not(.barOnly):before,.observing #commands #estate summary:before,.observing #visitRows button:before{
+ content:'';flex:none;width:1.56em;height:1.28em;background:var(--symbol) center/contain no-repeat;opacity:.9
+}
+.observing #visitRows .issue:after{content:'';margin-left:auto;width:1.05em;height:1.45em;background:var(--sho-alert) center/contain no-repeat}
+.observing #foldSite,.observing #foldSite:hover{
+ position:fixed;inset:0 auto auto var(--panelW);width:clamp(29px,3.45vw,60px);height:clamp(55px,8.9vh,106px);
+ background:var(--sho-collapse) 42% center/50% auto no-repeat,var(--sho-ear) center/100% 100% no-repeat;
+ font-size:0;border:none;box-shadow:none;transform:none
+}
+.observing.folded #foldSite{left:0;transform:scaleX(-1)}
+.observing #foldSite:hover{filter:brightness(1.3)}
+.observing #commands:not(.inTown) #enter,.observing #commands.arrived #depart,
+.observing #commands.dealing>button:not(.barOnly){display:none}
+@media(max-aspect-ratio:4/3){.observing{--panelW:44vw}}
+@media(max-width:740px){.observing{--panelW:48vw;--inset:7px}.observing #commands #summaryText{font-size:14px}}

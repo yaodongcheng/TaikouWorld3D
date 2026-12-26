@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>烬关 · EMBERFALL — Astra · 本机音包版（请勿分发）</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#151314;color:#fcf0d5;font:14px/1.5 "Microsoft YaHei",sans-serif}
+canvas,#hud,#loading{position:fixed;inset:0;width:100%;height:100%}canvas{cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+#hud{pointer-events:none;background:linear-gradient(#12101985,transparent 21%,transparent 75%,#110f11bd);text-shadow:0 2px 8px #0e0707}
+header,footer{position:absolute;left:4%;right:4%;display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{top:5%}footer{bottom:5%;align-items:flex-end}
+small{font:12px Georgia,serif;letter-spacing:.23em;color:#ffdfae}
+h1{font:30px 'STKaiti','KaiTi',serif;margin:0;letter-spacing:.29em}
+header div:last-child{text-align:right}#status{font:21px 'STKaiti','KaiTi',serif;letter-spacing:.16em;margin-top:.37em}
+button{pointer-events:auto;background:#17130ec7;color:inherit;font:inherit;border:1px solid #efcf948c;cursor:pointer;padding:.58em 1.05em;letter-spacing:.1em}
+button:hover,button.on{background:#81431cce;border-color:#f9d19c}
+button:disabled{opacity:.59}#buttons{display:flex;gap:7px}#fire{background:#8d3419cf;border-color:#f2c48e;width:142px;font-size:16px}
+#auto{margin-left:1em;padding:.28em .6em;font-size:13px}#battle{color:#f1d4aa;font-size:13px;letter-spacing:.08em}#caption{margin-bottom:10px;letter-spacing:.04em;font-size:13px}#loading{display:grid;place-content:center;text-align:center;background:#151314;letter-spacing:.21em}
+#tip{position:absolute;top:17%;width:100%;text-align:center;color:#fff0d2;font:20px KaiTi,serif}
+[hidden]{display:none!important}
+@media(max-width:850px){footer{flex-wrap:wrap}#caption{font-size:11px}button{padding:.5em}#fire{width:auto}h1{font-size:21px}}
+#climate{position:absolute;top:4%;left:50%;transform:translateX(-50%);padding:6px 11px;background:#131921b8;border:1px solid #e7c79748;backdrop-filter:blur(9px)}
+#climate section{display:flex;align-items:center;gap:3px}
+#climate section+section{margin-top:4px;border-top:1px solid #dfc8a325;padding-top:4px}
+#climate b{font-weight:400;letter-spacing:2px;color:#dfc6a3;font-size:12px;padding:0 8px}
+#climate button{background:none;border:1px solid transparent;padding:3px 0;width:54px;font-size:13px}
+#climate button.on{color:#ffe3ae;background:#c685422c;border-color:#dbaf708c}
+#climate button:hover{background:#b07d4947}
+#tip{top:21%}
+@media(max-width:890px){#climate{top:17%}#tip{top:32%}#buttons{flex-wrap:wrap}}
+#depth{position:absolute;top:21%;right:4%;width:242px;pointer-events:auto;background:#12171de0;backdrop-filter:blur(9px);border:1px solid #dbb4825c;font-size:13px;color:#f2e6cf}
+#depth summary{padding:8px 11px;cursor:pointer;letter-spacing:.08em}
+#depth summary span{color:#efbf87;float:right;letter-spacing:0}
+#depth label{display:block;padding:6px 13px 2px}
+#depth input{display:block;accent-color:#e2b071;width:100%;cursor:pointer;margin:7px 0 4px}
+#depth output{float:right;color:#f7c885;font-variant-numeric:tabular-nums}
+#depth div{display:flex;gap:8px;padding:9px 12px 12px}
+#depth button{font-size:12px;padding:6px;flex:1}
+@media(max-width:890px){#depth{top:34%}}
+</style>
+<canvas id="world"></canvas>
+<main id="hud">
+<header><div><h1>烬关</h1><small>EMBERFALL　 /　ASTRA</small><button data-key="KeyC" id="auto">C　自动演示</button></div><div><small id="view"></small><div id="status"></div><div id="battle"></div></div></header>
+<div id="climate"><section id="Weather"><b>天气 G</b></section><section id="Clock"><b>时段 T</b></section></div>
+<details id="depth"><summary>地表深度<span id="levelState"></span></summary>
+<label>积水上限<output id="waterValue"></output><input id="waterDepth" type="range" min="0" max="20" step="0.1"></label>
+<label>积雪上限<output id="snowValue"></output><input id="snowDepth" type="range" min="0" max="60" step="0.1"></label>
+<div><button id="accumulate">随降水累积</button><button id="restore">恢复预设</button></div></details>
+<div id="tip"></div>
+<footer><div><div id="caption">拖动环视　滚轮变焦　WASD 移动　Q/E 升降　B 进攻　←→ 选垛　↑↓ 调高低　P 暂停　H 隐藏</div><div id="buttons">
+<button data-key="Digit1">1　阵前</button><button data-key="Digit2">2　侧翼</button><button data-key="Digit3">3　城头</button><button data-key="Digit4">4　绞盘</button><button data-key="Digit5">5　交锋</button><button data-key="Digit6">6　弓阵</button><button data-key="Digit7">7　行军</button><button data-key="KeyF">F　追随</button></div></div>
+<div><button data-key="ArrowLeft">‹</button><button id="aim" data-key="ArrowRight"></button><button data-key="ArrowRight">›</button>　<button data-key="Space" id="fire">空格　投射</button></div></footer>
+</main>
+<div id="loading">烬　关<br><small>正在载入山谷与军阵</small></div>
+<script type="importmap">__IMPORTS__</script>
+<script type="module">__SCRIPT__</script></html>

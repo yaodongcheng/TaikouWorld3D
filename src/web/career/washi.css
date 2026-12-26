@@ -1,0 +1,295 @@
+/* The book remains a physical object. Only the paper components carry ink.
+   Opaque backing at the viewport seam keeps the underlying map out of the deckle. */
+.adventure.career .folio:is(.chapter,.history) .leaf{
+ --ink:#2b2117;
+ border:0;background:#211c18;color:var(--ink);padding:7.5vh 3.1vw 11vh 4.1vw;
+ font-size:min(1.56vw,2.78vh)
+}
+.adventure.career.largeType .folio:is(.chapter,.history) .leaf{font-size:min(1.68vw,2.94vh)}
+.adventure.career .folio:is(.chapter,.history) .leaf:before{
+ inset:0;width:100%;height:100%;mask-image:none;background:var(--wa-folio)
+}
+.career .folio .volumeLabel{position:relative;background:none;gap:.61em;padding-bottom:.93em}
+.career .folio .volumeLabel:after,.career .profile :is(.sectionName,.nameLine,.crafts):after{
+ content:'';position:absolute;inset:auto 0 -.12em;height:.52em;background:var(--wa-rule);opacity:.85
+}
+.career .folio .volumeLabel .sprite{width:1.7em;height:1.7em;background:var(--wa-leaf)!important}
+.career .folio.history .volumeLabel .sprite{background:var(--wa-book)!important}
+.career .folio .volumeLabel h1{font:600 1.72em/1.25 var(--kai);color:#302219;letter-spacing:.14em;text-shadow:none}
+.career .folio.history .era{color:#69391e;font:600 1.1em/1.28 var(--kai);margin:3.25vh 0 2.1vh}
+.career .folio.history .chronicle p{letter-spacing:.034em;color:#2d2119;line-height:1.63;text-shadow:none;font-weight:500}
+.adventure.career .folio.chapter .leaf #j-owari{
+ color:var(--ink);font-size:1.23em;justify-content:center;gap:.62em;
+ padding:.89em .5em;box-shadow:none;text-shadow:none;background:var(--wa-normal)
+}
+.adventure.career .folio.chapter .leaf #j-owari:is(:hover,:focus){
+ background:var(--wa-sumi);color:#ffedcc
+}
+.adventure.career .folio.chapter .leaf #j-owari:active{background:var(--wa-pressed)}
+.career .folio.chapter #j-owari .sprite{width:.94em;height:1em;background:var(--wa-prev-ivory)!important;transform:scaleX(-1);margin-left:0}
+.career .folio.chapter #j-owari:hover .sprite{opacity:1}
+.adventure.career .folio:is(.chapter,.history,.new) .leaf :is(#j-back,#j-new,#j-decide){
+ background:var(--wa-normal);color:#312416;box-shadow:none;text-shadow:none;
+ font:600 1.04em var(--kai);filter:drop-shadow(0 .09em .085em #21100660)
+}
+.adventure.career .folio:is(.chapter,.history) .leaf :is(#j-back,#j-new){
+ width:13vw;bottom:5.4vh;height:7.2vh
+}
+.adventure.career .folio:is(.chapter,.history) .leaf #j-back{left:4.15vw}
+.adventure.career .folio.history .leaf #j-new{right:3.16vw}
+.adventure.career .folio:is(.chapter,.history,.new) .leaf :is(#j-back,#j-new,#j-decide):is(:focus,:hover){
+ background:var(--wa-focus);color:#ffefca;filter:drop-shadow(0 .1em .12em #24130a70)
+}
+.adventure.career .folio:is(.chapter,.history,.new) .leaf :is(#j-back,#j-new,#j-decide):active{
+ background:var(--wa-pressed);color:#f7d9a0
+}
+.adventure.career .folio:is(.chapter,.history,.new) .leaf :is(#j-back,#j-new,#j-decide):disabled{
+ background:var(--wa-disabled);color:#635845
+}
+/* Keep B's ordering, focus and live portrait. A bound stack of slips replaces the tray. */
+.career .folio:is(.profile,.new) .selectHead{
+ padding-left:2.55vw;color:#302519;font-family:var(--kai);text-shadow:none
+}
+.career .folio:is(.profile,.new) .selectHead:before{
+ width:9.8em;height:2.16em;right:-1.38em;top:-.18em;background:var(--wa-label)
+}
+.career .folio.new .leaf:before{display:none}
+.career .folio.new .leaf:after{background:linear-gradient(transparent,#0b131be0 54%,#0d161a);inset:58vh 0 0}
+.career .folio.new .tray{gap:.62vw}
+.adventure.career .folio.new .tray .choice{
+ color:#2c2119;text-shadow:none;box-shadow:none;background:none;font-family:var(--kai)
+}
+.career .folio.new .tray .choice:before{inset:0;background:var(--wa-card)}
+.career .folio.new .tray .choice strong{color:#7c4526}
+.career .folio.new .tray .choice small{color:#513c2a}
+.career .folio.new .tray .choice:focus:before{inset:-1.2vh 0 1.2vh;background:var(--wa-chosen)}
+.adventure.career .folio.new .tray .choice:focus,.career .folio.new .tray .choice:focus small{color:#fff0d1}
+.career .folio.new .tray .choice:focus strong{color:#f2c484}
+/* The account is a loose insert. Stats are read off the bookcloth at its right. */
+.adventure.career .folio.profile .leaf{
+ width:54vw;background:#161817;border:0;padding:4.5vh 2.95vw 4.2vh 4.54vw;
+ font-size:min(1.41vw,2.45vh)
+}
+.adventure.career.largeType .folio.profile .leaf{font-size:min(1.52vw,2.68vh)}
+.career.largeType .folio.profile .record{gap:.92vh}
+.career .folio.profile .record{flex:none;gap:1.02vh}
+.career .folio.profile .record .sectionName{padding-top:1.1vh}
+.career .folio.profile .recordActions{flex:none;padding-top:.55vh}
+.adventure.career .folio.profile .leaf:before{background:var(--wa-cloth);filter:none}
+.career .folio.profile .biography{
+ border:0;background:var(--wa-memo);color:#302016;text-shadow:none;
+ padding:3.15vh 1.98vw;filter:drop-shadow(.1em .24em .19em #1e120b77);
+ font:500 1.035em/1.49 var(--kai);letter-spacing:.018em
+}
+.career .folio.profile :is(.sectionName,.nameLine,.crafts){
+ position:relative;background:none
+}
+.career .folio.profile :is(.sectionName,.nameLine,.crafts):after{
+ background:var(--wa-rule-light);opacity:.7
+}
+.career .folio.profile .sectionName:after{inset:-.22em 0 auto}
+.career .folio.profile .crafts:before{
+ content:"";position:absolute;pointer-events:none;inset:-1vh -1vw -1vh;
+ background:radial-gradient(ellipse 47% 74% at 80% 66%,#0e202bf2 18%,transparent 100%)
+}
+.career .folio.profile .craft{position:relative}
+.career .folio.profile .crafts:after{bottom:0}
+.career .folio.profile .rating .track{background:var(--wa-track);height:.56em}
+.career .folio.profile .rating .track i{background:var(--wa-fill)}
+.career .folio.profile .turner{background:var(--wa-turner);bottom:2.15vh;height:7.4vh}
+.career .folio.profile .turner button:before{background:var(--wa-prev-ivory)}
+.adventure.career .folio.profile .recordActions :is(button.choice,#j-back){
+ background:none;padding:0 .9em;text-shadow:0 .05em .15em #0a171e;height:4.85vh
+}
+.adventure.career .folio.profile .leaf:has(.replaceSave) .recordActions :is(button.choice,#j-back){height:4.48vh}
+.career .folio.profile .recordActions #j-start{--recordIcon:var(--wa-check-ivory);--darkIcon:var(--wa-check)}
+.career .folio.profile .recordActions #j-settings{--recordIcon:var(--wa-wheel-ivory);--darkIcon:var(--wa-wheel)}
+.career .folio.profile .recordActions #j-back{--recordIcon:var(--wa-prev-ivory);--darkIcon:var(--wa-prev)}
+.career .folio.profile .recordActions :is(.choice,#j-back):before{
+ background:var(--recordIcon);width:1.12em;height:1.12em
+}
+.adventure.career .folio.profile .recordActions :is(button.choice,#j-back):is(:focus,:hover){
+ background:var(--wa-gofun);color:#302014;text-shadow:none
+}
+.career .folio.profile .recordActions :is(.choice,#j-back):is(:focus,:hover):before{background:var(--darkIcon)}
+
+
+/* Clear the centre of the audience hall. Speech, the player's answers and the
+   register each occupy their own plane. Only dialogue advances on a scene tap. */
+.adventure.career .court .leaf{
+ width:100%;height:100%;max-height:none;overflow:hidden;margin:0;padding:0;
+ border:0;background:none;box-shadow:none;display:grid;place-items:center;
+ font:500 min(1.57vw,2.78vh)/1.45 var(--kai);color:#302119;
+ --lift:drop-shadow(0 .22em .26em #150b0490)
+}
+.adventure.career.largeType .court .leaf{font-size:min(1.78vw,3.13vh)}
+.career .dayband{
+ position:absolute;left:2.1vw;top:3.2vh;display:flex;gap:.65em;align-items:center;
+ padding:.57em .89em .57em .65em;background:var(--wa-turner);filter:var(--lift);color:#f2dfbe
+}
+.career .dayband>div:first-child{
+ display:grid;grid-template-columns:auto auto;gap:.04em 1.16em;align-items:center;
+ font-size:.84em;letter-spacing:.04em
+}
+.career .dayband b{font-size:1.22em;color:#fff4db;letter-spacing:.075em}
+.career .dayband span:nth-child(even){text-align:right}
+.career .whereSeal{writing-mode:vertical-rl;color:#312214;font-size:.87em;letter-spacing:.06em;
+ background:var(--wa-memo);padding:.24em .3em;line-height:1.06}
+.career .court .answers{position:absolute;bottom:5.1vh;right:3vw;display:grid;gap:.4em;min-width:8.45em}
+.adventure.career .court .answers :is(button.choice,#j-back){
+ font:600 1em/1.42 var(--kai);background:var(--wa-normal);color:#322318;
+ margin:0;padding:.53em 1.25em;justify-content:center;filter:var(--lift);text-shadow:none;box-shadow:none
+}
+.adventure.career .court .answers #j-back:before{display:none}
+.adventure.career .court .answers #j-back span{margin:0}
+.adventure.career .court .answers :is(button.choice,#j-back):focus{
+ background:var(--wa-focus);color:#fff1ce
+}
+.adventure.career .court .answers :is(button.choice,#j-back):active{background:var(--wa-pressed);color:#fff2ce}
+.adventure.career .court .leaf .utterance,
+.adventure.career .court .leaf .utterance:is(:hover,:focus){
+ position:absolute;left:18vw;bottom:5vh;width:61vw;min-height:17vh;
+ display:flex;align-items:center;justify-content:flex-start;gap:1em;padding:1.3em 3.6em 1.1em 2.4em;margin:0;
+ background:var(--wa-memo);color:#2d2017;filter:var(--lift);
+ font:500 1.19em/1.56 var(--kai);letter-spacing:.03em;text-shadow:none;box-shadow:none
+}
+.career .court .speaker{
+ position:absolute;left:1.1em;top:-1.29em;padding:.39em 1.48em;min-width:8em;
+ font:500 .92em/1.4 var(--kai);letter-spacing:.14em;text-align:center;
+ background:var(--wa-turner);color:#fff0ce
+}
+.career .court .words{white-space:pre-line;text-wrap:pretty}
+.career .court iframe.still{display:block}
+.career .court .carry{
+ position:absolute;right:1.66em;bottom:1em;width:1em;height:1em;
+ background:var(--wa-prev);transform:rotate(-90deg);opacity:.38
+}
+.career .court .utterance:focus .carry{animation:carryInk 1.8s ease-in-out infinite;opacity:1}
+@keyframes carryInk{50%{translate:0 .17em}}
+.career .court .messenger{
+ font-size:3.75em;width:1em;height:1em;background:url('../input/太阁UI参考/7-据点内对话界面.png') -6.6em -2.505em / 8.52em 4.79em no-repeat;
+ outline:1px solid #523d2c;filter:sepia(.6)
+}
+.career .court .ledger{
+ position:relative;filter:var(--lift);background:var(--wa-folio);
+ padding:2.4em 2.6em 3em 3.35em;min-width:24em
+}
+.career .court .ledgerTitle{
+ display:flex;justify-content:space-between;align-items:baseline;gap:1em;
+ margin-bottom:.6em;padding:0 .4em .65em;position:relative
+}
+.career .court .ledgerTitle:after,.career .court .policyLine:after{
+ position:absolute;content:"";inset:auto 0 -.2em;height:.46em;background:var(--wa-rule)
+}
+.career .court .ledgerTitle h1{font:600 1.52em/1.1 var(--kai);letter-spacing:.15em}
+.career .court .ledgerTitle span{color:#6a432c;letter-spacing:.11em}
+.career .court .policyLine{
+ position:relative;display:flex;justify-content:space-between;padding:.65em .6em;letter-spacing:.09em
+}
+.career .court .policyLine:after{opacity:.45}
+.career .court .policyLine b{font-weight:600;color:#1a3942}
+.career .orders .ledger{
+ position:absolute;right:3vw;top:3.2vh;min-width:0;width:52vw;display:grid;
+ grid-template-columns:.69fr 1.1fr 1.1fr 1fr;align-items:center;gap:.25em;
+ padding:1.02em 1.66em 1em 1.2em;background:var(--wa-memo)
+}
+.career .orders .ledgerTitle{margin:0;display:grid;justify-items:center;justify-content:center;gap:.14em;padding:0}
+.career .orders .ledgerTitle h1{font-size:1.24em}
+.career .orders .ledgerTitle span{font-size:.76em}
+.career .orders .policyLine{display:grid;text-align:center;justify-content:center;padding:0;gap:.03em}
+.career .orders .policyLine span{font-size:.8em;color:#724a30;letter-spacing:.16em}
+.career .orders .policyLine b{font-size:1.14em;line-height:1.3}
+.career .orders .ledgerTitle:after{display:none}
+.career .orders .policyLine:after{
+ inset:50% auto auto 0;width:2.75em;transform:translate(-50%,-50%) rotate(90deg)
+}
+.career .orders .answers{
+ bottom:5vh;right:2.65vw;grid-template-columns:1fr 1fr;width:20vw
+}
+.career .orders .answers button:nth-child(-n+2){grid-column:span 2}
+.adventure.career .court.orders .answers :is(button.choice,#j-back){padding:.45em .4em}
+.adventure.career .court.orders .leaf .utterance{width:51vw;left:23vw;min-height:15vh}
+.career .commission .ledger{
+ background:var(--wa-memo);position:absolute;bottom:14.5vh;right:3vw;min-width:0;width:32.5vw;
+ padding:3.9vh 3vw 5.3vh 4vw
+}
+.career .commission .policyLine{padding:.43vh .5em}
+.career .commission .answers{display:flex;width:27vw;right:5.75vw}
+.career .commission:has(.utterance) .answers{display:grid;right:3vw;width:auto}
+.career .commission.outside .ledger{inset:auto;width:35vw}
+.career .commission.outside .answers{width:29vw;right:35.5vw;bottom:19vh}
+.career .court:is(.retainers,.propose,.retainer) .dayband{display:none}
+.career .court:is(.retainers,.propose,.retainer) .leaf>.still{filter:brightness(.57) blur(3px);scale:1.02}
+.career .court:is(.retainers,.propose,.retainer) .ledger{margin-bottom:5vh}
+.career .court:is(.retainers,.propose) .ledger{background:var(--wa-memo)}
+.career .court.propose .ledger{width:68vw;padding:5.8vh 4.25vw 7vh}
+.career .court.retainers .ledger{width:82vw;padding:7.65vh 4.85vw 8.65vh;margin:0 7vw 0 0}
+.career .court.retainers .answers{right:1.2vw;min-width:8vw;bottom:6vh}
+.adventure.career .court.retainers .answers #j-back{padding-inline:.8em}
+.career .court.retainers .ledgerTitle{margin-bottom:.4em;padding-bottom:.4em}
+.career .court.retainers .houseRows{max-height:61vh;overflow:auto;scrollbar-width:thin;scrollbar-color:#624126 transparent}
+.career .court.propose{--cols:1.15fr 1.03fr 1fr 1.55fr 5em}
+.career .court.retainers{--cols:1.94fr .67fr .67fr .67fr 1.1fr 1.05fr 1.05fr 1.12fr 1.72fr}
+.adventure.career .court:is(.retainers,.propose) .ledger :is(.ruling,.closed,.choice){
+ display:grid;grid-template-columns:var(--cols);align-items:center;gap:.1em;position:relative;
+ padding:0 .78em;min-height:4.6vh;margin:0;color:#2e2119;background:none;
+ font:500 1em/1.31 var(--kai);text-shadow:none;letter-spacing:.02em
+}
+.adventure.career .court.retainers .ledger :is(.ruling,.choice){font-size:.93em;min-height:3.95vh;line-height:1.22}
+.adventure.career .court:is(.retainers,.propose) .ledger .ruling{color:#19434a;font-weight:600;margin-bottom:.1em}
+.career .court .ledger .ruling:before{content:"";inset:0;position:absolute;background:var(--wa-sumi);opacity:.12}
+.adventure.career .court.propose .ledger .closed{color:#705d4c}
+.adventure.career .court.propose .closed small{color:#61452d;font:500 .76em var(--kai);text-align:right}
+.career .court .ledger :is(.closed,.choice):not(:last-child):after{
+ content:"";position:absolute;inset:auto .8em -.14em;height:.31em;background:var(--wa-rule);opacity:.4
+}
+.adventure.career .court:is(.retainers,.propose) .ledger button.choice:focus{
+ background:var(--wa-sumi);color:#fff0cc;box-shadow:none
+}
+.career .court.retainers :is(.ruling,.choice)>span:nth-child(n+2):nth-child(-n+4){text-align:center}
+.career .court.retainers :is(.ruling,.choice)>span:nth-child(5){padding-left:.4em}
+.career .court .hearts{display:flex;line-height:1;font-family:Georgia;color:#3c2f2242;font-size:1.08em}
+.career .court .hearts i{font-style:normal}
+.career .court .hearts .full{color:#924428}
+.career .court .hearts .half{background:linear-gradient(90deg,#924428 50%,#3c2f2242 50%);background-clip:text;color:transparent}
+.career .court :focus .hearts{color:#ead6ac60}
+.career .court :focus .hearts .full{color:#ffcf79}
+.career .court :focus .hearts .half{background-image:linear-gradient(90deg,#ffcf79 50%,#ead6ac60 50%)}
+.career .court .standing{gap:.09em}
+.career .court .standing i{background:#65503524;border:1px solid #68503385;width:.41em}
+.career .court .standing i.earned{background:#366155}
+.career .court :focus .standing i{border-color:#f8e7c580}
+.career .court :focus .standing i.earned{background:#f6d690}
+.career .court.retainer .ledger{
+ background:var(--wa-cloth);color:var(--paper);width:65vw;padding:7vh 4.4vw 16vh 5vw
+}
+.career .court.retainer .answers{min-width:7.3em;right:2.45vw}
+.career .court.retainer .ledgerTitle span,.career .retainer .sectionName{color:var(--amber)}
+.career .court.retainer .ledgerTitle:after{background:var(--wa-rule-light)}
+.career .retainer .sectionName{letter-spacing:.15em;margin:1em 0 .6em}
+.career .retainer .rating .track{background:var(--wa-track)}
+.career .retainer .rating .track i{background:var(--wa-fill)}
+.career .retainer .crafts{grid-template-rows:repeat(4,4.25vh);background:radial-gradient(ellipse 47% 85% at 84% 70%,#0e202bf2 18%,transparent 100%)}
+/* A folded entry in the same book takes over when an order is accepted. */
+.adventure.career .folio:is(.quest,.practice,.book) .leaf{
+ width:min(41vw,26em);background:var(--wa-folio);color:#332418;border:none;
+ padding:2.6em 2.3em 5.7em 3.35em;font:500 min(1.64vw,2.9vh)/1.55 var(--kai)
+}
+.adventure.career.largeType .folio:is(.quest,.practice,.book) .leaf{font-size:min(1.82vw,3.2vh)}
+.career .folio:is(.quest,.practice,.book) .folioHead{background:none;margin:0 0 .65em}
+.career .folio:is(.quest,.practice,.book) .folioHead h1{font:600 1.38em var(--kai)}
+.career .folio:is(.quest,.practice,.book) .leaf :is(.pair,.pair strong,small){color:#593c28}
+.adventure.career .folio:is(.quest,.practice,.book) .leaf :is(button.choice,#j-back){
+ font:500 1em/1.4 var(--kai);background:none;box-shadow:none;text-shadow:none;color:#322317;margin:.1em 0
+}
+.adventure.career .folio:is(.quest,.practice,.book) .leaf :is(button.choice,#j-back):focus{background:var(--wa-sumi);color:#fff0ce}
+.career .folio:is(.quest,.practice,.book) .leaf .choice:focus small{color:#edd1a0}
+.adventure.career .folio:is(.quest,.practice,.book) .leaf #j-back{justify-content:flex-end}
+.career .folio:is(.quest,.practice,.book) .leaf #j-back span{margin:0}
+.career .folio:is(.quest,.practice,.book) .leaf #j-back:before{background:var(--wa-prev)}
+.career .folio:is(.quest,.practice,.book) .leaf #j-back:focus:before{background:var(--wa-prev-ivory)}
+
+.adventure.career .court:is(.policy,.commission) .leaf .utterance{
+ bottom:3.2vh;min-height:15.6vh;padding-block:.69em .64em;line-height:1.44
+}
+.adventure.career .court.commission:has(.utterance) .answers{bottom:3.6vh}

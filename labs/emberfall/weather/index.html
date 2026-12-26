@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>烬关 · 四时战场</title>
+<style>
+*{box-sizing:border-box}html{scrollbar-width:none}body{margin:0 auto;padding:26px 3.1% 30px;max-width:2048px;background:#10151b;color:#eee8db;font:14px/1.5 "Microsoft YaHei",sans-serif}
+header{display:flex;align-items:center;gap:20px;margin-bottom:17px}
+h1{font:30px KaiTi,serif;letter-spacing:.14em;margin:0}
+small{color:#e5bb80;font:13px Georgia;letter-spacing:.2em}
+aside{margin-left:auto;color:#ccc7be;letter-spacing:.06em}
+main{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+a{display:block;color:inherit;text-decoration:none;position:relative;background:#263039}
+a:hover,a:focus-visible{outline:2px solid #ebb668}img{display:block;width:100%;aspect-ratio:16/9}
+span{position:absolute;left:0;bottom:0;right:0;background:linear-gradient(transparent,#080b0eea);padding:33px 13px 9px;letter-spacing:.12em;font-size:15px}
+b{color:#f5cd92;margin-right:11px;font-weight:500}i{float:right;font:18px Georgia;color:#f6e7d7}
+footer{margin-top:14px;color:#b6af9f;font-size:13px}
+@media(max-width:850px){main{grid-template-columns:repeat(2,1fr)}header{flex-wrap:wrap}aside{margin:0}small{display:none}span{font-size:12px}}
+</style>
+<header><h1>烬关 · 四时战场</h1><small>EMBERFALL / ASTRA</small><aside><a href="steps.html" style="padding:6px 14px;color:#f1d1a8">近看行军与雨雪　↗</a></aside></header><main></main>
+<footer>同一机位与模拟时刻　 ·　 G 切换天气　 /　 T 切换时段　 /　 P 暂停战斗　 /　 C 自动演示　 /　 H 隐藏界面</footer>
+<script>
+for(const [w,weather] of ['阴','晴','雨','雪'].entries())for(const [k,clock] of ['早晨','中午','傍晚','午夜'].entries()){
+ const a=document.createElement('a')
+ a.href='../candidate/index.html?'+new URLSearchParams({weather,clock})
+ a.innerHTML='<img alt="'+weather+' · '+clock+'" src="'+w+'-'+k+'.jpg"><span><i>↗</i><b>'+weather+'</b>'+clock+'</span>'
+ document.querySelector('main').appendChild(a)
+}
+</script></html>

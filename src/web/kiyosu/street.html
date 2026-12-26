@@ -1,0 +1,94 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>太阁世界 · 清洲町 · 永禄三年</title>
+<style>
+__DOJO_HUD__
+body{--gold:#f1bd77;--ui:1}
+[hidden]{display:none!important}
+canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+button{font:inherit;text-shadow:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:0}
+button:hover,button:focus-visible,button:hover kbd{color:#fff1c7;border-color:#ffe496}
+#loading{position:fixed;top:43%;width:100%;text-align:center;letter-spacing:.15em}
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+body[data-ready]:not(.hide) #hud{display:block}
+.field{position:absolute;inset:0;background:linear-gradient(#070f19a3,transparent 16% 79%,#070c14ae)}
+.fieldnav,#talk,#caption,#location{position:absolute;zoom:var(--ui)}
+.fieldnav{display:flex;align-items:center;top:4%;right:4%;filter:drop-shadow(0 1px 3px #000);color:#efddbe}
+.fieldnav button{padding:8px 0;white-space:nowrap}
+.fieldnav kbd{margin-right:10px;background:#09121b85}
+#location{bottom:6%;left:4%;color:#ffe6b6;font:26px/1.6 KaiTi,STKaiti,serif;background:linear-gradient(90deg,#10151bce,transparent);padding:8px 72px 8px 18px;border-left:2px solid #ce9d56;letter-spacing:2px}
+#where{color:#e3c293;font-size:.9em}
+#where:before{content:" · ";padding:0 6px}
+#talk{bottom:7%;right:4%;pointer-events:auto}
+#caption{bottom:26%;white-space:normal;width:max-content;max-width:88%;line-height:1.5}
+#pad{display:none;position:absolute;bottom:30px;touch-action:none;pointer-events:auto;width:110px;height:110px;left:25px;border:1px solid #ebce9799;border-radius:50%;background:#090f154d}
+#pad i{display:block;margin:34px;width:40px;height:40px;border-radius:50%;background:#ebce9799}
+#book{position:absolute;inset:0;pointer-events:auto;background:linear-gradient(117deg,#02070df5,#101b27e8 55%,#06090ff7);overflow:auto}
+.guide{margin:6vh auto;width:min(86%,1260px);zoom:var(--ui)}
+.guideHead span{font-size:24px;letter-spacing:3px}
+.guide .map{height:auto;min-height:60px;grid-template-columns:32% 35% 33%;padding:10px 0 10px 16px}
+.guide .map button{text-align:left;color:#f4cf93}
+.guide footer{display:flex;justify-content:flex-end;gap:42px;color:#efd4a8;padding:30px 0}
+.guide footer kbd{margin-right:10px}
+@media(pointer:coarse){
+ #pad{display:block}
+ #location{top:4%;bottom:auto}
+ .fieldnav kbd,#talk kbd{display:none}
+}
+@media(max-width:680px){
+ .fieldnav{gap:15px}
+ #location{bottom:4%;padding:4px 25px 4px 12px}
+ #talk{min-width:245px;padding:10px 15px 10px 52px;bottom:14%}
+ #caption{bottom:39%;padding:10px 25px}
+ .guide{width:94%}.guide .map{font-size:21px;padding-left:4px}
+ .guideHead span{font-size:19px;letter-spacing:0}
+ .guideHead h1{font-size:31px;letter-spacing:2px}
+ .guide footer{gap:18px}
+}
+@media(max-width:680px) and (pointer:coarse){#location{top:13%;bottom:auto}}
+</style>
+<body><div id="loading">清洲町　·　正在入町</div>
+<div id="hud">
+ <div class="field"></div>
+ <nav class="fieldnav">
+  <button id="help"><kbd>F1</kbd>按键</button>
+  <button id="camera"><kbd>Tab</kbd><span id="mode">斜俯视</span></button>
+  <button id="exit"><kbd>Esc</kbd>大地图</button>
+ </nav>
+ <div id="location">清洲町<span id="where">南口</span></div>
+ <button id="talk" hidden><h3 id="target"></h3><div><span id="verb">查看</span><kbd>E</kbd></div><small id="hint"></small></button>
+ <div id="caption" hidden></div>
+ <div id="pad"><i></i></div>
+ <section id="book" role="dialog" aria-modal="true" aria-label="操作一览" hidden>
+  <div class="guide">
+   <div class="guideHead"><h1>操作一览</h1><span>尾张　清洲町　永禄三年</span></div>
+   <div class="map headings">町内<span>键鼠</span><span>触屏</span></div>
+   <div class="map">行走<span>W A S D</span><span>左下摇杆</span></div>
+   <div class="map">快走<span>按住 Shift</span><span>摇杆推到底</span></div>
+   <div class="map">转向<span>拖动或方向键</span><span>滑动画面</span></div>
+   <div class="map">拉近或拉远<span>滚轮</span><span>—</span></div>
+   <div class="map">切换视角<span>Tab 或 T</span><span>点右上角</span></div>
+   <div class="map">查看<span>E</span><span>点右下提示</span></div>
+   <div class="map">收起或显示界面<span>H</span><span>—</span></div>
+   <div class="map">回到南口<span>R</span><button id="home">回南口</button></div>
+   <div class="map">返回大地图<span>Esc</span><span>点大地图</span></div>
+   <p>走过布店或旅宿的门帘即可入内。室内自动切换为平视。</p>
+   <footer><button id="closeBook"><kbd>Esc</kbd>继续行走</button></footer>
+  </div>
+ </section>
+</div>
+<script>
+const error=e=>{document.querySelector('#loading').textContent='入町失败 · '+String(e.message||e).slice(0,140)}
+window.addEventListener('error',error)
+;(async()=>{
+ const b=Uint8Array.from(atob('__STREET__'),c=>c.charCodeAt(0))
+ const [modules,assets]=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+ const imports={},el=document.createElement('script')
+ for(const [k,v] of Object.entries(modules))imports[k]=URL.createObjectURL(new Blob([v],{type:'text/javascript'}))
+ el.type='importmap'
+ el.textContent=JSON.stringify({imports})
+ document.head.append(el)
+ window.streetAssets=assets
+ await import('street')
+})().catch(error)
+</script></body></html>

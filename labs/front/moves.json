@@ -1,0 +1,2715 @@
+{
+  "3664/1020": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "冲刺",
+    "source": "william/katana/katana_Sprint_P3664_ID1020.glb"
+  },
+  "3664/2061": {
+    "n": 55,
+    "speed": 0.0,
+    "name": "防御保持",
+    "source": "william/katana/katana_Mid_Guard61_P3664_ID2061.glb"
+  },
+  "3664/2063": {
+    "n": 62,
+    "speed": 0.0,
+    "name": "破防踉跄",
+    "source": "william/katana/katana_Mid_Guard63_P3664_ID2063.glb"
+  },
+  "3664/2064": {
+    "n": 28,
+    "speed": 0.0,
+    "name": "格挡受击 A",
+    "source": "william/katana/katana_Mid_Guard64_P3664_ID2064.glb"
+  },
+  "3664/2066": {
+    "n": 60,
+    "speed": 0.0,
+    "name": "格挡后退",
+    "source": "william/katana/katana_Mid_Guard66_P3664_ID2066.glb"
+  },
+  "3664/1080": {
+    "n": 50,
+    "speed": 0.0,
+    "name": "前垫步",
+    "source": "william/katana/katana_Dodge_P3664_ID1080.glb"
+  },
+  "3664/1081": {
+    "n": 40,
+    "speed": 0.0,
+    "name": "后垫步",
+    "source": "william/katana/katana_Dodge_P3664_ID1081.glb"
+  },
+  "3664/1082": {
+    "n": 40,
+    "speed": 0.0,
+    "name": "左垫步",
+    "source": "william/katana/katana_Dodge_P3664_ID1082.glb"
+  },
+  "3664/1083": {
+    "n": 40,
+    "speed": 0.0,
+    "name": "右垫步",
+    "source": "william/katana/katana_Dodge_P3664_ID1083.glb"
+  },
+  "3664/1090": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "前翻滚",
+    "source": "william/katana/katana_Roll_P3664_ID1090.glb"
+  },
+  "3664/1091": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "后翻滚",
+    "source": "william/katana/katana_Roll_P3664_ID1091.glb"
+  },
+  "3664/1092": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "左翻滚",
+    "source": "william/katana/katana_Roll_P3664_ID1092.glb"
+  },
+  "3664/1093": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "右翻滚",
+    "source": "william/katana/katana_Roll_P3664_ID1093.glb"
+  },
+  "3664/2000": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "待机",
+    "source": "william/katana/katana_Mid_Idle_P3664_ID2000.glb"
+  },
+  "3664/2006": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 上段",
+    "source": "william/katana/katana_Mid_ToHigh_P3664_ID2006.glb"
+  },
+  "3664/2007": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 下段",
+    "source": "william/katana/katana_Mid_ToLow_P3664_ID2007.glb"
+  },
+  "3664/2020": {
+    "n": 72,
+    "speed": 5.43,
+    "name": "前跑",
+    "source": "william/katana/katana_Mid_Run_F_P3664_ID2020.glb"
+  },
+  "3664/2021": {
+    "n": 24,
+    "speed": 0.0,
+    "name": "跑步急停",
+    "source": "william/katana/katana_Mid_Stop_P3664_ID2021.glb"
+  },
+  "3664/2024": {
+    "n": 72,
+    "speed": 4.49,
+    "name": "后跑",
+    "source": "william/katana/katana_Mid_Run_B_P3664_ID2024.glb"
+  },
+  "3664/2026": {
+    "n": 72,
+    "speed": 4.43,
+    "name": "左跑",
+    "source": "william/katana/katana_Mid_Run_L_P3664_ID2026.glb"
+  },
+  "3664/2028": {
+    "n": 72,
+    "speed": 5.23,
+    "name": "右跑",
+    "source": "william/katana/katana_Mid_Run_R_P3664_ID2028.glb"
+  },
+  "3664/2030": {
+    "n": 70,
+    "speed": 1.29,
+    "name": "前走",
+    "source": "william/katana/katana_Mid_Walk_F_P3664_ID2030.glb"
+  },
+  "3664/2031": {
+    "n": 70,
+    "speed": 1.29,
+    "name": "后走",
+    "source": "william/katana/katana_Mid_Walk_B_P3664_ID2031.glb"
+  },
+  "3664/2032": {
+    "n": 70,
+    "speed": 1.28,
+    "name": "左移",
+    "source": "william/katana/katana_Mid_Walk_L_P3664_ID2032.glb"
+  },
+  "3664/2033": {
+    "n": 70,
+    "speed": 1.28,
+    "name": "右移",
+    "source": "william/katana/katana_Mid_Walk_R_P3664_ID2033.glb"
+  },
+  "3664/2700": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "前冲普攻",
+    "source": "william/katana/katana_Mid_MovingAttack_P3664_ID2700.glb",
+    "window": [
+      19,
+      34,
+      36,
+      40,
+      58
+    ]
+  },
+  "3664/2800": {
+    "n": 89,
+    "speed": 0.0,
+    "name": "前冲强攻",
+    "source": "william/katana/katana_Mid_MovingAttack_P3664_ID2800.glb",
+    "window": [
+      43,
+      58,
+      60,
+      64,
+      82
+    ]
+  },
+  "3664/2710": {
+    "n": 48,
+    "speed": 0.0,
+    "name": "闪避后攻击 1",
+    "source": "william/katana/katana_Mid_MovingAttack_P3664_ID2710.glb",
+    "window": [
+      11,
+      26,
+      28,
+      32,
+      47
+    ]
+  },
+  "3664/2711": {
+    "n": 48,
+    "speed": 0.0,
+    "name": "闪避后攻击 2",
+    "source": "william/katana/katana_Mid_MovingAttack_P3664_ID2711.glb",
+    "window": [
+      11,
+      26,
+      28,
+      32,
+      47
+    ]
+  },
+  "3664/2712": {
+    "n": 48,
+    "speed": 0.0,
+    "name": "闪避后攻击 3",
+    "source": "william/katana/katana_Mid_MovingAttack_P3664_ID2712.glb",
+    "window": [
+      11,
+      26,
+      28,
+      32,
+      47
+    ]
+  },
+  "3664/2713": {
+    "n": 48,
+    "speed": 0.0,
+    "name": "闪避后攻击 4",
+    "source": "william/katana/katana_Mid_MovingAttack_P3664_ID2713.glb",
+    "window": [
+      11,
+      26,
+      28,
+      32,
+      47
+    ]
+  },
+  "3664/2100": {
+    "n": 76,
+    "speed": 0.0,
+    "name": "普攻 1",
+    "source": "william/katana/katana_Mid_Quick1_P3664_ID2100.glb",
+    "window": [
+      13,
+      28,
+      30,
+      34,
+      46
+    ]
+  },
+  "3664/2110": {
+    "n": 75,
+    "speed": 0.0,
+    "name": "普攻 2",
+    "source": "william/katana/katana_Mid_Quick2_P3664_ID2110.glb",
+    "window": [
+      14,
+      29,
+      31,
+      35,
+      47
+    ]
+  },
+  "3664/2120": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "普攻 3",
+    "source": "william/katana/katana_Mid_Quick3_P3664_ID2120.glb",
+    "window": [
+      20,
+      35,
+      37,
+      41,
+      53
+    ]
+  },
+  "3664/2130": {
+    "n": 81,
+    "speed": 0.0,
+    "name": "普攻 4",
+    "source": "william/katana/katana_Mid_Quick4_P3664_ID2130.glb",
+    "window": [
+      18,
+      33,
+      35,
+      39,
+      51
+    ]
+  },
+  "3664/2300": {
+    "n": 79,
+    "speed": 0.0,
+    "name": "强攻击 1",
+    "source": "william/katana/katana_Mid_Strong1_P3664_ID2300.glb",
+    "window": [
+      33,
+      48,
+      50,
+      54,
+      72
+    ]
+  },
+  "3664/2310": {
+    "n": 81,
+    "speed": 0.0,
+    "name": "强攻击 2",
+    "source": "william/katana/katana_Mid_Strong2_P3664_ID2310.glb",
+    "window": [
+      23,
+      38,
+      40,
+      44,
+      62
+    ]
+  },
+  "3664/2320": {
+    "n": 90,
+    "speed": 0.0,
+    "name": "强攻击 3",
+    "source": "william/katana/katana_Mid_Strong3_P3664_ID2320.glb",
+    "window": [
+      33,
+      48,
+      50,
+      54,
+      72
+    ]
+  },
+  "3664/3000": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "待机",
+    "source": "william/katana/katana_High_Idle_P3664_ID3000.glb"
+  },
+  "3664/3006": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 中段",
+    "source": "william/katana/katana_High_ToMid_P3664_ID3006.glb"
+  },
+  "3664/3007": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 下段",
+    "source": "william/katana/katana_High_ToLow_P3664_ID3007.glb"
+  },
+  "3664/3020": {
+    "n": 72,
+    "speed": 5.6,
+    "name": "前跑",
+    "source": "william/katana/katana_High_Run_F_P3664_ID3020.glb"
+  },
+  "3664/3021": {
+    "n": 24,
+    "speed": 0.0,
+    "name": "跑步急停",
+    "source": "william/katana/katana_High_Stop_P3664_ID3021.glb"
+  },
+  "3664/3024": {
+    "n": 72,
+    "speed": 4.49,
+    "name": "后跑",
+    "source": "william/katana/katana_High_Run_B_P3664_ID3024.glb"
+  },
+  "3664/3026": {
+    "n": 72,
+    "speed": 4.43,
+    "name": "左跑",
+    "source": "william/katana/katana_High_Run_L_P3664_ID3026.glb"
+  },
+  "3664/3028": {
+    "n": 72,
+    "speed": 5.21,
+    "name": "右跑",
+    "source": "william/katana/katana_High_Run_R_P3664_ID3028.glb"
+  },
+  "3664/3030": {
+    "n": 70,
+    "speed": 1.29,
+    "name": "前走",
+    "source": "william/katana/katana_High_Walk_F_P3664_ID3030.glb"
+  },
+  "3664/3031": {
+    "n": 70,
+    "speed": 1.29,
+    "name": "后走",
+    "source": "william/katana/katana_High_Walk_B_P3664_ID3031.glb"
+  },
+  "3664/3032": {
+    "n": 70,
+    "speed": 1.28,
+    "name": "左移",
+    "source": "william/katana/katana_High_Walk_L_P3664_ID3032.glb"
+  },
+  "3664/3033": {
+    "n": 70,
+    "speed": 1.28,
+    "name": "右移",
+    "source": "william/katana/katana_High_Walk_R_P3664_ID3033.glb"
+  },
+  "3664/3700": {
+    "n": 100,
+    "speed": 0.0,
+    "name": "前冲普攻",
+    "source": "william/katana/katana_High_MovingAttack_P3664_ID3700.glb",
+    "window": [
+      32,
+      47,
+      49,
+      53,
+      71
+    ]
+  },
+  "3664/3800": {
+    "n": 120,
+    "speed": 0.0,
+    "name": "前冲强攻",
+    "source": "william/katana/katana_High_MovingAttack_P3664_ID3800.glb",
+    "window": [
+      41,
+      56,
+      58,
+      62,
+      80
+    ]
+  },
+  "3664/3710": {
+    "n": 39,
+    "speed": 0.0,
+    "name": "闪避后攻击 1",
+    "source": "william/katana/katana_High_MovingAttack_P3664_ID3710.glb",
+    "window": [
+      7,
+      22,
+      24,
+      28,
+      38
+    ]
+  },
+  "3664/3711": {
+    "n": 62,
+    "speed": 0.0,
+    "name": "闪避后攻击 2",
+    "source": "william/katana/katana_High_MovingAttack_P3664_ID3711.glb",
+    "window": [
+      10,
+      25,
+      27,
+      31,
+      49
+    ]
+  },
+  "3664/3100": {
+    "n": 90,
+    "speed": 0.0,
+    "name": "普攻 1",
+    "source": "william/katana/katana_High_Quick1_P3664_ID3100.glb",
+    "window": [
+      22,
+      37,
+      39,
+      43,
+      55
+    ]
+  },
+  "3664/3110": {
+    "n": 100,
+    "speed": 0.0,
+    "name": "普攻 2",
+    "source": "william/katana/katana_High_Quick2_P3664_ID3110.glb",
+    "window": [
+      26,
+      41,
+      43,
+      47,
+      59
+    ]
+  },
+  "3664/3120": {
+    "n": 116,
+    "speed": 0.0,
+    "name": "普攻 3",
+    "source": "william/katana/katana_High_Quick3_P3664_ID3120.glb",
+    "window": [
+      40,
+      55,
+      57,
+      61,
+      73
+    ]
+  },
+  "3664/3300": {
+    "n": 110,
+    "speed": 0.0,
+    "name": "强攻击 1",
+    "source": "william/katana/katana_High_Strong1_P3664_ID3300.glb",
+    "window": [
+      33,
+      48,
+      50,
+      54,
+      72
+    ]
+  },
+  "3664/3310": {
+    "n": 81,
+    "speed": 0.0,
+    "name": "强攻击 2",
+    "source": "william/katana/katana_High_Strong2_P3664_ID3310.glb",
+    "window": [
+      23,
+      38,
+      40,
+      44,
+      62
+    ]
+  },
+  "3664/3320": {
+    "n": 90,
+    "speed": 0.0,
+    "name": "强攻击 3",
+    "source": "william/katana/katana_High_Strong3_P3664_ID3320.glb",
+    "window": [
+      35,
+      50,
+      52,
+      56,
+      74
+    ]
+  },
+  "3664/4000": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "待机",
+    "source": "william/katana/katana_Low_Idle_P3664_ID4000.glb"
+  },
+  "3664/4006": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 中段",
+    "source": "william/katana/katana_Low_ToMid_P3664_ID4006.glb"
+  },
+  "3664/4007": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 上段",
+    "source": "william/katana/katana_Low_ToHigh_P3664_ID4007.glb"
+  },
+  "3664/4020": {
+    "n": 72,
+    "speed": 5.87,
+    "name": "前跑",
+    "source": "william/katana/katana_Low_Run_F_P3664_ID4020.glb"
+  },
+  "3664/4021": {
+    "n": 24,
+    "speed": 0.0,
+    "name": "跑步急停",
+    "source": "william/katana/katana_Low_Stop_P3664_ID4021.glb"
+  },
+  "3664/4024": {
+    "n": 72,
+    "speed": 4.52,
+    "name": "后跑",
+    "source": "william/katana/katana_Low_Run_B_P3664_ID4024.glb"
+  },
+  "3664/4026": {
+    "n": 72,
+    "speed": 4.57,
+    "name": "左跑",
+    "source": "william/katana/katana_Low_Run_L_P3664_ID4026.glb"
+  },
+  "3664/4028": {
+    "n": 72,
+    "speed": 5.19,
+    "name": "右跑",
+    "source": "william/katana/katana_Low_Run_R_P3664_ID4028.glb"
+  },
+  "3664/4030": {
+    "n": 70,
+    "speed": 1.29,
+    "name": "前走",
+    "source": "william/katana/katana_Low_Walk_F_P3664_ID4030.glb"
+  },
+  "3664/4031": {
+    "n": 70,
+    "speed": 1.29,
+    "name": "后走",
+    "source": "william/katana/katana_Low_Walk_B_P3664_ID4031.glb"
+  },
+  "3664/4032": {
+    "n": 70,
+    "speed": 1.28,
+    "name": "左移",
+    "source": "william/katana/katana_Low_Walk_L_P3664_ID4032.glb"
+  },
+  "3664/4033": {
+    "n": 70,
+    "speed": 1.28,
+    "name": "右移",
+    "source": "william/katana/katana_Low_Walk_R_P3664_ID4033.glb"
+  },
+  "3664/4700": {
+    "n": 64,
+    "speed": 0.0,
+    "name": "前冲普攻",
+    "source": "william/katana/katana_Low_MovingAttack_P3664_ID4700.glb",
+    "window": [
+      21,
+      36,
+      38,
+      42,
+      60
+    ]
+  },
+  "3664/4800": {
+    "n": 90,
+    "speed": 0.0,
+    "name": "前冲强攻",
+    "source": "william/katana/katana_Low_MovingAttack_P3664_ID4800.glb",
+    "window": [
+      31,
+      46,
+      48,
+      52,
+      70
+    ]
+  },
+  "3664/4710": {
+    "n": 43,
+    "speed": 0.0,
+    "name": "闪避后攻击 1",
+    "source": "william/katana/katana_Low_MovingAttack_P3664_ID4710.glb",
+    "window": [
+      11,
+      26,
+      28,
+      32,
+      42
+    ]
+  },
+  "3664/4711": {
+    "n": 43,
+    "speed": 0.0,
+    "name": "闪避后攻击 2",
+    "source": "william/katana/katana_Low_MovingAttack_P3664_ID4711.glb",
+    "window": [
+      11,
+      26,
+      28,
+      32,
+      42
+    ]
+  },
+  "3664/4712": {
+    "n": 43,
+    "speed": 0.0,
+    "name": "闪避后攻击 3",
+    "source": "william/katana/katana_Low_MovingAttack_P3664_ID4712.glb",
+    "window": [
+      11,
+      26,
+      28,
+      32,
+      42
+    ]
+  },
+  "3664/4713": {
+    "n": 43,
+    "speed": 0.0,
+    "name": "闪避后攻击 4",
+    "source": "william/katana/katana_Low_MovingAttack_P3664_ID4713.glb",
+    "window": [
+      11,
+      26,
+      28,
+      32,
+      42
+    ]
+  },
+  "3664/4100": {
+    "n": 50,
+    "speed": 0.0,
+    "name": "普攻 1",
+    "source": "william/katana/katana_Low_Quick1_P3664_ID4100.glb",
+    "window": [
+      9,
+      24,
+      26,
+      30,
+      42
+    ]
+  },
+  "3664/4110": {
+    "n": 48,
+    "speed": 0.0,
+    "name": "普攻 2",
+    "source": "william/katana/katana_Low_Quick2_P3664_ID4110.glb",
+    "window": [
+      7,
+      22,
+      24,
+      28,
+      40
+    ]
+  },
+  "3664/4120": {
+    "n": 54,
+    "speed": 0.0,
+    "name": "普攻 3",
+    "source": "william/katana/katana_Low_Quick3_P3664_ID4120.glb",
+    "window": [
+      12,
+      27,
+      29,
+      33,
+      45
+    ]
+  },
+  "3664/4130": {
+    "n": 61,
+    "speed": 0.0,
+    "name": "普攻 4",
+    "source": "william/katana/katana_Low_Quick4_P3664_ID4130.glb",
+    "window": [
+      13,
+      28,
+      30,
+      34,
+      46
+    ]
+  },
+  "3664/4140": {
+    "n": 51,
+    "speed": 0.0,
+    "name": "普攻 5",
+    "source": "william/katana/katana_Low_Quick5_P3664_ID4140.glb",
+    "window": [
+      12,
+      27,
+      29,
+      33,
+      45
+    ]
+  },
+  "3664/4300": {
+    "n": 58,
+    "speed": 0.0,
+    "name": "强攻击 1",
+    "source": "william/katana/katana_Low_Strong1_P3664_ID4300.glb",
+    "window": [
+      19,
+      34,
+      36,
+      40,
+      57
+    ]
+  },
+  "3664/4310": {
+    "n": 73,
+    "speed": 0.0,
+    "name": "强攻击 2",
+    "source": "william/katana/katana_Low_Strong2_P3664_ID4310.glb",
+    "window": [
+      15,
+      30,
+      32,
+      36,
+      54
+    ]
+  },
+  "3664/4320": {
+    "n": 93,
+    "speed": 0.0,
+    "name": "强攻击 3",
+    "source": "william/katana/katana_Low_Strong3_P3664_ID4320.glb",
+    "window": [
+      18,
+      33,
+      35,
+      39,
+      57
+    ]
+  },
+  "3667/1020": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "冲刺",
+    "source": "william/dual/dual_Sprint_P3667_ID1020.glb"
+  },
+  "3667/2061": {
+    "n": 44,
+    "speed": 0.0,
+    "name": "防御保持",
+    "source": "william/dual/dual_Mid_Guard61_P3667_ID2061.glb"
+  },
+  "3667/2063": {
+    "n": 62,
+    "speed": 0.0,
+    "name": "破防踉跄",
+    "source": "william/dual/dual_Mid_Guard63_P3667_ID2063.glb"
+  },
+  "3667/2064": {
+    "n": 45,
+    "speed": 0.0,
+    "name": "格挡受击 A",
+    "source": "william/dual/dual_Mid_Guard64_P3667_ID2064.glb"
+  },
+  "3667/2066": {
+    "n": 60,
+    "speed": 0.0,
+    "name": "格挡后退",
+    "source": "william/dual/dual_Mid_Guard66_P3667_ID2066.glb"
+  },
+  "3667/1080": {
+    "n": 40,
+    "speed": 0.0,
+    "name": "前垫步",
+    "source": "william/dual/dual_Dodge_P3667_ID1080.glb"
+  },
+  "3667/1081": {
+    "n": 40,
+    "speed": 0.0,
+    "name": "后垫步",
+    "source": "william/dual/dual_Dodge_P3667_ID1081.glb"
+  },
+  "3667/1082": {
+    "n": 40,
+    "speed": 0.0,
+    "name": "左垫步",
+    "source": "william/dual/dual_Dodge_P3667_ID1082.glb"
+  },
+  "3667/1083": {
+    "n": 40,
+    "speed": 0.0,
+    "name": "右垫步",
+    "source": "william/dual/dual_Dodge_P3667_ID1083.glb"
+  },
+  "3667/1090": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "前翻滚",
+    "source": "william/dual/dual_Roll_P3667_ID1090.glb"
+  },
+  "3667/1091": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "后翻滚",
+    "source": "william/dual/dual_Roll_P3667_ID1091.glb"
+  },
+  "3667/1092": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "左翻滚",
+    "source": "william/dual/dual_Roll_P3667_ID1092.glb"
+  },
+  "3667/1093": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "右翻滚",
+    "source": "william/dual/dual_Roll_P3667_ID1093.glb"
+  },
+  "3667/2000": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "待机",
+    "source": "william/dual/dual_Mid_Idle_P3667_ID2000.glb"
+  },
+  "3667/2006": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 上段",
+    "source": "william/dual/dual_Mid_ToHigh_P3667_ID2006.glb"
+  },
+  "3667/2007": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 下段",
+    "source": "william/dual/dual_Mid_ToLow_P3667_ID2007.glb"
+  },
+  "3667/2020": {
+    "n": 64,
+    "speed": 4.81,
+    "name": "前跑",
+    "source": "william/dual/dual_Mid_Run_F_P3667_ID2020.glb"
+  },
+  "3667/2021": {
+    "n": 24,
+    "speed": 0.0,
+    "name": "跑步急停",
+    "source": "william/dual/dual_Mid_Stop_P3667_ID2021.glb"
+  },
+  "3667/2024": {
+    "n": 64,
+    "speed": 5.03,
+    "name": "后跑",
+    "source": "william/dual/dual_Mid_Run_B_P3667_ID2024.glb"
+  },
+  "3667/2026": {
+    "n": 64,
+    "speed": 5.06,
+    "name": "左跑",
+    "source": "william/dual/dual_Mid_Run_L_P3667_ID2026.glb"
+  },
+  "3667/2028": {
+    "n": 64,
+    "speed": 6.02,
+    "name": "右跑",
+    "source": "william/dual/dual_Mid_Run_R_P3667_ID2028.glb"
+  },
+  "3667/2030": {
+    "n": 70,
+    "speed": 1.29,
+    "name": "前走",
+    "source": "william/dual/dual_Mid_Walk_F_P3667_ID2030.glb"
+  },
+  "3667/2031": {
+    "n": 60,
+    "speed": 1.48,
+    "name": "后走",
+    "source": "william/dual/dual_Mid_Walk_B_P3667_ID2031.glb"
+  },
+  "3667/2032": {
+    "n": 60,
+    "speed": 1.49,
+    "name": "左移",
+    "source": "william/dual/dual_Mid_Walk_L_P3667_ID2032.glb"
+  },
+  "3667/2033": {
+    "n": 60,
+    "speed": 1.49,
+    "name": "右移",
+    "source": "william/dual/dual_Mid_Walk_R_P3667_ID2033.glb"
+  },
+  "3667/2700": {
+    "n": 100,
+    "speed": 0.0,
+    "name": "前冲普攻",
+    "source": "william/dual/dual_Mid_MovingAttack_P3667_ID2700.glb",
+    "window": [
+      21,
+      36,
+      38,
+      42,
+      60
+    ]
+  },
+  "3667/2800": {
+    "n": 113,
+    "speed": 0.0,
+    "name": "前冲强攻",
+    "source": "william/dual/dual_Mid_MovingAttack_P3667_ID2800.glb",
+    "window": [
+      33,
+      48,
+      50,
+      54,
+      72
+    ]
+  },
+  "3667/2100": {
+    "n": 88,
+    "speed": 0.0,
+    "name": "普攻 1",
+    "source": "william/dual/dual_Mid_Quick1_P3667_ID2100.glb",
+    "window": [
+      9,
+      24,
+      26,
+      30,
+      42
+    ]
+  },
+  "3667/2110": {
+    "n": 56,
+    "speed": 0.0,
+    "name": "普攻 2",
+    "source": "william/dual/dual_Mid_Quick2_P3667_ID2110.glb",
+    "window": [
+      12,
+      27,
+      29,
+      33,
+      45
+    ]
+  },
+  "3667/2120": {
+    "n": 96,
+    "speed": 0.0,
+    "name": "普攻 3",
+    "source": "william/dual/dual_Mid_Quick3_P3667_ID2120.glb",
+    "window": [
+      18,
+      33,
+      35,
+      39,
+      51
+    ]
+  },
+  "3667/2130": {
+    "n": 90,
+    "speed": 0.0,
+    "name": "普攻 4",
+    "source": "william/dual/dual_Mid_Quick4_P3667_ID2130.glb",
+    "window": [
+      22,
+      37,
+      39,
+      43,
+      55
+    ]
+  },
+  "3667/2300": {
+    "n": 99,
+    "speed": 0.0,
+    "name": "强攻击 1",
+    "source": "william/dual/dual_Mid_Strong1_P3667_ID2300.glb",
+    "window": [
+      19,
+      34,
+      36,
+      40,
+      58
+    ]
+  },
+  "3667/2310": {
+    "n": 81,
+    "speed": 0.0,
+    "name": "强攻击 2",
+    "source": "william/dual/dual_Mid_Strong2_P3667_ID2310.glb",
+    "window": [
+      24,
+      39,
+      41,
+      45,
+      63
+    ]
+  },
+  "3667/2320": {
+    "n": 109,
+    "speed": 0.0,
+    "name": "强攻击 3",
+    "source": "william/dual/dual_Mid_Strong3_P3667_ID2320.glb",
+    "window": [
+      31,
+      46,
+      48,
+      52,
+      70
+    ]
+  },
+  "3667/3000": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "待机",
+    "source": "william/dual/dual_High_Idle_P3667_ID3000.glb"
+  },
+  "3667/3006": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 中段",
+    "source": "william/dual/dual_High_ToMid_P3667_ID3006.glb"
+  },
+  "3667/3007": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 下段",
+    "source": "william/dual/dual_High_ToLow_P3667_ID3007.glb"
+  },
+  "3667/3020": {
+    "n": 64,
+    "speed": 4.81,
+    "name": "前跑",
+    "source": "william/dual/dual_High_Run_F_P3667_ID3020.glb"
+  },
+  "3667/3021": {
+    "n": 24,
+    "speed": 0.0,
+    "name": "跑步急停",
+    "source": "william/dual/dual_High_Stop_P3667_ID3021.glb"
+  },
+  "3667/3024": {
+    "n": 64,
+    "speed": 5.02,
+    "name": "后跑",
+    "source": "william/dual/dual_High_Run_B_P3667_ID3024.glb"
+  },
+  "3667/3026": {
+    "n": 64,
+    "speed": 5.06,
+    "name": "左跑",
+    "source": "william/dual/dual_High_Run_L_P3667_ID3026.glb"
+  },
+  "3667/3028": {
+    "n": 64,
+    "speed": 5.4,
+    "name": "右跑",
+    "source": "william/dual/dual_High_Run_R_P3667_ID3028.glb"
+  },
+  "3667/3030": {
+    "n": 60,
+    "speed": 1.49,
+    "name": "前走",
+    "source": "william/dual/dual_High_Walk_F_P3667_ID3030.glb"
+  },
+  "3667/3031": {
+    "n": 60,
+    "speed": 1.49,
+    "name": "后走",
+    "source": "william/dual/dual_High_Walk_B_P3667_ID3031.glb"
+  },
+  "3667/3032": {
+    "n": 60,
+    "speed": 1.49,
+    "name": "左移",
+    "source": "william/dual/dual_High_Walk_L_P3667_ID3032.glb"
+  },
+  "3667/3033": {
+    "n": 60,
+    "speed": 1.5,
+    "name": "右移",
+    "source": "william/dual/dual_High_Walk_R_P3667_ID3033.glb"
+  },
+  "3667/3700": {
+    "n": 95,
+    "speed": 0.0,
+    "name": "前冲普攻",
+    "source": "william/dual/dual_High_MovingAttack_P3667_ID3700.glb",
+    "window": [
+      33,
+      48,
+      50,
+      54,
+      72
+    ]
+  },
+  "3667/3800": {
+    "n": 115,
+    "speed": 0.0,
+    "name": "前冲强攻",
+    "source": "william/dual/dual_High_MovingAttack_P3667_ID3800.glb",
+    "window": [
+      37,
+      52,
+      54,
+      58,
+      76
+    ]
+  },
+  "3667/3100": {
+    "n": 85,
+    "speed": 0.0,
+    "name": "普攻 1",
+    "source": "william/dual/dual_High_Quick1_P3667_ID3100.glb",
+    "window": [
+      23,
+      38,
+      40,
+      44,
+      56
+    ]
+  },
+  "3667/3110": {
+    "n": 96,
+    "speed": 0.0,
+    "name": "普攻 2",
+    "source": "william/dual/dual_High_Quick2_P3667_ID3110.glb",
+    "window": [
+      29,
+      44,
+      46,
+      50,
+      62
+    ]
+  },
+  "3667/3120": {
+    "n": 104,
+    "speed": 0.0,
+    "name": "普攻 3",
+    "source": "william/dual/dual_High_Quick3_P3667_ID3120.glb",
+    "window": [
+      28,
+      43,
+      45,
+      49,
+      61
+    ]
+  },
+  "3667/3300": {
+    "n": 105,
+    "speed": 0.0,
+    "name": "强攻击 1",
+    "source": "william/dual/dual_High_Strong1_P3667_ID3300.glb",
+    "window": [
+      28,
+      43,
+      45,
+      49,
+      67
+    ]
+  },
+  "3667/3310": {
+    "n": 110,
+    "speed": 0.0,
+    "name": "强攻击 2",
+    "source": "william/dual/dual_High_Strong2_P3667_ID3310.glb",
+    "window": [
+      29,
+      44,
+      46,
+      50,
+      68
+    ]
+  },
+  "3667/3320": {
+    "n": 126,
+    "speed": 0.0,
+    "name": "强攻击 3",
+    "source": "william/dual/dual_High_Strong3_P3667_ID3320.glb",
+    "window": [
+      42,
+      57,
+      59,
+      63,
+      81
+    ]
+  },
+  "3667/4000": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "待机",
+    "source": "william/dual/dual_Low_Idle_P3667_ID4000.glb"
+  },
+  "3667/4006": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 中段",
+    "source": "william/dual/dual_Low_ToMid_P3667_ID4006.glb"
+  },
+  "3667/4007": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 上段",
+    "source": "william/dual/dual_Low_ToHigh_P3667_ID4007.glb"
+  },
+  "3667/4020": {
+    "n": 64,
+    "speed": 4.83,
+    "name": "前跑",
+    "source": "william/dual/dual_Low_Run_F_P3667_ID4020.glb"
+  },
+  "3667/4021": {
+    "n": 24,
+    "speed": 0.0,
+    "name": "跑步急停",
+    "source": "william/dual/dual_Low_Stop_P3667_ID4021.glb"
+  },
+  "3667/4024": {
+    "n": 64,
+    "speed": 5.03,
+    "name": "后跑",
+    "source": "william/dual/dual_Low_Run_B_P3667_ID4024.glb"
+  },
+  "3667/4026": {
+    "n": 64,
+    "speed": 5.06,
+    "name": "左跑",
+    "source": "william/dual/dual_Low_Run_L_P3667_ID4026.glb"
+  },
+  "3667/4028": {
+    "n": 64,
+    "speed": 5.54,
+    "name": "右跑",
+    "source": "william/dual/dual_Low_Run_R_P3667_ID4028.glb"
+  },
+  "3667/4030": {
+    "n": 60,
+    "speed": 1.49,
+    "name": "前走",
+    "source": "william/dual/dual_Low_Walk_F_P3667_ID4030.glb"
+  },
+  "3667/4031": {
+    "n": 60,
+    "speed": 1.48,
+    "name": "后走",
+    "source": "william/dual/dual_Low_Walk_B_P3667_ID4031.glb"
+  },
+  "3667/4032": {
+    "n": 60,
+    "speed": 1.48,
+    "name": "左移",
+    "source": "william/dual/dual_Low_Walk_L_P3667_ID4032.glb"
+  },
+  "3667/4033": {
+    "n": 60,
+    "speed": 1.49,
+    "name": "右移",
+    "source": "william/dual/dual_Low_Walk_R_P3667_ID4033.glb"
+  },
+  "3667/4700": {
+    "n": 70,
+    "speed": 0.0,
+    "name": "前冲普攻",
+    "source": "william/dual/dual_Low_MovingAttack_P3667_ID4700.glb",
+    "window": [
+      16,
+      31,
+      33,
+      37,
+      55
+    ]
+  },
+  "3667/4800": {
+    "n": 128,
+    "speed": 0.0,
+    "name": "前冲强攻",
+    "source": "william/dual/dual_Low_MovingAttack_P3667_ID4800.glb",
+    "window": [
+      27,
+      42,
+      44,
+      48,
+      66
+    ]
+  },
+  "3667/4100": {
+    "n": 60,
+    "speed": 0.0,
+    "name": "普攻 1",
+    "source": "william/dual/dual_Low_Quick1_P3667_ID4100.glb",
+    "window": [
+      6,
+      21,
+      23,
+      27,
+      39
+    ]
+  },
+  "3667/4110": {
+    "n": 60,
+    "speed": 0.0,
+    "name": "普攻 2",
+    "source": "william/dual/dual_Low_Quick2_P3667_ID4110.glb",
+    "window": [
+      4,
+      19,
+      21,
+      25,
+      37
+    ]
+  },
+  "3667/4120": {
+    "n": 71,
+    "speed": 0.0,
+    "name": "普攻 3",
+    "source": "william/dual/dual_Low_Quick3_P3667_ID4120.glb",
+    "window": [
+      18,
+      33,
+      35,
+      39,
+      51
+    ]
+  },
+  "3667/4130": {
+    "n": 62,
+    "speed": 0.0,
+    "name": "普攻 4",
+    "source": "william/dual/dual_Low_Quick4_P3667_ID4130.glb",
+    "window": [
+      6,
+      21,
+      23,
+      27,
+      39
+    ]
+  },
+  "3667/4140": {
+    "n": 68,
+    "speed": 0.0,
+    "name": "普攻 5",
+    "source": "william/dual/dual_Low_Quick5_P3667_ID4140.glb",
+    "window": [
+      3,
+      17,
+      19,
+      23,
+      35
+    ]
+  },
+  "3667/4300": {
+    "n": 118,
+    "speed": 0.0,
+    "name": "强攻击 1",
+    "source": "william/dual/dual_Low_Strong1_P3667_ID4300.glb",
+    "window": [
+      17,
+      32,
+      34,
+      38,
+      56
+    ]
+  },
+  "3667/4310": {
+    "n": 104,
+    "speed": 0.0,
+    "name": "强攻击 2",
+    "source": "william/dual/dual_Low_Strong2_P3667_ID4310.glb",
+    "window": [
+      23,
+      38,
+      40,
+      44,
+      62
+    ]
+  },
+  "3667/4320": {
+    "n": 87,
+    "speed": 0.0,
+    "name": "强攻击 3",
+    "source": "william/dual/dual_Low_Strong3_P3667_ID4320.glb",
+    "window": [
+      13,
+      28,
+      30,
+      34,
+      52
+    ]
+  },
+  "3670/1020": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "冲刺",
+    "source": "william/yari/yari_Sprint_P3670_ID1020.glb"
+  },
+  "3670/2061": {
+    "n": 44,
+    "speed": 0.0,
+    "name": "防御保持",
+    "source": "william/yari/yari_Mid_Guard61_P3670_ID2061.glb"
+  },
+  "3670/2063": {
+    "n": 62,
+    "speed": 0.0,
+    "name": "破防踉跄",
+    "source": "william/yari/yari_Mid_Guard63_P3670_ID2063.glb"
+  },
+  "3670/2064": {
+    "n": 45,
+    "speed": 0.0,
+    "name": "格挡受击 A",
+    "source": "william/yari/yari_Mid_Guard64_P3670_ID2064.glb"
+  },
+  "3670/2066": {
+    "n": 60,
+    "speed": 0.0,
+    "name": "格挡后退",
+    "source": "william/yari/yari_Mid_Guard66_P3670_ID2066.glb"
+  },
+  "3670/1080": {
+    "n": 40,
+    "speed": 0.0,
+    "name": "前垫步",
+    "source": "william/yari/yari_Dodge_P3670_ID1080.glb"
+  },
+  "3670/1081": {
+    "n": 40,
+    "speed": 0.0,
+    "name": "后垫步",
+    "source": "william/yari/yari_Dodge_P3670_ID1081.glb"
+  },
+  "3670/1082": {
+    "n": 40,
+    "speed": 0.0,
+    "name": "左垫步",
+    "source": "william/yari/yari_Dodge_P3670_ID1082.glb"
+  },
+  "3670/1083": {
+    "n": 40,
+    "speed": 0.0,
+    "name": "右垫步",
+    "source": "william/yari/yari_Dodge_P3670_ID1083.glb"
+  },
+  "3670/1090": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "前翻滚",
+    "source": "william/yari/yari_Roll_P3670_ID1090.glb"
+  },
+  "3670/1091": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "后翻滚",
+    "source": "william/yari/yari_Roll_P3670_ID1091.glb"
+  },
+  "3670/1092": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "左翻滚",
+    "source": "william/yari/yari_Roll_P3670_ID1092.glb"
+  },
+  "3670/1093": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "右翻滚",
+    "source": "william/yari/yari_Roll_P3670_ID1093.glb"
+  },
+  "3670/2000": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "待机",
+    "source": "william/yari/yari_Mid_Idle_P3670_ID2000.glb"
+  },
+  "3670/2006": {
+    "n": 26,
+    "speed": 0.0,
+    "name": "→ 上段",
+    "source": "william/yari/yari_Mid_ToHigh_P3670_ID2006.glb"
+  },
+  "3670/2007": {
+    "n": 26,
+    "speed": 0.0,
+    "name": "→ 下段",
+    "source": "william/yari/yari_Mid_ToLow_P3670_ID2007.glb"
+  },
+  "3670/2020": {
+    "n": 72,
+    "speed": 5.35,
+    "name": "前跑",
+    "source": "william/yari/yari_Mid_Run_F_P3670_ID2020.glb"
+  },
+  "3670/2021": {
+    "n": 24,
+    "speed": 0.0,
+    "name": "跑步急停",
+    "source": "william/yari/yari_Mid_Stop_P3670_ID2021.glb"
+  },
+  "3670/2024": {
+    "n": 72,
+    "speed": 4.49,
+    "name": "后跑",
+    "source": "william/yari/yari_Mid_Run_B_P3670_ID2024.glb"
+  },
+  "3670/2026": {
+    "n": 72,
+    "speed": 4.43,
+    "name": "左跑",
+    "source": "william/yari/yari_Mid_Run_L_P3670_ID2026.glb"
+  },
+  "3670/2028": {
+    "n": 72,
+    "speed": 5.23,
+    "name": "右跑",
+    "source": "william/yari/yari_Mid_Run_R_P3670_ID2028.glb"
+  },
+  "3670/2030": {
+    "n": 70,
+    "speed": 1.29,
+    "name": "前走",
+    "source": "william/yari/yari_Mid_Walk_F_P3670_ID2030.glb"
+  },
+  "3670/2031": {
+    "n": 70,
+    "speed": 1.29,
+    "name": "后走",
+    "source": "william/yari/yari_Mid_Walk_B_P3670_ID2031.glb"
+  },
+  "3670/2032": {
+    "n": 70,
+    "speed": 1.28,
+    "name": "左移",
+    "source": "william/yari/yari_Mid_Walk_L_P3670_ID2032.glb"
+  },
+  "3670/2033": {
+    "n": 70,
+    "speed": 1.28,
+    "name": "右移",
+    "source": "william/yari/yari_Mid_Walk_R_P3670_ID2033.glb"
+  },
+  "3670/2700": {
+    "n": 65,
+    "speed": 0.0,
+    "name": "前冲普攻",
+    "source": "william/yari/yari_Mid_MovingAttack_P3670_ID2700.glb",
+    "window": [
+      20,
+      35,
+      37,
+      41,
+      59
+    ]
+  },
+  "3670/2800": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "前冲强攻",
+    "source": "william/yari/yari_Mid_MovingAttack_P3670_ID2800.glb",
+    "window": [
+      38,
+      53,
+      55,
+      59,
+      77
+    ]
+  },
+  "3670/2712": {
+    "n": 59,
+    "speed": 0.0,
+    "name": "闪避后攻击 3",
+    "source": "william/yari/yari_Mid_MovingAttack_P3670_ID2712.glb",
+    "window": [
+      10,
+      25,
+      27,
+      31,
+      49
+    ]
+  },
+  "3670/2713": {
+    "n": 64,
+    "speed": 0.0,
+    "name": "闪避后攻击 4",
+    "source": "william/yari/yari_Mid_MovingAttack_P3670_ID2713.glb",
+    "window": [
+      15,
+      30,
+      32,
+      36,
+      54
+    ]
+  },
+  "3670/2100": {
+    "n": 59,
+    "speed": 0.0,
+    "name": "普攻 1",
+    "source": "william/yari/yari_Mid_Quick1_P3670_ID2100.glb",
+    "window": [
+      18,
+      33,
+      35,
+      39,
+      51
+    ]
+  },
+  "3670/2110": {
+    "n": 68,
+    "speed": 0.0,
+    "name": "普攻 2",
+    "source": "william/yari/yari_Mid_Quick2_P3670_ID2110.glb",
+    "window": [
+      12,
+      27,
+      29,
+      33,
+      45
+    ]
+  },
+  "3670/2120": {
+    "n": 89,
+    "speed": 0.0,
+    "name": "普攻 3",
+    "source": "william/yari/yari_Mid_Quick3_P3670_ID2120.glb",
+    "window": [
+      7,
+      22,
+      24,
+      28,
+      40
+    ]
+  },
+  "3670/2130": {
+    "n": 100,
+    "speed": 0.0,
+    "name": "普攻 4",
+    "source": "william/yari/yari_Mid_Quick4_P3670_ID2130.glb",
+    "window": [
+      28,
+      43,
+      45,
+      49,
+      61
+    ]
+  },
+  "3670/2300": {
+    "n": 70,
+    "speed": 0.0,
+    "name": "强攻击 1",
+    "source": "william/yari/yari_Mid_Strong1_P3670_ID2300.glb",
+    "window": [
+      28,
+      43,
+      45,
+      49,
+      67
+    ]
+  },
+  "3670/2310": {
+    "n": 82,
+    "speed": 0.0,
+    "name": "强攻击 2",
+    "source": "william/yari/yari_Mid_Strong2_P3670_ID2310.glb",
+    "window": [
+      3,
+      15,
+      17,
+      21,
+      39
+    ]
+  },
+  "3670/2320": {
+    "n": 91,
+    "speed": 0.0,
+    "name": "强攻击 3",
+    "source": "william/yari/yari_Mid_Strong3_P3670_ID2320.glb",
+    "window": [
+      29,
+      44,
+      46,
+      50,
+      68
+    ]
+  },
+  "3670/3000": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "待机",
+    "source": "william/yari/yari_High_Idle_P3670_ID3000.glb"
+  },
+  "3670/3006": {
+    "n": 26,
+    "speed": 0.0,
+    "name": "→ 中段",
+    "source": "william/yari/yari_High_ToMid_P3670_ID3006.glb"
+  },
+  "3670/3007": {
+    "n": 26,
+    "speed": 0.0,
+    "name": "→ 下段",
+    "source": "william/yari/yari_High_ToLow_P3670_ID3007.glb"
+  },
+  "3670/3020": {
+    "n": 72,
+    "speed": 5.21,
+    "name": "前跑",
+    "source": "william/yari/yari_High_Run_F_P3670_ID3020.glb"
+  },
+  "3670/3021": {
+    "n": 24,
+    "speed": 0.0,
+    "name": "跑步急停",
+    "source": "william/yari/yari_High_Stop_P3670_ID3021.glb"
+  },
+  "3670/3024": {
+    "n": 72,
+    "speed": 4.49,
+    "name": "后跑",
+    "source": "william/yari/yari_High_Run_B_P3670_ID3024.glb"
+  },
+  "3670/3026": {
+    "n": 72,
+    "speed": 4.43,
+    "name": "左跑",
+    "source": "william/yari/yari_High_Run_L_P3670_ID3026.glb"
+  },
+  "3670/3028": {
+    "n": 72,
+    "speed": 5.21,
+    "name": "右跑",
+    "source": "william/yari/yari_High_Run_R_P3670_ID3028.glb"
+  },
+  "3670/3030": {
+    "n": 70,
+    "speed": 1.28,
+    "name": "前走",
+    "source": "william/yari/yari_High_Walk_F_P3670_ID3030.glb"
+  },
+  "3670/3031": {
+    "n": 70,
+    "speed": 1.28,
+    "name": "后走",
+    "source": "william/yari/yari_High_Walk_B_P3670_ID3031.glb"
+  },
+  "3670/3032": {
+    "n": 70,
+    "speed": 1.28,
+    "name": "左移",
+    "source": "william/yari/yari_High_Walk_L_P3670_ID3032.glb"
+  },
+  "3670/3033": {
+    "n": 70,
+    "speed": 1.28,
+    "name": "右移",
+    "source": "william/yari/yari_High_Walk_R_P3670_ID3033.glb"
+  },
+  "3670/3700": {
+    "n": 114,
+    "speed": 0.0,
+    "name": "前冲普攻",
+    "source": "william/yari/yari_High_MovingAttack_P3670_ID3700.glb",
+    "window": [
+      33,
+      48,
+      50,
+      54,
+      72
+    ]
+  },
+  "3670/3800": {
+    "n": 128,
+    "speed": 0.0,
+    "name": "前冲强攻",
+    "source": "william/yari/yari_High_MovingAttack_P3670_ID3800.glb",
+    "window": [
+      46,
+      61,
+      63,
+      67,
+      85
+    ]
+  },
+  "3670/3100": {
+    "n": 98,
+    "speed": 0.0,
+    "name": "普攻 1",
+    "source": "william/yari/yari_High_Quick1_P3670_ID3100.glb",
+    "window": [
+      25,
+      40,
+      42,
+      46,
+      58
+    ]
+  },
+  "3670/3110": {
+    "n": 86,
+    "speed": 0.0,
+    "name": "普攻 2",
+    "source": "william/yari/yari_High_Quick2_P3670_ID3110.glb",
+    "window": [
+      26,
+      41,
+      43,
+      47,
+      59
+    ]
+  },
+  "3670/3120": {
+    "n": 112,
+    "speed": 0.0,
+    "name": "普攻 3",
+    "source": "william/yari/yari_High_Quick3_P3670_ID3120.glb",
+    "window": [
+      28,
+      43,
+      45,
+      49,
+      61
+    ]
+  },
+  "3670/3300": {
+    "n": 119,
+    "speed": 0.0,
+    "name": "强攻击 1",
+    "source": "william/yari/yari_High_Strong1_P3670_ID3300.glb",
+    "window": [
+      37,
+      52,
+      54,
+      58,
+      76
+    ]
+  },
+  "3670/3310": {
+    "n": 89,
+    "speed": 0.0,
+    "name": "强攻击 2",
+    "source": "william/yari/yari_High_Strong2_P3670_ID3310.glb",
+    "window": [
+      30,
+      45,
+      47,
+      51,
+      69
+    ]
+  },
+  "3670/3320": {
+    "n": 90,
+    "speed": 0.0,
+    "name": "强攻击 3",
+    "source": "william/yari/yari_High_Strong3_P3670_ID3320.glb",
+    "window": [
+      20,
+      35,
+      37,
+      41,
+      59
+    ]
+  },
+  "3670/4000": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "待机",
+    "source": "william/yari/yari_Low_Idle_P3670_ID4000.glb"
+  },
+  "3670/4006": {
+    "n": 26,
+    "speed": 0.0,
+    "name": "→ 中段",
+    "source": "william/yari/yari_Low_ToMid_P3670_ID4006.glb"
+  },
+  "3670/4007": {
+    "n": 26,
+    "speed": 0.0,
+    "name": "→ 上段",
+    "source": "william/yari/yari_Low_ToHigh_P3670_ID4007.glb"
+  },
+  "3670/4020": {
+    "n": 72,
+    "speed": 5.4,
+    "name": "前跑",
+    "source": "william/yari/yari_Low_Run_F_P3670_ID4020.glb"
+  },
+  "3670/4021": {
+    "n": 24,
+    "speed": 0.0,
+    "name": "跑步急停",
+    "source": "william/yari/yari_Low_Stop_P3670_ID4021.glb"
+  },
+  "3670/4024": {
+    "n": 72,
+    "speed": 4.52,
+    "name": "后跑",
+    "source": "william/yari/yari_Low_Run_B_P3670_ID4024.glb"
+  },
+  "3670/4026": {
+    "n": 72,
+    "speed": 4.57,
+    "name": "左跑",
+    "source": "william/yari/yari_Low_Run_L_P3670_ID4026.glb"
+  },
+  "3670/4028": {
+    "n": 72,
+    "speed": 5.19,
+    "name": "右跑",
+    "source": "william/yari/yari_Low_Run_R_P3670_ID4028.glb"
+  },
+  "3670/4030": {
+    "n": 70,
+    "speed": 1.29,
+    "name": "前走",
+    "source": "william/yari/yari_Low_Walk_F_P3670_ID4030.glb"
+  },
+  "3670/4031": {
+    "n": 70,
+    "speed": 1.28,
+    "name": "后走",
+    "source": "william/yari/yari_Low_Walk_B_P3670_ID4031.glb"
+  },
+  "3670/4032": {
+    "n": 70,
+    "speed": 1.28,
+    "name": "左移",
+    "source": "william/yari/yari_Low_Walk_L_P3670_ID4032.glb"
+  },
+  "3670/4033": {
+    "n": 70,
+    "speed": 1.27,
+    "name": "右移",
+    "source": "william/yari/yari_Low_Walk_R_P3670_ID4033.glb"
+  },
+  "3670/4700": {
+    "n": 75,
+    "speed": 0.0,
+    "name": "前冲普攻",
+    "source": "william/yari/yari_Low_MovingAttack_P3670_ID4700.glb",
+    "window": [
+      18,
+      33,
+      35,
+      39,
+      57
+    ]
+  },
+  "3670/4800": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "前冲强攻",
+    "source": "william/yari/yari_Low_MovingAttack_P3670_ID4800.glb",
+    "window": [
+      31,
+      46,
+      48,
+      52,
+      70
+    ]
+  },
+  "3670/4100": {
+    "n": 68,
+    "speed": 0.0,
+    "name": "普攻 1",
+    "source": "william/yari/yari_Low_Quick1_P3670_ID4100.glb",
+    "window": [
+      13,
+      28,
+      30,
+      34,
+      46
+    ]
+  },
+  "3670/4110": {
+    "n": 56,
+    "speed": 0.0,
+    "name": "普攻 2",
+    "source": "william/yari/yari_Low_Quick2_P3670_ID4110.glb",
+    "window": [
+      18,
+      33,
+      35,
+      39,
+      51
+    ]
+  },
+  "3670/4120": {
+    "n": 81,
+    "speed": 0.0,
+    "name": "普攻 3",
+    "source": "william/yari/yari_Low_Quick3_P3670_ID4120.glb",
+    "window": [
+      8,
+      23,
+      25,
+      29,
+      41
+    ]
+  },
+  "3670/4130": {
+    "n": 102,
+    "speed": 0.0,
+    "name": "普攻 4",
+    "source": "william/yari/yari_Low_Quick4_P3670_ID4130.glb",
+    "window": [
+      23,
+      38,
+      40,
+      44,
+      56
+    ]
+  },
+  "3670/4140": {
+    "n": 61,
+    "speed": 0.0,
+    "name": "普攻 5",
+    "source": "william/yari/yari_Low_Quick5_P3670_ID4140.glb",
+    "window": [
+      3,
+      11,
+      13,
+      17,
+      29
+    ]
+  },
+  "3670/4150": {
+    "n": 77,
+    "speed": 0.0,
+    "name": "普攻 6",
+    "source": "william/yari/yari_Low_Quick6_P3670_ID4150.glb",
+    "window": [
+      9,
+      24,
+      26,
+      30,
+      42
+    ]
+  },
+  "3670/4300": {
+    "n": 70,
+    "speed": 0.0,
+    "name": "强攻击 1",
+    "source": "william/yari/yari_Low_Strong1_P3670_ID4300.glb",
+    "window": [
+      22,
+      37,
+      39,
+      43,
+      61
+    ]
+  },
+  "3670/4310": {
+    "n": 74,
+    "speed": 0.0,
+    "name": "强攻击 2",
+    "source": "william/yari/yari_Low_Strong2_P3670_ID4310.glb",
+    "window": [
+      12,
+      27,
+      29,
+      33,
+      51
+    ]
+  },
+  "3670/4320": {
+    "n": 91,
+    "speed": 0.0,
+    "name": "强攻击 3",
+    "source": "william/yari/yari_Low_Strong3_P3670_ID4320.glb",
+    "window": [
+      33,
+      48,
+      50,
+      54,
+      72
+    ]
+  },
+  "3676/1020": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "冲刺",
+    "source": "william/axe/axe_Sprint_P3676_ID1020.glb"
+  },
+  "3676/2061": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "防御保持",
+    "source": "william/axe/axe_Mid_Guard61_P3676_ID2061.glb"
+  },
+  "3676/2063": {
+    "n": 62,
+    "speed": 0.0,
+    "name": "破防踉跄",
+    "source": "william/axe/axe_Mid_Guard63_P3676_ID2063.glb"
+  },
+  "3676/2064": {
+    "n": 45,
+    "speed": 0.0,
+    "name": "格挡受击 A",
+    "source": "william/axe/axe_Mid_Guard64_P3676_ID2064.glb"
+  },
+  "3676/2066": {
+    "n": 60,
+    "speed": 0.0,
+    "name": "格挡后退",
+    "source": "william/axe/axe_Mid_Guard66_P3676_ID2066.glb"
+  },
+  "3676/1080": {
+    "n": 40,
+    "speed": 0.0,
+    "name": "前垫步",
+    "source": "william/axe/axe_Dodge_P3676_ID1080.glb"
+  },
+  "3676/1081": {
+    "n": 40,
+    "speed": 0.0,
+    "name": "后垫步",
+    "source": "william/axe/axe_Dodge_P3676_ID1081.glb"
+  },
+  "3676/1082": {
+    "n": 40,
+    "speed": 0.0,
+    "name": "左垫步",
+    "source": "william/axe/axe_Dodge_P3676_ID1082.glb"
+  },
+  "3676/1083": {
+    "n": 40,
+    "speed": 0.0,
+    "name": "右垫步",
+    "source": "william/axe/axe_Dodge_P3676_ID1083.glb"
+  },
+  "3676/1090": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "前翻滚",
+    "source": "william/axe/axe_Roll_P3676_ID1090.glb"
+  },
+  "3676/1091": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "后翻滚",
+    "source": "william/axe/axe_Roll_P3676_ID1091.glb"
+  },
+  "3676/1092": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "左翻滚",
+    "source": "william/axe/axe_Roll_P3676_ID1092.glb"
+  },
+  "3676/1093": {
+    "n": 66,
+    "speed": 0.0,
+    "name": "右翻滚",
+    "source": "william/axe/axe_Roll_P3676_ID1093.glb"
+  },
+  "3676/2000": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "待机",
+    "source": "william/axe/axe_Mid_Idle_P3676_ID2000.glb"
+  },
+  "3676/2006": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 上段",
+    "source": "william/axe/axe_Mid_ToHigh_P3676_ID2006.glb"
+  },
+  "3676/2007": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 下段",
+    "source": "william/axe/axe_Mid_ToLow_P3676_ID2007.glb"
+  },
+  "3676/2020": {
+    "n": 72,
+    "speed": 4.27,
+    "name": "前跑",
+    "source": "william/axe/axe_Mid_Run_F_P3676_ID2020.glb"
+  },
+  "3676/2021": {
+    "n": 29,
+    "speed": 0.0,
+    "name": "跑步急停",
+    "source": "william/axe/axe_Mid_Stop_P3676_ID2021.glb"
+  },
+  "3676/2024": {
+    "n": 72,
+    "speed": 4.49,
+    "name": "后跑",
+    "source": "william/axe/axe_Mid_Run_B_P3676_ID2024.glb"
+  },
+  "3676/2026": {
+    "n": 72,
+    "speed": 4.43,
+    "name": "左跑",
+    "source": "william/axe/axe_Mid_Run_L_P3676_ID2026.glb"
+  },
+  "3676/2028": {
+    "n": 72,
+    "speed": 5.23,
+    "name": "右跑",
+    "source": "william/axe/axe_Mid_Run_R_P3676_ID2028.glb"
+  },
+  "3676/2030": {
+    "n": 60,
+    "speed": 1.5,
+    "name": "前走",
+    "source": "william/axe/axe_Mid_Walk_F_P3676_ID2030.glb"
+  },
+  "3676/2031": {
+    "n": 60,
+    "speed": 1.49,
+    "name": "后走",
+    "source": "william/axe/axe_Mid_Walk_B_P3676_ID2031.glb"
+  },
+  "3676/2032": {
+    "n": 60,
+    "speed": 1.5,
+    "name": "左移",
+    "source": "william/axe/axe_Mid_Walk_L_P3676_ID2032.glb"
+  },
+  "3676/2033": {
+    "n": 60,
+    "speed": 1.49,
+    "name": "右移",
+    "source": "william/axe/axe_Mid_Walk_R_P3676_ID2033.glb"
+  },
+  "3676/2700": {
+    "n": 120,
+    "speed": 0.0,
+    "name": "前冲普攻",
+    "source": "william/axe/axe_Mid_MovingAttack_P3676_ID2700.glb",
+    "window": [
+      37,
+      52,
+      54,
+      58,
+      76
+    ]
+  },
+  "3676/2800": {
+    "n": 138,
+    "speed": 0.0,
+    "name": "前冲强攻",
+    "source": "william/axe/axe_Mid_MovingAttack_P3676_ID2800.glb",
+    "window": [
+      45,
+      60,
+      62,
+      66,
+      84
+    ]
+  },
+  "3676/2100": {
+    "n": 108,
+    "speed": 0.0,
+    "name": "普攻 1",
+    "source": "william/axe/axe_Mid_Quick1_P3676_ID2100.glb",
+    "window": [
+      27,
+      42,
+      44,
+      48,
+      60
+    ]
+  },
+  "3676/2110": {
+    "n": 108,
+    "speed": 0.0,
+    "name": "普攻 2",
+    "source": "william/axe/axe_Mid_Quick2_P3676_ID2110.glb",
+    "window": [
+      32,
+      47,
+      49,
+      53,
+      65
+    ]
+  },
+  "3676/2120": {
+    "n": 118,
+    "speed": 0.0,
+    "name": "普攻 3",
+    "source": "william/axe/axe_Mid_Quick3_P3676_ID2120.glb",
+    "window": [
+      24,
+      39,
+      41,
+      45,
+      57
+    ]
+  },
+  "3676/2300": {
+    "n": 124,
+    "speed": 0.0,
+    "name": "强攻击 1",
+    "source": "william/axe/axe_Mid_Strong1_P3676_ID2300.glb",
+    "window": [
+      35,
+      50,
+      52,
+      56,
+      74
+    ]
+  },
+  "3676/2310": {
+    "n": 122,
+    "speed": 0.0,
+    "name": "强攻击 2",
+    "source": "william/axe/axe_Mid_Strong2_P3676_ID2310.glb",
+    "window": [
+      27,
+      42,
+      44,
+      48,
+      66
+    ]
+  },
+  "3676/2320": {
+    "n": 126,
+    "speed": 0.0,
+    "name": "强攻击 3",
+    "source": "william/axe/axe_Mid_Strong3_P3676_ID2320.glb",
+    "window": [
+      32,
+      47,
+      49,
+      53,
+      71
+    ]
+  },
+  "3676/3000": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "待机",
+    "source": "william/axe/axe_High_Idle_P3676_ID3000.glb"
+  },
+  "3676/3006": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 中段",
+    "source": "william/axe/axe_High_ToMid_P3676_ID3006.glb"
+  },
+  "3676/3007": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 下段",
+    "source": "william/axe/axe_High_ToLow_P3676_ID3007.glb"
+  },
+  "3676/3020": {
+    "n": 72,
+    "speed": 4.26,
+    "name": "前跑",
+    "source": "william/axe/axe_High_Run_F_P3676_ID3020.glb"
+  },
+  "3676/3021": {
+    "n": 29,
+    "speed": 0.0,
+    "name": "跑步急停",
+    "source": "william/axe/axe_High_Stop_P3676_ID3021.glb"
+  },
+  "3676/3024": {
+    "n": 72,
+    "speed": 4.49,
+    "name": "后跑",
+    "source": "william/axe/axe_High_Run_B_P3676_ID3024.glb"
+  },
+  "3676/3026": {
+    "n": 72,
+    "speed": 4.43,
+    "name": "左跑",
+    "source": "william/axe/axe_High_Run_L_P3676_ID3026.glb"
+  },
+  "3676/3028": {
+    "n": 72,
+    "speed": 5.21,
+    "name": "右跑",
+    "source": "william/axe/axe_High_Run_R_P3676_ID3028.glb"
+  },
+  "3676/3030": {
+    "n": 60,
+    "speed": 1.49,
+    "name": "前走",
+    "source": "william/axe/axe_High_Walk_F_P3676_ID3030.glb"
+  },
+  "3676/3031": {
+    "n": 60,
+    "speed": 1.49,
+    "name": "后走",
+    "source": "william/axe/axe_High_Walk_B_P3676_ID3031.glb"
+  },
+  "3676/3032": {
+    "n": 60,
+    "speed": 1.5,
+    "name": "左移",
+    "source": "william/axe/axe_High_Walk_L_P3676_ID3032.glb"
+  },
+  "3676/3033": {
+    "n": 60,
+    "speed": 1.48,
+    "name": "右移",
+    "source": "william/axe/axe_High_Walk_R_P3676_ID3033.glb"
+  },
+  "3676/3700": {
+    "n": 140,
+    "speed": 0.0,
+    "name": "前冲普攻",
+    "source": "william/axe/axe_High_MovingAttack_P3676_ID3700.glb",
+    "window": [
+      43,
+      58,
+      60,
+      64,
+      82
+    ]
+  },
+  "3676/3800": {
+    "n": 206,
+    "speed": 0.0,
+    "name": "前冲强攻",
+    "source": "william/axe/axe_High_MovingAttack_P3676_ID3800.glb",
+    "window": [
+      50,
+      65,
+      67,
+      71,
+      89
+    ]
+  },
+  "3676/3100": {
+    "n": 130,
+    "speed": 0.0,
+    "name": "普攻 1",
+    "source": "william/axe/axe_High_Quick1_P3676_ID3100.glb",
+    "window": [
+      33,
+      48,
+      50,
+      54,
+      66
+    ]
+  },
+  "3676/3110": {
+    "n": 136,
+    "speed": 0.0,
+    "name": "普攻 2",
+    "source": "william/axe/axe_High_Quick2_P3676_ID3110.glb",
+    "window": [
+      29,
+      44,
+      46,
+      50,
+      62
+    ]
+  },
+  "3676/3300": {
+    "n": 194,
+    "speed": 0.0,
+    "name": "强攻击 1",
+    "source": "william/axe/axe_High_Strong1_P3676_ID3300.glb",
+    "window": [
+      39,
+      54,
+      56,
+      60,
+      78
+    ]
+  },
+  "3676/4000": {
+    "n": 80,
+    "speed": 0.0,
+    "name": "待机",
+    "source": "william/axe/axe_Low_Idle_P3676_ID4000.glb"
+  },
+  "3676/4006": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 中段",
+    "source": "william/axe/axe_Low_ToMid_P3676_ID4006.glb"
+  },
+  "3676/4007": {
+    "n": 30,
+    "speed": 0.0,
+    "name": "→ 上段",
+    "source": "william/axe/axe_Low_ToHigh_P3676_ID4007.glb"
+  },
+  "3676/4020": {
+    "n": 72,
+    "speed": 4.24,
+    "name": "前跑",
+    "source": "william/axe/axe_Low_Run_F_P3676_ID4020.glb"
+  },
+  "3676/4021": {
+    "n": 29,
+    "speed": 0.0,
+    "name": "跑步急停",
+    "source": "william/axe/axe_Low_Stop_P3676_ID4021.glb"
+  },
+  "3676/4024": {
+    "n": 72,
+    "speed": 4.52,
+    "name": "后跑",
+    "source": "william/axe/axe_Low_Run_B_P3676_ID4024.glb"
+  },
+  "3676/4026": {
+    "n": 72,
+    "speed": 4.57,
+    "name": "左跑",
+    "source": "william/axe/axe_Low_Run_L_P3676_ID4026.glb"
+  },
+  "3676/4028": {
+    "n": 72,
+    "speed": 5.19,
+    "name": "右跑",
+    "source": "william/axe/axe_Low_Run_R_P3676_ID4028.glb"
+  },
+  "3676/4030": {
+    "n": 60,
+    "speed": 1.5,
+    "name": "前走",
+    "source": "william/axe/axe_Low_Walk_F_P3676_ID4030.glb"
+  },
+  "3676/4031": {
+    "n": 60,
+    "speed": 1.49,
+    "name": "后走",
+    "source": "william/axe/axe_Low_Walk_B_P3676_ID4031.glb"
+  },
+  "3676/4032": {
+    "n": 60,
+    "speed": 1.5,
+    "name": "左移",
+    "source": "william/axe/axe_Low_Walk_L_P3676_ID4032.glb"
+  },
+  "3676/4033": {
+    "n": 60,
+    "speed": 1.49,
+    "name": "右移",
+    "source": "william/axe/axe_Low_Walk_R_P3676_ID4033.glb"
+  },
+  "3676/4700": {
+    "n": 77,
+    "speed": 0.0,
+    "name": "前冲普攻",
+    "source": "william/axe/axe_Low_MovingAttack_P3676_ID4700.glb",
+    "window": [
+      34,
+      49,
+      51,
+      55,
+      73
+    ]
+  },
+  "3676/4800": {
+    "n": 112,
+    "speed": 0.0,
+    "name": "前冲强攻",
+    "source": "william/axe/axe_Low_MovingAttack_P3676_ID4800.glb",
+    "window": [
+      40,
+      55,
+      57,
+      61,
+      79
+    ]
+  },
+  "3676/4100": {
+    "n": 67,
+    "speed": 0.0,
+    "name": "普攻 1",
+    "source": "william/axe/axe_Low_Quick1_P3676_ID4100.glb",
+    "window": [
+      24,
+      39,
+      41,
+      45,
+      57
+    ]
+  },
+  "3676/4110": {
+    "n": 99,
+    "speed": 0.0,
+    "name": "普攻 2",
+    "source": "william/axe/axe_Low_Quick2_P3676_ID4110.glb",
+    "window": [
+      17,
+      32,
+      34,
+      38,
+      50
+    ]
+  },
+  "3676/4120": {
+    "n": 100,
+    "speed": 0.0,
+    "name": "普攻 3",
+    "source": "william/axe/axe_Low_Quick3_P3676_ID4120.glb",
+    "window": [
+      16,
+      31,
+      33,
+      37,
+      49
+    ]
+  },
+  "3676/4130": {
+    "n": 126,
+    "speed": 0.0,
+    "name": "普攻 4",
+    "source": "william/axe/axe_Low_Quick4_P3676_ID4130.glb",
+    "window": [
+      37,
+      52,
+      54,
+      58,
+      70
+    ]
+  },
+  "3676/4300": {
+    "n": 102,
+    "speed": 0.0,
+    "name": "强攻击 1",
+    "source": "william/axe/axe_Low_Strong1_P3676_ID4300.glb",
+    "window": [
+      30,
+      45,
+      47,
+      51,
+      69
+    ]
+  },
+  "3676/4310": {
+    "n": 142,
+    "speed": 0.0,
+    "name": "强攻击 2",
+    "source": "william/axe/axe_Low_Strong2_P3676_ID4310.glb",
+    "window": [
+      33,
+      48,
+      50,
+      54,
+      72
+    ]
+  },
+  "3661/30002": {
+    "n": 41,
+    "speed": 0.0,
+    "name": "轻受击 · 后移",
+    "source": "william/hit/hit_DAMAGE_WEAK_P3661_ID30002.glb"
+  },
+  "3661/30012": {
+    "n": 70,
+    "speed": 0.0,
+    "name": "中受击 · 后移",
+    "source": "william/hit/hit_DAMAGE_MIDDLE_P3661_ID30012.glb"
+  },
+  "3661/30014": {
+    "n": 63,
+    "speed": 0.0,
+    "name": "中受击 · 左移",
+    "source": "william/hit/hit_DAMAGE_MIDDLE_P3661_ID30014.glb"
+  },
+  "3661/30016": {
+    "n": 69,
+    "speed": 0.0,
+    "name": "中受击 · 右移",
+    "source": "william/hit/hit_DAMAGE_MIDDLE_P3661_ID30016.glb"
+  },
+  "3661/30128": {
+    "n": 160,
+    "speed": 0.0,
+    "name": "濒死反应 · 后移低位",
+    "source": "william/hit/hit_DEATH_THROES_P3661_ID30128.glb"
+  },
+  "3661/30132": {
+    "n": 140,
+    "speed": 0.0,
+    "name": "濒死反应 · 前移低位",
+    "source": "william/hit/hit_DEATH_THROES_P3661_ID30132.glb"
+  },
+  "3661/30333": {
+    "n": 96,
+    "speed": 0.0,
+    "name": "濒死反应 · 前移低位",
+    "source": "william/hit/hit_DEATH_THROES_P3661_ID30333.glb"
+  }
+}

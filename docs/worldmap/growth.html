@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>据点扩建推演 · 沙盘设计</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f1e6;color:#243e38;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1470px;margin:auto;padding:4vh 3vw}
+header,nav,.row,footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1,h2{font-family:SimSun,serif}h1{font-size:32px;letter-spacing:3px}h2{font-size:26px}
+small,footer{font-size:13px;color:#566962}header small{letter-spacing:2px}nav{margin:24px 0 14px;justify-content:start}
+button{font:inherit;color:inherit;padding:9px 17px;border:1px solid #b8bbaa;background:transparent;border-radius:4px;cursor:pointer}
+button:not(:disabled):hover{border-color:#b14732}button[aria-pressed=true],button.primary{color:#fff9dc;background:#204a42;border-color:#204a42}
+button:disabled{opacity:.45;cursor:default}
+article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 306px;background:#fffcf5;border:1px solid #cdc7b5}
+figure{margin:0;background:#e6e5cb;display:flex;flex-direction:column;justify-content:center;position:relative}
+svg{width:100%;display:block}figcaption{position:absolute;bottom:12px;left:16px;font-size:13px;background:#faf6e6dc;padding:3px 9px;border-radius:2px}
+aside{padding:25px 22px}b{color:#a6412b}output{font-size:30px;color:#a6412b;font-weight:600}
+input{width:100%;accent-color:#a6412b;margin:10px 0 12px}
+#tiers{display:flex;gap:5px}#tiers button{padding:6px 0;flex:1;font-size:14px}
+#tiers span{font-size:11px;display:block}
+section{margin-top:16px;border-top:1px solid #ddd5c5;padding-top:14px}
+#change{min-height:56px;margin:6px 0 12px}
+#actions{display:flex;gap:6px}#actions button{flex:1;padding:8px;font-size:14px}
+footer{margin-top:16px}a{color:#285e53}
+.inside{background:#1d3935;color:#fff7e4;padding:20px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.inside small{color:#c5d7cb}.inside a{color:#ffe5ae;text-decoration:none;border-bottom:1px solid #b9a67f}
+.inside img{width:100%;aspect-ratio:16/9;display:block;object-fit:cover}
+.inside select{background:#284944;color:#fff7e4;border:1px solid #67817a;font:inherit;padding:4px}
+.inside a[hidden],.inside img[hidden]{display:none}
+.outside{position:absolute;top:14px;left:16px;padding:3px 8px;background:#faf6e6dc}
+#next{color:#8b481f;font-size:13px}
+#next:not(:empty){margin-bottom:10px}
+@media(max-width:1040px){article{grid-template-columns:1fr 1fr}aside{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px}section{margin:0}#actions{align-items:center}}
+@media(max-width:730px){article{grid-template-columns:1fr}aside{display:block}nav button{padding:6px 9px}main{padding:16px}h1{font-size:25px}figcaption{position:static}section{margin:12px 0}figure{padding-top:24px}}
+</style>
+<main>
+<header><div><small>沙盘设计　/　1560 年样本</small><h1>据点内外对照</h1></div><small>外观与进城共用已建规模　·　离线推演，不写入游戏</small></header>
+<nav aria-label="据点类型"></nav>
+<article>
+<figure><strong class="outside">沙盘 · 扩建示意</strong><svg id="plan" viewBox="0 0 600 430" role="img" aria-label="模型占地与升级示意"></svg>
+<figcaption>朱色虚线为待建部分　·　底部圆点为固定入口</figcaption></figure>
+<div class="inside">
+<div class="row"><strong>进城 · 原画参考</strong><select id="look" aria-label="Town 图录色调"><option>原色</option><option>晴蓝</option><option>暖霞</option><option>薄雾</option></select></div>
+<img id="ref" alt="" hidden>
+<div class="row"><span id="scene"></span><a id="enter" target="_blank" rel="noopener" hidden>打开三维场景 ↗</a></div>
+<p id="landmark"></p>
+<small>按现有构图推测，尚未实机核对编号。三维场景在新标签页打开。</small>
+</div>
+<aside>
+<div>
+<div class="row"><h2 id="title"></h2><small id="number"></small></div>
+<small id="baseline"></small>
+</div>
+<section>
+<div class="row"><label for="size">当前规模</label><output id="value" for="size"></output></div>
+<input id="size" type="range" min="1" step="1">
+<div id="tiers"></div>
+</section>
+<section aria-live="polite"><b id="state"></b><p id="change"></p><p id="next"></p></section>
+<div id="actions"><button id="start" class="primary">试建一级</button><button id="reset">恢复初值</button></div>
+</aside>
+</article>
+<footer><span>拖动规模可直接试看。试建时保留当前进城场景，确认完工后再切换。</span><a href="SETTLEMENTS.md">查看设计记录</a></footer>
+</main>
+<script src="../../src/web/world/growth.js"></script>
+<script src="../../src/web/world/town-link.js"></script>
+<script>
+const $=s=>document.querySelector(s)
+const sites=[
+  {id:81,type:0,title:'清洲城',size:13},
+  {id:206,type:3,title:'清洲町',size:7},
+  {id:269,type:5,title:'盐饱砦',size:10},
+  {id:247,type:4,title:'黑胫巾里',size:14}
+]
+let site, size, pending=false
+const road=(d,w=14,c='#cfb383')=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linejoin="round"/>'
+function house(x,y,w=46,h=27,angle=0,color='#445655'){
+ return '<g transform="translate('+x+' '+y+') rotate('+angle+')"><rect x="3" y="6" width="'+w+'" height="'+h+'" fill="#35422b" opacity=".21"/><rect width="'+w+'" height="'+h+'" fill="'+color+'" stroke="#fff3d3" stroke-width="1.5"/><path d="M0 0L9 '+h/2+' 0 '+h+'M'+w+' 0L'+(w-9)+' '+h/2+' '+w+' '+h+'M9 '+h/2+'H'+(w-9)+'" stroke="#d8cbb0" stroke-width="1.6" fill="none"/></g>'
+}
+function pine(x,y,r){
+ return '<g transform="translate('+x+' '+y+')"><circle cx="3" cy="4" r="'+r+'" fill="#455b40" opacity=".2"/><circle r="'+r+'" fill="#496952"/><circle cx="-2" cy="-3" r="'+r*.71+'" fill="#739061"/></g>'
+}
+function enclosure(d){
+ return road(d,9,'#63614e')+road(d,4,'#ede0bd')
+}
+function bridge(x,y,w,h){
+ return '<g transform="translate('+x+' '+y+')"><rect width="'+w+'" height="'+h+'" fill="#b58252" stroke="#604833" stroke-width="2"/>'+
+   Array.from({length:Math.floor(h/5)},(_,i)=>road('M1 '+(i*5)+'h'+(w-2),1,'#775335')).join('')+'</g>'
+}
+function watch(x,y){
+ return house(x,y,37,33)+house(x+6,y+5,25,23,0,'#32453f')
+}
+function draw(current,target){
+ let ground='',layers=[],family=current.family
+ for(let i=1;i<145;i++){
+   const x=(i*1543)%594,y=(i*i*793+29*i)%424
+   if(y<48||x<76||x>526||(y>351&&Math.abs(x-300)>92))ground+=pine(x,y,4+(i*13)%10)
+ }
+ if(family==='海贼砦')ground+='<path d="M0 0H600V178Q480 147 369 180T0 176Z" fill="#87b2b2"/>'+road('M0 172Q180 208 366 175T600 172',5,'#c7dbcb')
+ if(family==='忍者里')for(let i=0;i<120;i++){
+   const x=100+(i*167)%400, y=62+(i*i*81+13*i)%262
+   if(Math.abs(x-295)>140||y<122)ground+=pine(x,y,6+i%9)
+ }
+ ground+=road('M300 430V230',18)
+ if(family==='城'){
+   const moat='M222 267L196 170 235 126H384L406 231 374 267Z'
+   layers=[
+    road('M283 253H224L210 174 239 140H377L390 228 368 253H317',7,'#875c3c')+house(254,159,91,48)+house(281,239,38,21)+house(228,194,21,32),
+    road(moat,17,'#719b94')+road(moat,12,'#8ebdb6')+bridge(290,258,20,21)+
+      enclosure('M282 286H174L162 178 220 108H391L435 145V262L411 286H318')+watch(381,108)+watch(158,246)+house(284,275,32,19),
+    road('M145 131L228 79H431L476 159V273L429 320H318',15,'#fff8dd')+
+      enclosure('M282 320H156L118 213 146 124 228 79H431L476 159V273L429 320H318')+
+      road('M198 300H404',14,'#8ebdb6')+bridge(286,293,28,24)+house(144,292,50,26)+watch(431,268)+house(278,306,44,25),
+    enclosure('M282 355H121L78 216 95 114 216 44H465L521 149V299L442 355H318')+house(425,45,49,32)+house(100,96,42,31)+house(272,342,56,26)+
+      house(264,161,72,41)+house(273,166,54,31)+house(281,171,38,21,0,'#304849')]
+ }else if(family==='町'){
+   ground+=road('M300 232V0M0 212H600',17)
+   const block=(x,y)=>[0,1,2].map(i=>house(x+i*38,y,34,38,0,i%2?'#916440':'#596560')).join('')
+   layers=[pine(120,115,22)+pine(148,130,16)+block(174,153)+block(315,153),block(174,238)+block(315,238)+road('M316 235H373',6,'#4c7581'),
+     road('M73 298Q165 275 228 303',11,'#8ebdb6')+road('M161 106V316 M439 106V316',12)+bridge(154,276,14,23)+pine(120,272,15)+pine(203,277,12)+house(97,130,54,57)+house(454,230,57,54)+house(450,152,49,39),
+     block(174,88)+block(315,88)+house(171,303,82,38)+house(330,301,83,44)]
+ }else if(family==='海贼砦'){
+   const pier=x=>road('M'+x+' 202V83',16,'#855c40')+road('M'+x+' 202V83',10,'#c7a375')+
+    '<path d="M'+(x+20)+' 85q-19 38 0 68q19 -30 0 -68Z" fill="#835634" stroke="#f7dfaa" stroke-width="3"/>'
+   layers=[pier(262)+house(222,206,87,43)+enclosure('M274 291H199V196H220 M315 291H346V204'),
+     pier(361)+bridge(270,127,83,10)+house(361,207,69,51)+house(183,272,30,32),
+     road('M93 182L96 87 145 61 202 83 207 179',19,'#7d8377')+pier(154)+house(97,205,73,38)+enclosure('M281 327H141L95 265M318 327H436L478 228')+house(430,246,35,39)]
+ }else{
+   layers=[house(229,146,78,38,8,'#805439')+house(302,217,46,28,-18,'#8a6649')+pine(219,226,15)+pine(337,159,22),
+    road('M48 135Q91 309 213 318T505 334',9,'#88b5af')+bridge(292,314,16,31)+enclosure('M171 201L246 234 213 292 152 261Z')+house(156,166,59,26,19,'#74563e')+house(353,246,44,29,16,'#92714e'),
+    road('M270 303L274 256 M330 303L328 258',8,'#906d4b')+house(316,106,79,35,-10,'#786143')+house(110,270,31,29)+house(439,159,32,31)+pine(429,212,20)+pine(154,138,23)]
+ }
+ const [left,top,step]={'城':[256,211,7],'町':[185,132,8],'海贼砦':[211,256,6],'忍者里':[233,196,7]}[family]
+ function detail(i,pad=0){
+   const x=left+step*(i%10)-pad, y=top+Math.floor(i/10)*8-pad
+   return '<rect x="'+x+'" y="'+y+'" width="'+(5+2*pad)+'" height="'+(6+2*pad)+'" fill="#a55932" stroke="#f7ddaa" stroke-width=".7"/>'
+ }
+ const planned=target?'<g class="planned">'+layers.slice(current.tier,target.tier).join('')+
+   detail(current.size,3)+'</g>':''
+ $('#plan').innerHTML='<style>.planned *{stroke:#bc412d;stroke-width:2.5;stroke-dasharray:5 3;fill:#d65a3728}.planned path{fill:none}</style>'+ground+layers.slice(0,current.tier).join('')+
+   Array.from({length:current.size},(_,i)=>detail(i)).join('')+planned+
+   '<circle cx="300" cy="381" r="7" fill="#b04128" stroke="#fff8d6" stroke-width="3"/>'
+}
+function update(){
+ const {current:c,target:t,extra,inside,after}=townLink.preview({...site,size},pending?size+1:undefined,$('#look').selectedIndex)
+ const code=id=>String(id).padStart(3,'0')
+ $('#ref').hidden=$('#enter').hidden=!inside
+ $('#scene').textContent=inside?'候选 TOWN '+code(inside.id):'尚未配对'
+ $('#landmark').textContent=inside?inside.terrain+' · 建议在沙盘保留'+inside.landmark:'请先核实据点类型和地形。'
+ if(inside){
+   $('#ref').src='../../assets/town/'+code(inside.id)+'.webp'
+   $('#ref').alt=site.title+'进城参考，'+inside.landmark
+   $('#enter').href='../../dist/index.html'+inside.hash
+ }else{
+   $('#ref').removeAttribute('src')
+   $('#enter').removeAttribute('href')
+ }
+ $('#next').textContent=after&&inside?(after.view===inside.view?'同档添建，进城构图保留。':'完工后候选 TOWN '+code(after.id)+' · '+after.landmark):''
+ $('#title').textContent=site.title
+ $('#number').textContent='据点 '+site.id
+ $('#baseline').textContent='1560 年初值　'+site.size+'　·　'+c.family
+ $('#value').textContent=size+' '+c.name
+ $('#size').max=c.limit
+ $('#size').value=size
+ $('#tiers').replaceChildren()
+ for(const s of [1,8,15,23].filter(s=>s<=c.limit)){
+  const tier=settlementGrowth.resolve({...site,size:s}), button=document.createElement('button')
+  button.innerHTML=tier.name+'<span>'+tier.first+'–'+tier.last+'</span>'
+  button.setAttribute('aria-pressed',tier.tier===c.tier)
+  button.onclick=()=>{size=s;pending=false;update()}
+  $('#tiers').append(button)
+ }
+ $('#state').textContent=t?'施工预览　'+size+' → '+t.size:'已建　'+c.stages.at(-1)
+ $('#change').textContent=t?extra.join('、')+'。完工后更新规模。':(c.next?'规模达到 '+c.next+' 后扩为「'+['小','中','大','巨'][c.tier]+'」。':'已到最高外观档。')+'小方格示意逐级添建。'
+ $('#start').disabled=size>=c.limit
+ $('#start').textContent=pending?'确认完工':size>=c.limit?'规模已满':'试建一级'
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',site===sites[i]))
+ draw(c,t)
+}
+sites.forEach(s=>{
+ const btn=document.createElement('button')
+ btn.textContent=settlementGrowth.resolve(s).family
+ btn.onclick=()=>{site=s;size=s.size;pending=false;update()}
+ $('nav').append(btn)
+})
+$('#start').onclick=()=>{if(pending)size++;pending=!pending;update()}
+$('#reset').onclick=()=>{size=site.size;pending=false;update()}
+$('#look').onchange=update
+$('#size').oninput=e=>{size=Number(e.target.value);pending=false;update()}
+$('nav button').click()
+</script></html>

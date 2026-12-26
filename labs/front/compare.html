@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>阵前 · 实机画面对照</title>
+<style>
+body{background:#111718;color:#e9e0cf;max-width:1320px;margin:4vh auto;font:16px/1.65 system-ui;padding:0 3vw}
+header,nav,.bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+h1,h2{font:normal 29px serif;letter-spacing:.11em}
+a,small{color:#ddbb7b;letter-spacing:.08em}
+a{text-decoration:none;border-bottom:1px solid #ad8d52}
+nav{justify-content:flex-start;margin:14px 0}
+button{border:1px solid #877355;color:#efe3d0;background:none;padding:.55em 1.25em;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#d3b47e;color:#231b12}
+p{color:#acc0bc;font-size:14px}
+#frame{position:relative;aspect-ratio:16/9;overflow:hidden}
+#frame img{position:absolute;inset:0;width:100%}
+#frame b{background:#101417c9;padding:4px 15px;position:absolute;top:3%;font-weight:400}
+#split{position:absolute;width:2px;top:0;bottom:0;background:#e1c78f;pointer-events:none}
+input{width:100%;accent-color:#deb775}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(370px,100%),1fr));gap:20px}
+section img{display:block;width:100%;margin-bottom:9px}
+</style>
+<header><div><small>ASTRA FRONT　 /　0.4.0</small><h1>阵前 · 实机画面对照</h1></div>
+<nav><a href="listen.html">听音室</a><a href="candidate/index.html">进入战场 ↗</a></nav></header>
+<div class="bar"><nav id="scenes"></nav><p>开战前暂停 · 模拟时间 0 s · 固定初始机位 · 1920 × 1080 截图</p></div>
+<div id="frame"><img id="old" alt="旧版"><img id="fresh" alt="新版"><b style="left:2%">旧版</b><b style="right:2%">新版</b><div id="split"></div></div>
+<input id="slide" type="range" min="0" max="100" aria-label="对比位置" value="46">
+<div class="bar"><a id="left">旧版原图</a><p>移动滑块对照同机位。默认中档内部分辨率 1540 × 866，光照和材质随版本变化。</p><a id="right">新版原图</a></div>
+<h2>实战与观景机位</h2><p>以下画面来自独立交战，各次战况和时间不同。点击原图查看细节。</p>
+<section id="gallery"></section>
+<script>
+const get=id=>document.getElementById(id)
+const scenes={field:'野战护阵',siege:'攻城破关',court:'落枫庭'}
+for(const [key,name] of Object.entries(scenes)){
+ const b=document.createElement('button')
+ b.textContent=name
+ b.onclick=()=>{
+  for(const el of get('scenes').children)el.setAttribute('aria-pressed',String(el===b))
+  get('old').src=get('left').href='before_'+key+'.jpg'
+  get('fresh').src=get('right').href='after_'+key+'.jpg'
+ }
+ get('scenes').append(b)
+ for(const [file,title] of [['vista_'+key,'观景'],['after_'+key+'_action','写实'],['after_'+key+'_ink','绘卷']]){
+  get('gallery').insertAdjacentHTML('beforeend','<a href="'+file+'.jpg"><img loading="lazy" src="'+file+'.jpg">'+name+'　 /　'+title+'</a>')
+ }
+}
+for(const [file,title] of Object.entries({bridge:'登城搭桥',field_live:'铁骑交锋',siege_live:'门前交锋',court:'庭院对决',breach:'破门',inner:'进城'}))get('gallery').insertAdjacentHTML('beforeend','<a href="'+file+'.jpg"><img loading="lazy" src="'+file+'.jpg">'+title+'</a>')
+get('slide').oninput=()=>{let x=get('slide').value+'%';get('fresh').style.clipPath='inset(0 0 0 '+x+')';get('split').style.left=x}
+get('scenes').firstChild.click();get('slide').oninput()
+</script></html>

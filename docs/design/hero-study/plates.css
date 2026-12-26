@@ -1,0 +1,89 @@
+*{box-sizing:border-box}
+body{margin:0;background:#383e3c;color:#27251f;font:28px/1.4 "STKaiti","KaiTi",serif}
+main{width:1920px;height:1080px;overflow:hidden;position:relative;isolation:isolate;margin:0 auto;background:#aaa996;zoom:min(calc(100vw / 1920px),calc(100vh / 1080px))}
+h1,h2,h3,p,figure{margin:0;font-weight:normal}
+i{position:absolute;display:block;pointer-events:none;inset:0;background-repeat:no-repeat}
+.back{filter:contrast(2.6) grayscale(1);mix-blend-mode:soft-light;opacity:.57;transform:rotate(90deg)}
+header{position:absolute;left:0;top:30px;width:434px;height:74px;color:#fff8e6;display:flex;align-items:center;padding-left:108px}
+header i{filter:brightness(.82) grayscale(.8);mix-blend-mode:multiply;opacity:.94;transform:translateX(-30px) scaleX(1.22)}
+h1{position:relative;font:normal 43px "STKaiti","KaiTi",serif;letter-spacing:10px}
+section{position:absolute;display:flex}
+article,aside{position:relative;isolation:isolate}
+.face{position:relative;flex-shrink:0;display:grid;place-items:center}
+.face i{filter:brightness(1.38) contrast(.79) saturate(.58)}
+.face b{display:block;position:relative;background-image:url("../../../input/太阁UI参考/4-主角选择.png");background-repeat:no-repeat}
+h2{font-size:36px;letter-spacing:2px;white-space:nowrap;color:#1d1e18;-webkit-text-stroke:.55px}
+small{font-size:26px;letter-spacing:1px;display:block}
+h3{font-size:29px;letter-spacing:3px;line-height:1.28;color:var(--ink);-webkit-text-stroke:.45px}
+p{letter-spacing:.8px}
+.focus{position:absolute;top:50%;left:-50px;transform:translateY(-50%);filter:brightness(.39) saturate(.2);width:44px;height:18px}
+footer{position:absolute;right:56px;bottom:9px;display:flex;gap:0}
+footer div{position:relative;display:grid;place-items:center;width:260px;height:95px}
+footer span{position:relative;color:#f4edda;line-height:71px;letter-spacing:4px;font-size:30px}
+footer i{filter:brightness(1.65) saturate(.32)}
+.row{background:var(--paper);box-shadow:0 3px 5px #16190740,inset 0 0 0 2px #30342d99,inset 0 0 0 5px #fff9dc52}
+.fiber{mix-blend-mode:overlay;filter:contrast(2.8);opacity:.52}
+.rub{mix-blend-mode:multiply;opacity:.14;filter:contrast(1.55) grayscale(.9)}
+.line{opacity:.55;filter:grayscale(.7)}
+.A section{left:293px;top:139px;flex-direction:column;gap:10px}
+.A article{width:1360px;height:155px;display:flex;align-items:center;padding:0 22px 0 15px;border-radius:6px;overflow:visible}
+.A .who{position:relative;margin-left:30px;width:358px}
+.A h2{margin-bottom:8px;font-size:37px}
+.A small{color:#37352f;font-size:28px;padding-left:2px}
+.A .story{padding-left:51px;position:relative}
+.A h3{display:inline-block;padding:2px 12px 1px 14px;border:3px double currentColor;margin-bottom:6px;background:#fffdf133}
+.A p{font-size:29px;line-height:1.22}
+.A .active{box-shadow:0 3px 6px #16190745,inset 0 0 0 3px var(--ink),inset 0 0 0 6px #fffde5d6;background:#cfe6c9}
+.A .active .rub{opacity:.06}
+.B{background:#777e78}
+.B header{top:34px}
+.B section{left:154px;top:203px;gap:28px}
+.B article{width:300px;height:690px;display:flex;align-items:center;flex-direction:column;background:var(--paper);box-shadow:0 5px 12px #17211955}
+.B .active{transform:translateY(-28px);box-shadow:0 10px 18px #17211977}
+.B .cloth{mix-blend-mode:multiply;opacity:.21;filter:brightness(1.8)}
+.B .rim{opacity:.46;mix-blend-mode:multiply}
+.B .face{margin:39px auto 9px;margin-top:53px;margin-bottom:9px}
+.B h2{font-size:33px;letter-spacing:1px}
+.B small{margin:4px 0 16px}
+.B .writing{position:relative;display:flex;flex-direction:row-reverse;gap:20px;justify-content:center;margin-top:28px;height:284px}
+.B .writing p,.B h3{writing-mode:vertical-rl;text-orientation:upright}
+.B .writing p{font-size:27px;letter-spacing:0;line-height:1.48;white-space:nowrap;display:flex;flex-direction:column;writing-mode:horizontal-tb;gap:13px;align-items:center}
+.B h3{font-size:29px;letter-spacing:4px;border-left:1px solid var(--ink);padding-left:11px;line-height:1.3;height:232px;white-space:nowrap}
+.B .focus{left:128px;top:-26px;transform:rotate(90deg);filter:brightness(2) saturate(.4)}
+.C{background:#a1a396}
+.C section{top:149px;left:138px;width:1644px;height:793px;justify-content:space-between}
+.C aside{width:525px;background:#ebe4d1;text-align:center;box-shadow:0 4px 9px #17211960}
+.C .bust{position:relative;margin:31px auto 0;background:url("../../../input/太阁UI参考/5-角色信息.png") -190px -188px;width:464px;height:508px;box-shadow:inset 0 0 0 2px #24241c80}
+.C aside h2{font-size:42px;margin:20px 0 4px}
+.C aside small{font-size:27px}
+.C aside p{font-size:28px;line-height:1.45}
+.C .rank{display:flex;justify-content:center;align-items:center;gap:30px;margin-top:36px}
+.C .rank span{font-size:26px;line-height:1.5}
+.C .rank span+span{border-left:1px solid #4c433a70;padding-left:30px}
+.C .roster{width:1090px;background:#eeeadb;box-shadow:0 4px 9px #17211953;padding:19px 21px;position:relative}
+.C article{width:1048px;height:151px;display:flex;align-items:center;padding-left:15px}
+.C .who{width:298px;position:relative;padding-left:22px}
+.C h2{font-size:33px}
+.C .who small{font-size:25px;margin-top:7px}
+.C .story{position:relative;flex:1}
+.C .story h3{font-size:27px;letter-spacing:2px;margin-bottom:5px}
+.C .story p{font-size:26px;line-height:1.35}
+.C .band{background:var(--paper);opacity:.61;position:absolute;inset:0 0 0 0}
+.C .active .band{opacity:1}
+.C .focus{left:-24px;width:34px}
+.C .active .who h2{color:var(--ink)}
+.C .rim{opacity:.43;mix-blend-mode:multiply}
+.C .roster .line{opacity:.3}
+.A .namepaper{filter:grayscale(1) brightness(3);opacity:.39;mix-blend-mode:screen}
+.A .rub{transform:rotate(90deg);opacity:.14;filter:contrast(2)}
+.A .fiber{opacity:.24}
+.A .focus{filter:brightness(.27) saturate(.35)}
+.B .who{position:relative;text-align:center}
+.B .active .rim{opacity:.64}
+.C .roster,.C aside{overflow:hidden}
+.C .lining{mix-blend-mode:multiply;opacity:.07}
+.C aside h2,.C aside small,.C .rank{position:relative}
+.C .fiber{opacity:.18}
+.active .face i{filter:saturate(.62) brightness(1.1)}
+.B .writing span{display:block;writing-mode:horizontal-tb;letter-spacing:0;white-space:nowrap;font-size:26px;line-height:1.1}
+.B .who small{margin-bottom:14px;margin-top:0}

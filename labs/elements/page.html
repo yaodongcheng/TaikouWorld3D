@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>引火 · Astra 元素试验场</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#101719;color:#f6eedb;font:14px/1.6 "Microsoft YaHei",sans-serif;user-select:none}
+#world,#shade{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#shade{pointer-events:none;background:linear-gradient(#071014db,transparent 24%,transparent 70%,#080f14ed),radial-gradient(ellipse,transparent 55%,#08131862)}
+header,footer,section,aside,#labels div{position:fixed}
+header,footer,.row{display:flex;align-items:center;gap:9px}
+header{left:3vw;right:3vw;top:3vh;justify-content:space-between}
+h1{font:normal 32px KaiTi,serif;letter-spacing:.14em;margin:0 8px 0 0}
+small,#stats,kbd{font:12px/1.65 Consolas,monospace;letter-spacing:.05em;color:#c4d1ce}
+.stamp{background:#a5442b;padding:4px 7px;font:22px KaiTi;border:1px solid #e99866;outline:1px solid #a5442b;outline-offset:2px}
+button,select{color:#e6e6dc;border:1px solid #bec1ac47;background:#142126dc;padding:8px 13px;border-radius:5px;cursor:pointer;font:inherit}
+button:hover,select:hover{background:#375052}button.on,#cinema{color:#221d18;background:#edc083;border-color:#ffdc9c}
+button.on kbd{color:#563418}
+section{left:3vw;top:13vh;text-shadow:0 1px 4px #000;pointer-events:none;background:linear-gradient(90deg,#07141bd6,#08141b70,transparent);padding:10px 55px 10px 14px;border-left:2px solid #d2ac71}
+#task{font-size:18px;letter-spacing:.06em}#steps{display:flex;gap:4px;margin:9px 0}
+#steps[hidden]{display:none}
+#steps i{width:40px;height:3px;background:#ffffff4d}#steps i.done{background:#ffca80}
+footer{bottom:3vh;left:50%;transform:translateX(-50%);flex-direction:column;width:96%;pointer-events:none}
+footer>*{pointer-events:auto}
+#tools,aside{background:#0d181bf2;box-shadow:0 10px 34px #0004;border:1px solid #b5bda344;border-radius:9px}
+#tools{padding:7px;display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+#tools button{border-color:transparent;min-width:61px;padding:7px 9px}
+#tools b{display:inline-block;width:9px;height:9px;background:var(--c);transform:rotate(45deg);margin-right:9px}
+#hint,#feed{font-size:13px;text-shadow:0 1px 5px black}
+#feed{color:#a8e3d6}#labels div{transform:translate(-50%,-100%);white-space:nowrap;font-size:12px;text-align:center;background:#10181bc7;padding:2px 8px;border-radius:4px;pointer-events:none;border-bottom:2px solid #b7d1cc}
+#labels .hot{border-color:#ff8046;color:#ffd29b}
+aside{right:2vw;top:12vh;max-height:69vh;width:285px;overflow:auto;padding:14px;font-size:13px}
+aside .row{justify-content:space-between;flex-wrap:wrap;margin:6px 0}aside button,aside select{padding:4px 8px}
+input{accent-color:#ebbb80;vertical-align:middle}input[type=range]{width:122px}
+h3{margin:12px 0 5px;font-weight:400;color:#ebbd86;border-top:1px solid #b5bda32f;padding-top:10px}
+#detail{white-space:pre-line;color:#c3e8dd}#log{font:12px/1.65 Consolas,monospace;color:#bdcccc;max-height:155px;overflow:auto}
+#loading{position:fixed;inset:0;background:#142126;display:grid;place-items:center;letter-spacing:.3em}
+@media(max-width:1000px){header small,#stats{display:none}button{padding:6px}#tools button{padding:4px}h1{font-size:22px}}
+body.clean :is(header,footer,section,aside,#labels){display:none}
+body.clean #shade{background:radial-gradient(ellipse,transparent 55%,#08131838)}
+body.clean canvas{cursor:none}
+@media(max-width:1200px){#stats{display:none}}
+#workshop{width:min(370px,41vw);max-height:73vh;padding:15px 17px;scrollbar-color:#475b57 #101d21}
+#workshop .tabs{border-bottom:1px solid #9db49b33;padding-bottom:9px;margin:10px 0}
+#workshop .tabs button{flex:1}
+#workshop .tabs button.on{background:#314540;border-color:#6e998b;color:#dbfff3}
+#workshop.curving :is(#trackList,#trackTitle,#sliders,#guide),#workshop:not(.curving) :is(#curveUI,#curveTools){display:none}
+#workshop button:disabled{opacity:.4;cursor:default}
+#curveTools select{max-width:53%;flex:1}
+#curveInputs input{width:67px;background:#12262b;color:#ffdaa0;border:1px solid #56716f;padding:5px;border-radius:4px;font:13px Consolas}
+#curveGraph{display:block;width:100%;height:137px;touch-action:none;cursor:crosshair;border-radius:6px;border:1px solid #33494a}
+#curveUI .row{flex-wrap:nowrap}
+#previewTools .keys{border-top:1px solid #b5bda32f;margin-top:10px;padding-top:8px}
+#curveInfo{color:#a2d4ca;font-size:12px}
+#curveUI output{font:13px Consolas;color:#f9d19a}
+#seekTime{flex:1;min-width:60px}
+#previewTools button.on{color:#142126}
+#previewTools #compareVFX{flex:1.5}
+#workshop b{color:#f7d49b;font-size:16px;letter-spacing:2px}
+#workshop small{display:block;color:#aabfbe;font:12px/1.6 "Microsoft YaHei",sans-serif}
+#workshop .row{gap:5px}
+#workshop .row button{flex:1}
+#workshop #closeVFX{flex:none}
+#workshop #playVFX{background:#ecc182;color:#241b11}
+#tracks>div{display:grid;grid-template-columns:auto 1fr;align-items:center;margin:3px 0;gap:5px}
+#tracks button{text-align:left;background:#19292e;border:1px solid transparent}
+#tracks button.on{color:#ffda9a;border-color:#cfaa6980;background:#3b3326}
+#tracks button span{float:right;font:11px/20px Consolas;color:#93bbb7}
+#tracks input:not(:checked)+button{opacity:.53}
+#workshop textarea{width:100%;background:#091418;color:#cbe7df;font:12px/1.45 Consolas;resize:vertical}
+#workError{color:#ffb193}
+#sheetBox:not([hidden]){display:grid;grid-template-columns:94px 1fr;gap:12px;align-items:center;margin:8px 0}
+#sheetFrame{background:repeating-conic-gradient(#142024 0% 25%,#101a1e 0% 50%) 0 / 18px 18px;border:1px solid #315053;border-radius:5px;width:94px;height:94px}
+#sheetBox select,#sheetBox input{width:100%}
+#sheetBox small{margin-top:6px}
+#sliders label{display:grid;grid-template-columns:64px 1fr 48px;align-items:center;gap:6px;margin:6px 0}
+#sliders output{text-align:right;color:#f7d49b}
+#sliders input{width:100%;min-width:48px}
+@media(max-width:1320px){#stats,header small{display:none}header .row{gap:4px}header button{padding:6px 8px}}
+#ninjaBar,body.dojo :is(#tools,#steps,#demo,#cinema,#wade,#compare,#conduct){display:none}
+body.dojo #ninjaBar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#ninjaBar button{font-size:16px;padding:11px 20px}
+#ninjaBar kbd{margin-right:10px}
+#dojo{color:#ffe2a6;border-color:#cda776}
+#battleHud,body.fight :is(header,footer,section,aside,#labels){display:none}
+body.fight #battleHud{display:block;position:fixed;inset:0;pointer-events:none;color:#fff4dc;text-shadow:0 1px 4px #000;font:15px/1.6 "Microsoft YaHei",sans-serif}
+body.fight #world{cursor:crosshair}
+#vitals,#score,#moveGuide,#loadout,#notice,#result,#foeHUD,#redEdge{position:absolute}
+#vitals{left:3vw;top:4vh;width:clamp(208px,19vw,340px)}
+#vitals strong{font:600 25px KaiTi,serif;letter-spacing:.18em}
+#vitals span{float:right;font:15px/2 Consolas}
+#vitals i{display:block;transform:skewX(-19deg);margin:6px 0;height:9px;background:#0b1017ce;outline:1px solid #d8ccb557;box-shadow:0 2px 5px #1119}
+#vitals b{display:block;height:100%;background:linear-gradient(90deg,#99372c,#f3674e)}
+#vitals i+i{height:5px;width:89%}#vitals i+i b{background:linear-gradient(90deg,#378e84,#9ee2b9)}
+#score{right:3vw;top:4vh;text-align:right}#score b{display:block;letter-spacing:.2em;font:24px KaiTi,serif}
+#battleHud small{font:13px/1.9 "Microsoft YaHei";color:#ede6d6}
+#moveGuide,#loadout,#notice{left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}
+#moveGuide{bottom:2.4vh;font-size:clamp(11px,1vw,15px);color:#f4ece0}
+#loadout{bottom:7.3vh;display:flex;gap:clamp(2px,.4vw,8px)}
+#loadout div{min-width:7.15vw;background:linear-gradient(#101b22ac,#10171fe8);padding:5px .28vw;border-top:2px solid var(--t);font-size:clamp(11px,.9vw,16px)}
+#loadout em{color:var(--t);font:600 15px Consolas;display:block}
+#loadout .cool{color:#aba8a1;background:#0b0c1399;border-color:#6b6c70}
+#notice{bottom:18vh;font-size:19px;letter-spacing:.12em}
+#foeHUD,#redEdge{inset:0}
+#foeHUD div{position:absolute;width:48px;transform:translate(-50%,-50%);background:#160e0ebe;box-shadow:0 1px 4px #000;border:1px solid #f3cf9c5e}
+#foeHUD i{display:block;height:4px;background:#e36148}
+#foeHUD .locked{width:80px;outline:1px solid #ffdfa0}
+#foeHUD .locked:after{content:'◇';position:absolute;top:2px;left:50%;transform:translateX(-50%);color:#fff2ad;font-size:24px}
+#foeHUD .warning:before{content:'斩';position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font:bold 22px KaiTi;color:#ffbb76;text-shadow:0 0 9px #f30,0 1px 4px #000}
+#foeHUD .duellist{width:144px;height:24px;transform:translateX(-50%);background:none;border:0;outline:0;box-shadow:none}
+#foeHUD .duellist:before,#foeHUD .duellist:after{content:none}
+#foeHUD .duellist.warning .posture{filter:drop-shadow(0 0 3px #cd60339e)}
+#foeHUD .lockDot{position:absolute;margin-left:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 0 2px #000)}
+.posture{position:absolute;filter:drop-shadow(0 1px 2px #080502)}
+.posture.broken{filter:drop-shadow(0 0 4px #ec4b14)}
+#playerPosture{width:clamp(215px,19vw,386px);height:clamp(16px,2vh,23px);left:50%;bottom:10vh;transform:translateX(-50%);transition:opacity .2s}
+/* Match the centred 1920 × 1080 layout used by the overhead ability prompts. */
+#playerPosture.overhead{bottom:calc(50% - min(13.75vw,24.444vh));height:min(1vw,1.78vh)}
+#playerPosture.quiet{opacity:0}
+#result{left:0;right:0;top:35%;text-align:center;background:linear-gradient(90deg,transparent,#071017d9,transparent);padding:2.5vh}
+#result strong{font:clamp(34px,4vw,62px) KaiTi;letter-spacing:.3em;color:#ffe4b1;display:block}
+#result span{display:block;font-size:17px;letter-spacing:.12em;margin:9px}
+#redEdge{box-shadow:inset 0 0 12vw #bc271ccc;opacity:0}
+#enterBattle{border-color:#d8a35b;color:#ffda97}
+</style>
+<canvas id="world"></canvas><div id="shade"></div><div id="labels"></div>
+<header><div class="row"><span class="stamp">焰</span><h1>引火</h1><small>ASTRA　/　ELEMENTS<br>元素试验场　 0.10.0</small></div>
+<div class="row"><span id="stats"></span><button id="enterBattle" hidden>十人战场 · 旧版</button><button id="dojo" hidden>忍术演武</button><button id="demo">▶　演示携火</button><button id="cinema">近景演示</button><button id="wade">涉水演示</button><button id="compare">地表演示</button><button id="focus">跟拍 F</button><button id="pause">暂停</button><button id="once">单帧</button><button id="reset">重置</button><button id="openVFX">特效工坊</button><button id="panel">调试　＋</button></div></header>
+<section><small id="step"></small><div id="task"></div><div id="steps"></div><div id="feed"></div></section>
+<aside id="inspector" hidden>
+<div class="row"><b>场景参数</b><select id="speed"><option value="1">正常速度</option><option value=".25">慢放 ¼</option><option value=".5">慢放 ½</option></select></div>
+<div class="row"><label>笔刷半径 <output id="radius"></output></label><input type="range" id="brush" min=".32" max="3" step=".02" value="1.1"></div>
+<div class="row"><label>油量 <output id="liters"></output></label><input type="range" id="depth" min=".25" max="2" step=".25" value="1"></div>
+<div class="row"><label>风速 <output id="flow"></output></label><input type="range" id="wind" min="-3" max="3" value="1" step=".25"></div>
+<div class="row"><label><input id="rain" type="checkbox">局部雨</label><label><input id="grid" type="checkbox">网格</label><label><input id="multi" type="checkbox">三连发</label></div>
+<div class="row"><button id="clear">清空地面</button><button id="conduct">导电水道</button><button id="cancel">中断</button></div>
+<h3>状态检查</h3>
+<div class="row"><select id="subject"><option>武士 01</option><option>武士 02</option><option>武士 03</option><option>木箱 04</option></select><button id="revive">复原</button></div>
+<div id="detail"></div><div id="effects" class="row"></div>
+<h3>表现与预算</h3>
+<div class="row"><select id="quality"><option value="8192">高 · 8192</option><option value="512">低 · 512</option><option value="0">关粒子</option></select><label><input id="coat" type="checkbox" checked>材质</label><label><input type="checkbox" id="lamp" checked>火光</label></div>
+<div id="perf"></div>
+<details><summary>粒子参数与 JSON</summary>
+<div class="row"><select id="stream"><option>火焰</option><option>辉光</option><option>余烬</option><option>烟</option><option>水汽</option></select>
+<label>种子 <input type="number" id="seed" min="1" value="16" style="width:76px"></label></div>
+<div class="row">每秒发射 <output id="rateV"></output><input type="range" id="rate" min="1" max="160"></div>
+<div class="row">寿命 <output id="lifeV"></output><input type="range" id="life" min=".1" max="3" step=".01"></div>
+<textarea id="json" rows="5" spellcheck="false" style="width:100%;background:#15232a;color:#b5ddce"></textarea>
+<div class="row"><button id="import">应用 JSON</button><button id="export">导出 JSON</button></div><output id="error"></output></details><h3>反应记录</h3><div id="log"></div>
+</aside>
+<aside id="workshop" hidden>
+<div class="row"><b>特效工坊</b><select id="backend" aria-label="表现后端"><option value="mixed">原生 + Quarks</option><option value="native">仅原生</option><option value="off">关闭技能特效</option></select><button id="closeVFX">收起</button></div>
+<div class="row"><select id="spellPick" aria-label="技能"><option value="fire">火球</option><option value="frost">冰锥</option></select><button id="playVFX">重置并试放</button><select id="workSpeed" aria-label="模拟速度"><option value="1">正常</option><option value=".5">½ 速</option><option value=".25">¼ 速</option></select></div>
+<small id="workStats"></small>
+<div class="row tabs"><button id="trackOpen" class="on">发射轨道</button><button id="curveOpen">生命周期曲线</button></div>
+<div id="curveTools" class="row">
+<select id="curveTrack" aria-label="序列帧轨道"></select><select id="blendMode" aria-label="混合模式"><option value="over">透明覆盖</option><option value="add">加色发光</option></select></div>
+<div id="trackList">
+<div id="phases" class="row"><button data-phase="charge">蓄力</button><button data-phase="flight" class="on">飞行</button><button data-phase="hit">命中</button></div>
+<div id="tracks"></div></div>
+<h3 id="trackTitle"></h3><div id="sheetBox" hidden><canvas id="sheetFrame" width="144" height="144" aria-label="图集原帧"></canvas>
+<div><select id="sheetPick" aria-label="序列帧资源"></select><small id="sheetInfo"></small>
+<input id="sheetScrub" type="range" min="0" step="1" aria-label="查看源帧"></div></div>
+<div id="curveUI">
+<div class="row"><select id="curveField" aria-label="曲线通道"><option value="opacity">不透明度</option><option value="brightness">亮度</option><option value="size">尺寸进度</option><option value="rise">上升进度</option><option value="turn">旋转进度</option></select>
+<span id="curveInfo"></span>
+<select id="curveMode" aria-label="插值方式"><option value="smooth">平滑</option><option value="linear">线性</option><option value="step">阶梯</option></select></div>
+<canvas id="curveGraph" width="656" height="274" aria-label="生命周期曲线，单击添加关键帧，可拖动调整"></canvas>
+<div class="row" id="curveInputs"><label>时间 <input id="keyTime" type="number" step=".01" min="0" max="1"></label><label>值 <input id="keyValue" type="number" step=".01" min="0"></label>
+<button id="removeKey">删除点</button></div>
+<small>单击空白加点，拖动编辑。横轴为生命周期比例。</small>
+<div class="row"><button id="undoVFX">撤销</button><button id="redoVFX">重做</button><button id="resetCurve">还原曲线</button></div>
+</div>
+<div id="previewTools">
+<div class="row keys"><label for="seekTime">试放时间</label><input id="seekTime" type="range" min="0" max="210" step="1" value="71"><output id="seekLabel">1.18 s</output></div>
+<div class="row"><button id="holdVFX">定格试放</button><button id="compareVFX">对照默认效果</button><button id="viewVFX">近看</button></div>
+<small>拖动时间会重置靶场。定格时编辑可在同一帧查看效果。</small>
+</div>
+<div id="sliders"></div>
+<small id="guide">调整在下次播放该阶段时生效。试放会重置场景，保留本次编辑。</small>
+<div class="row"><button id="toggleSource">编辑 JSON</button><button id="saveAsset">导出技能</button><button id="restoreAsset">恢复默认</button></div>
+<div id="sourceBox" hidden><textarea id="assetSource" spellcheck="false" rows="8" aria-label="技能特效 JSON"></textarea>
+<div class="row"><button id="applyAsset">校验并应用</button><button id="discard">撤销文本修改</button></div></div>
+<output id="workError"></output>
+</aside>
+<footer><div id="hint"></div><div id="tools"></div><div id="ninjaBar"><button><kbd>1</kbd>豪火球之术</button><button><kbd>2</kbd>影分身之术</button><button><kbd>3</kbd>螺旋丸</button><button><kbd>4</kbd>千鸟</button><select id="dojoSpeed" aria-label="演武速度"><option value="1">原速</option><option value=".5" selected>半速</option><option value=".25">¼ 速</option></select></div><small>WASD 移动　 ·　 右键前往　 ·　 滚轮缩放　 ·　 中键拖动转镜　 ·　 空格暂停　 ·　 R 重置　 ·　 H 隐藏界面</small></footer>
+<div id="battleHud">
+<div id="redEdge"></div><div id="foeHUD"></div><canvas id="playerPosture" class="posture" hidden></canvas>
+<div id="vitals"><span id="hpText"></span><strong>十人战场</strong><i><b id="lifeBar"></b></i><i><b id="kiBar"></b></i><small id="condition"></small></div>
+<div id="score"><b id="defeated"></b><small id="viewMode"></small></div>
+<div id="notice"></div><div id="loadout"></div><div id="moveGuide"></div>
+<div id="result"><strong></strong><span></span><small></small></div>
+</div>
+<div id="loading">引火　 /　 正在装配战场</div>
+<script type="importmap">IMPORTS</script>
+<script type="module">MODULE</script></html>

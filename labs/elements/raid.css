@@ -1,0 +1,43 @@
+:host{display:block;position:fixed;inset:0;pointer-events:none;color:#efe6d4;font:25px KaiTi,STKaiti,serif;text-shadow:0 1px 4px #000;user-select:none;z-index:5}
+main.field{background:none}
+.menu{pointer-events:auto}
+.scene{display:none}
+.fieldnav{pointer-events:none}
+#camp,#talk,#caption,#effects,#aim{position:absolute;pointer-events:none}
+#camp{top:145px;right:76px;text-align:right;font-size:22px;line-height:1.65;color:#e1d2b6}
+#camp strong{display:block;font-size:31px;letter-spacing:6px;color:#f5d197}
+#talk{right:74px;bottom:90px;text-align:right;padding:18px 24px 18px 84px;background:linear-gradient(90deg,transparent,#081016b8 50%,#070d13c2);min-width:315px}
+#talk h3{color:#f5d197;font-size:32px;letter-spacing:5px;text-align:right;line-height:1.6;margin:0 0 10px;border-bottom:1px solid #b89764a8}
+#talk div{display:flex;align-items:center;justify-content:flex-end;gap:22px;height:49px;font-size:26px}
+#talk kbd{display:inline-grid;place-items:center;min-width:36px;height:34px;line-height:1;font:21px Georgia;padding:0 7px;color:#fff4da}
+#talk kbd.face{border-radius:50%;height:36px;font-weight:bold}
+#talk small{font-size:19px;line-height:2;color:#e5c088}
+#caption{bottom:195px;left:50%;transform:translateX(-50%);text-align:center;font-size:28px;color:#fff4dc;white-space:nowrap;padding:15px 70px;background:linear-gradient(90deg,transparent,#070e16da 20% 80%,transparent)}
+.sky #caption{bottom:318px}
+#effects{left:80px;top:122px;font-size:22px;display:flex;align-items:center;gap:14px;color:#ffddaa}
+#effects i{display:inline-block;width:42px;height:42px;background:url(art/e-effects.png) left/200% 100%}
+#effects i.poison{background-position:right}
+#aim{width:9px;height:9px;left:50%;top:50%;border:1px solid #fff0cb;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 1px 3px #050b10}
+#aim.active{border-color:#ffce70;background:#ffe6ad}
+#aim.active:after{content:'';position:absolute;inset:-9px;transform:rotate(45deg);border:1px solid #f2db9da6}
+.field.social :is(.fieldTips,.gripHelp,.fieldnav,.ability,.belt,.cross,#camp){display:none}
+.guide .map{height:46px}
+.guide p{padding-top:12px}
+[data-empty] .art{filter:grayscale(1);opacity:.45}
+[hidden]{display:none!important}
+.field .stanceWheel{position:absolute;right:46px;bottom:42px;width:270px;height:270px;pointer-events:none;filter:blur(.48px) drop-shadow(0 2px 3px #090a10ac);transition:transform .14s ease-out,filter .14s}
+.field .gripHelp{bottom:316px;right:54px}
+.field.quietCombat :is(.fieldTips,.fieldnav){display:none}
+.field :is(.cross,.belt,.ability,.studyInfo){transition:opacity .1s}
+.field.stancePick :is(.cross,.belt,.ability,.studyInfo){opacity:0}
+.field.stancePick :is(.fieldTips,.gripHelp,.fieldnav){display:none}
+.field.stancePick .stanceWheel{
+  transform:translate(-22px,-54px) scale(1.18);
+  background:radial-gradient(circle at 50% 46%,#110e0ab8 20%,#4b371d96 34%,#e9af523b 40%,transparent 60%);
+  filter:brightness(1.32) drop-shadow(0 0 5px #ffe7a7a3) drop-shadow(0 3px 4px #100d09)
+}
+.stancePrompt{display:none;position:absolute;bottom:29px;right:23px;width:360px;padding:7px 0;text-align:center;white-space:nowrap;color:#e3dccb;font:24px/1.45 KaiTi,serif;background:linear-gradient(90deg,transparent,#0a0909cf 17% 83%,transparent)}
+.stancePick .stancePrompt{display:block}
+.stancePrompt span{margin:0 10px}
+.stancePrompt .selected{color:#ffda88;text-shadow:0 0 9px #edab4e,0 2px 3px #000}
+.stancePrompt small{position:absolute;bottom:375px;left:0;width:100%;font-size:22px;color:#ffe7b1;text-shadow:0 1px 4px #000,0 0 7px #000}

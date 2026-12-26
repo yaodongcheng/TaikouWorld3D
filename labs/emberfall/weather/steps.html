@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>烬关 · 雨雪行军</title>
+<style>
+*{box-sizing:border-box}body{background:#0f1419;color:#f8f3e7;max-width:1510px;margin:auto;padding:32px 4.4% 48px;font:14px/1.6 "Microsoft YaHei",sans-serif}
+header,section{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}h1,h2{font-family:KaiTi,serif;font-weight:500;margin:0;letter-spacing:.09em}h1{font-size:35px}h2{font-size:24px}header{margin-bottom:20px}small{color:#dfbd86;font:12px Georgia;letter-spacing:.22em}a{color:#edd7b6;text-decoration:none}a:hover,a:focus-visible{outline:2px solid #ddae69}
+main,article{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}article{grid-template-columns:repeat(3,minmax(0,1fr))}
+main a,article a{position:relative;display:block;background:#182634;color:white;overflow:hidden}img{display:block;width:100%;aspect-ratio:16/9}span{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,#090e16e6);padding:42px 15px 12px;letter-spacing:.12em}b{font-weight:500;color:#f9d597;margin-right:12px}i{float:right;font:20px Georgia}section{margin:28px 0 14px}p,footer{color:#b5b9c0;margin:12px 0}footer{border-top:1px solid #353f46;padding-top:16px;margin-top:26px}nav a{border:1px solid #8d7857;padding:7px 14px}nav{display:flex;gap:9px}
+@media(max-width:780px){main,article{grid-template-columns:1fr}h1{font-size:27px}body{padding-top:15px}}
+</style>
+<header><div><small>EMBERFALL　 /　 ASTRA</small><h1>烬关 · 雨雪行军</h1></div><nav><a href="index.html">四时战场</a><a href="../candidate/index.html">返回阵前　↗</a></nav></header>
+<main></main>
+<p>点图进入实时战场，镜头跟随一名长枪兵。展开右侧「地表深度」调整积雪与积水。队列抵达城前后，刷新可重看行军。</p>
+<section><h2>绞盘、弓阵与城楼</h2>同一时刻　 /　 中午　 /　 晴 · 雨 · 雪</section>
+<article></article>
+<footer>7 行军　 ·　 4 绞盘　 ·　 6 弓阵　 ·　 3 城头　 ·　 G 换天气　 ·　 P 暂停　 ·　 H 隐藏界面　 ·　 B 进攻</footer>
+<script>
+function card(group,src,view,label,weather,deep=false){
+ const a=document.createElement('a'),args=new URLSearchParams({weather,clock:'中午',view})
+ if(deep)args.set('snow','46')
+ a.href='../candidate/index.html?'+args
+ a.innerHTML='<img alt="'+label+' · '+weather+'" src="'+src+'.jpg"><span><i>↗</i><b>'+weather+'</b>'+label+'</span>'
+ document.querySelector(group).appendChild(a)
+}
+card('main','powder','march','深雪行军　 /　 雪厚上限 46 cm','雪',true)
+card('main','splash','march','雨中行军　 /　 积水上限 8.4 cm','雨')
+for(const [view,name] of [['crew','绞盘机组'],['archers','城头弓阵'],['wall','关楼与垛口']]){
+ for(const [tag,w] of [['dry','晴'],['wet','雨'],['snow','雪']])card('article',view+'-'+tag,view,name,w,w==='雪')
+}
+</script></html>

@@ -1,0 +1,16 @@
+body.counter[data-ready] #hud,body.picking #hud :is(#taskList,#talk,#caption){display:none}
+#taskList{
+ top:5.35%;right:2.6%;width:10.7em;
+ padding:.25em .6em .32em 1.66em;
+ font:clamp(16px,min(1.26vw,2.24vh),32px)/1.42 KaiTi,STKaiti,SimSun,serif;
+ color:#eee6d5;text-shadow:0 1px 2px #141417;
+ background:linear-gradient(90deg,transparent,#181917ac 16%,#191b1bc2 82%,#15181990);
+ border-right:1px solid #ad9064b3
+}
+#taskList span+span{color:#d6cdbb;font-size:max(14px,.875em);letter-spacing:.06em}
+#hud #talk{bottom:8%;padding:.25em .95em;gap:.65em;color:#eee6d5;background:linear-gradient(90deg,transparent,#181b1dc9 20% 80%,transparent)}
+#hud #talk h3{color:#eee6d5}
+#hud #talk kbd{color:#eee6d5;border-color:#ad9064}
+body[data-ready] #hud{animation:appear .28s ease-out}
+@keyframes appear{from{opacity:0}to{opacity:1}}
+@media(pointer:coarse){#taskList{top:12%}}

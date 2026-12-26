@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>清洲 · 堀桥与城门　实机对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e9e1cf;background:#122532;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1156px;margin:auto;padding:24px 28px}header,nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font:normal clamp(24px,4vw,35px) serif;letter-spacing:.09em;margin:0 auto 0 0}
+a{color:#dfc58e;text-underline-offset:4px}button{color:inherit;background:transparent;border:1px solid #736d59;border-radius:2px;font:inherit;padding:.2em .8em;cursor:pointer}
+button[aria-pressed=true]{background:#e3c993;color:#112a37}nav{margin:18px 0 14px}
+figure{margin:0;position:relative;aspect-ratio:1100/650;background:#0e1d26;--split:45%}
+img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#before{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#bar{position:absolute;left:var(--split);height:100%;width:2px;background:#f9e9c5;box-shadow:0 0 4px #14202b;pointer-events:none}
+#bar:after{content:"◂ ▸";background:#e3c993;color:#14202b;position:absolute;left:-19px;width:40px;top:48%;line-height:40px;border-radius:50%;text-align:center}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:ew-resize;opacity:0}
+figure:focus-within{outline:2px solid #e3c993}footer{justify-content:space-between;margin-top:12px}
+p{margin:10px 0;color:#c7c7ba}small{color:#acc0c5} [hidden]{display:none}
+@media(max-width:680px){main{padding:14px}button{font-size:14px}#bar:after{width:28px;left:-13px;line-height:28px}}
+</style>
+<main>
+<header><h1>清洲 · 堀桥与城门</h1><a href="../../../../dist/sortie.html?walk=kiyosu">走进清洲</a>　<a href="../../../../dist/sortie.html?walk=valley">走进谷地</a></header>
+<nav aria-label="实机机位"></nav>
+<figure>
+<img id="after" alt="本轮实机画面">
+<img id="before" alt="上轮实机画面">
+<div id="bar"></div>
+<input id="slider" aria-label="拖动比较两次拍摄" type="range" min="0" max="100" value="45">
+</figure>
+<footer><a id="left"></a><small id="prompt"></small><a id="right"></a></footer>
+<p id="note" aria-live="polite"></p>
+<small>本机开发构建　·　1100 × 650　·　白昼　·　未经发行验收　　<a href="banks/cameras.json">水岸机位</a>　<a href="walk/cameras.json">街区机位</a>　<a href="battle/reports.json">四人战报</a></small>
+</main>
+<script>
+const rows=[
+ ['城门正面','walk/gate-new','两次都从南街走到桥头。看栏杆落脚、望楼承重、墙基入水。按键停步和步伐让机位略有偏差。','../kit-01/gate-new'],
+ ['南岸斜望','banks/bank','城门后的堂屋仍与桥心成一直线。远处可见地形边缘，门外还缺集结与盘查空间。'],
+ ['桥上看水','banks/ripples','两帧视点相同，观察桥栏之间的倒影与木桩水线。远处的河道仍然生硬收尾。','banks/channel'],
+ ['门内回望','banks/inside-gate','站在门内向南看，检查门柱、门洞净空和退路。'],
+ ['桥面俯视','banks/cross','从高处看桥头、栏杆和可通行区域。'],
+ ['染铺','walk/dyer','门前作业、排水和邻户地界仍待补足。'],
+ ['谷地岔口','walk/valley-turn','观察横屋背后的山体。前进时向右绕行，沿井旁上坡。','../kit-01/valley-turn'],
+ ['谷地馆前','walk/valley-hall','从街口到馆前，三段坡累计上升 2.14 米。','../kit-01/valley-hall'],
+ ['守门接应','battle/water-guard','守门组头开门出桥。追兵、守军和传令者沿同一座桥行动。']
+]
+const $=id=>document.getElementById(id),nav=document.querySelector('nav')
+$('slider').oninput=()=>document.querySelector('figure').style.setProperty('--split',$('slider').value+'%')
+rows.forEach(([name,current,note,old],i)=>{
+ const b=document.createElement('button')
+ b.textContent=name
+ nav.append(b)
+ b.onclick=()=>{
+  for(const btn of nav.children)btn.setAttribute('aria-pressed',btn===b)
+  for(const key of ['before','slider','bar','left'])$(key).hidden=!old
+  $('after').src=$('right').href=current+'.jpg'
+  $('right').textContent=name+' · 原图'
+  if(old){
+   $('before').src=$('left').href=old+'.jpg'
+   $('left').textContent=(old.startsWith('banks')?'较早一帧':'上轮')+' · 原图'
+   $('slider').value=45
+   $('slider').oninput()
+  }
+  $('prompt').textContent=old?'左右拖动分界线，或聚焦后按方向键':''
+  $('note').textContent=note
+ }
+})
+nav.firstChild.click()
+</script>
+</html>

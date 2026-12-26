@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "smoke",
+  "author": "Astra lab",
+  "source": "bake-plume.py",
+  "license": "Original project simulation",
+  "sourceHash": "31a934f17f0a42765ae81353898bef0f776e54bfaa4085f385e5ffaa95e680e3",
+  "sha256": "e30b2024ad6eae9c88a34ff3d011a52ab90d9f2d238965c4e6d0820184be1fcc",
+  "colorSpace": "srgb",
+  "alpha": "straight",
+  "width": 888,
+  "height": 888,
+  "columns": 6,
+  "rows": 6,
+  "frames": 36,
+  "fps": 24.0,
+  "padding": 2,
+  "loop": null
+}

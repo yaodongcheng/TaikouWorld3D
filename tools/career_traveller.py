@@ -1,0 +1,115 @@
+"""Local-only 1996 skin. Reuse the checked campaign poses and saddle IK."""
+import base64
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import struct
+
+import numpy as np
+from PIL import Image
+
+
+def tokichiro(bind):
+    default = r'D:\BrainMaker\仁王资产解包分析\export\nioh2\tokichiro\tokichiro_default_skin.glb'
+    raw = Path(os.getenv('TAIKOU_TOKICHIRO', default)).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != '32e8c10b6dac401d9dc5ec9bf2d86f48e67716a84e4c4c93e23d12c68894a2b3':
+        raise ValueError('Expected the verified 1996 default skin')
+    size = struct.unpack_from('<I', raw, 12)[0]
+    g, binary = json.loads(raw[20:20+size]), memoryview(raw)[28+size:]
+
+    def view(i):
+        v = g['bufferViews'][i]
+        start = v.get('byteOffset', 0)
+        return binary[start:start+v['byteLength']]
+
+    def array(i):
+        a = g['accessors'][i]
+        kind = {5126:'<f4', 5125:'<u4', 5123:'<u2', 5121:'u1'}[a['componentType']]
+        return np.frombuffer(view(a['bufferView']), kind, offset=a.get('byteOffset', 0)).reshape(a['count'], -1)
+
+    # Core joints 2..24 correspond to 1..23. Collapse accessory chains to
+    # their actual animated ancestor instead of interpreting IDs as pose slots.
+    skin = g['skins'][0]
+    rest = np.linalg.inv(array(skin['inverseBindMatrices']).reshape(-1,4,4))[:,3,:3]
+    rig = np.linalg.inv(np.frombuffer(base64.b64decode(bind), '<f4').reshape(-1,4,4))[:,3,:3]
+    scale = rig[1,1]/rest[2,1]
+    if np.max(np.abs(rest[2:25]*scale-rig[1:24])) > .003:
+        raise ValueError('Traveller bind positions differ')
+    parents = {c:i for i,n in enumerate(g['nodes']) for c in n.get('children', [])}
+    joints = skin['joints']
+    def core(i):
+        while i > 24:
+            i = joints.index(parents[joints[i]])
+        return max(0, i-1)
+    remap = np.array([core(i) for i in range(len(joints))])
+
+    # Single texture, with dedicated quadrants for robe, trousers and face.
+    atlas = Image.new('RGBA', (2048,2048))
+    slots = {5:(0,0,1024),8:(1024,0,1024),10:(0,1024,512),16:(512,1024,512),
+             9:(1024,1024,512),7:(1536,1024,512),1:(0,1536,512),2:(512,1536,512)}
+    for i,key in enumerate([0,3,4,6,11,12,13,15]):
+        slots[key] = (1024+i%4*256,1536+i//4*256,256)
+    for key,(x,y,w) in slots.items():
+        with Image.open(io.BytesIO(view(g['images'][key]['bufferView']))) as im:
+            layer = im.convert('RGBA')
+            if key not in (2,9,13):
+                layer.putalpha(255)
+            atlas.paste(layer.resize((w,w),Image.Resampling.LANCZOS),(x,y))
+    vertices, indices, offset = [], [], 0
+    for m in g['meshes']:
+        prim = m['primitives'][0]
+        material = prim['material']
+        if material not in slots:
+            continue  # transparent eye reflection
+        attrs = {k:array(v) for k,v in prim['attributes'].items()}
+        pos = attrs['POSITION']*scale
+        uv = attrs['TEXCOORD_0']
+        x,y,w = slots[material]
+        tex = (np.clip(uv,.003,.997)*w+[x,y])/2048
+        joint = remap[attrs['JOINTS_0']]
+        weights = attrs['WEIGHTS_0'].copy()
+        # Mesh 14 contains 53 zero-weight facial vertices. They move rigidly
+        # with the head in the absence of the source facial animation.
+        missing = weights.sum(1) == 0
+        if missing.any():
+            if material != 10 or missing.sum() != 53:
+                raise ValueError('Unexpected unweighted vertices')
+            joint[missing,0] = 11
+            weights[missing,0] = 1
+        weights /= weights.sum(1,keepdims=True)
+        if material == 8:
+            # Lower trouser panels have secondary cloth joints in the source.
+            # Carry the cuffs with their own knee even on horseback.
+            amount = np.clip((.91-pos[:,1])/.33,0,1)
+            rows = np.where(amount>0)[0]
+            bend = np.clip((.62-pos[rows,1])/.23,0,1)
+            hip = np.where(pos[rows,0]>0,2,3)
+            joint[rows] = np.stack([hip,hip+2,np.ones(len(rows)),np.zeros(len(rows))],1)
+            weights[rows] = np.stack([amount[rows]*(1-bend),amount[rows]*bend,1-amount[rows],np.zeros(len(rows))],1)
+        # Reduce fine surface topology while retaining UV seams and skin regions.
+        grid = .004 if material in (10,11,15) else .013
+        cells = np.rint(np.column_stack([pos/grid,uv*50])).astype('i4')
+        _,pick,inverse = np.unique(cells,axis=0,return_index=True,return_inverse=True)
+        tris = inverse.reshape(-1)[array(prim['indices']).reshape(-1,3)]
+        tris = tris[(tris[:,0]!=tris[:,1])&(tris[:,1]!=tris[:,2])&(tris[:,2]!=tris[:,0])]
+        indices.append(tris+offset)
+        offset += len(pick)
+        packed = np.empty((len(pick),22),dtype='u1')
+        packed[:,:6] = np.rint(pos[pick]*12000).astype('<i2').view('u1')
+        packed[:,6:9] = np.rint(attrs['NORMAL'][pick]*127).astype('i1').view('u1')
+        packed[:,9] = 0
+        packed[:,10:14] = np.rint(tex[pick]*65535).astype('<u2').view('u1')
+        packed[:,14:18] = joint[pick]
+        packed[:,18:] = np.rint(weights[pick]*255)
+        vertices.append(packed)
+    if offset >= 65536:
+        raise ValueError(f'1996 needs wider indices ({offset})')
+    tex = io.BytesIO()
+    atlas.save(tex, 'WEBP', quality=87, method=4)
+    enc = lambda a: base64.b64encode(a).decode('ascii')
+    print('Career Tokichiro 1996:', offset, 'vertices,', sum(map(len,indices)), 'triangles')
+    return dict(model='a01_1996',color='data:image/webp;base64,'+enc(tex.getvalue()),
+                mesh=dict(packed=enc(np.concatenate(vertices)),indices=enc(np.concatenate(indices).astype('<u2'))))
+

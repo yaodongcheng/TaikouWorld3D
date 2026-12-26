@@ -1,0 +1,269 @@
+/* Shared book fittings. The street retains the dojo's own HUD in its shadow root. */
+body.career{
+ --field-face:KaiTi,STKaiti,SimSun,serif;
+ --field-size:min(1.54vw,2.74vh);
+ --lift:drop-shadow(0 .17em .2em #160d08a8)
+}
+body.career.largeType{--field-size:min(1.8vw,3.2vh)}
+body.career>.dayband{
+ position:fixed;z-index:3;pointer-events:none;font:500 var(--field-size)/1.38 var(--field-face)
+}
+body.career>.dayband .whereSeal{padding:.49em .27em;letter-spacing:.15em}
+body.career:is(.observing,.opening,.clean,:has(dialog[open],.training,#interior:not([hidden])))>:is(.littleMap,.dayband){display:none}
+body.career .itinerary{top:3.2vh;right:2.1vw}
+body.career #hud #taskList,body.career .itinerary #j-track{
+ box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+ width:auto;min-width:10.4em;padding:.5em 1em .54em 2.98em;gap:.04em;
+ background:var(--wa-memo);border:0;box-shadow:none;filter:var(--lift);text-shadow:none;
+ font:600 var(--field-size)/1.4 var(--field-face);color:#2d2118;letter-spacing:.085em;
+ cursor:pointer;pointer-events:auto
+}
+body.career #hud #taskList{position:absolute;top:3.2vh;right:2.1vw}
+body.career #taskList:before,body.career #j-track:before{
+ content:attr(data-kind);position:absolute;left:.58em;top:-.16em;bottom:.3em;
+ background:var(--wa-turner);color:#f7e7bf;
+ font-weight:500;writing-mode:vertical-rl;letter-spacing:.16em;padding:.38em .24em .16em;text-align:center
+}
+body.career #hud #taskList span+span,body.career .itinerary #j-track small{
+ color:#77502e;font:500 .85em/1.4 var(--field-face);letter-spacing:.1em
+}
+body.career #hud #taskList:is(:hover,:focus-visible),body.career .itinerary #j-track:is(:hover,:focus-visible),
+body.career .littleMap:is(:hover,:focus-visible){filter:var(--lift) brightness(1.12)}
+body.career:is(.noTask,.picking) #hud #taskList,body.career #hud:has(#book:not([hidden])) #taskList{display:none}
+body.career .littleMap{
+ position:fixed;left:2.1vw;bottom:12.4vh;z-index:3;width:15.8vw;
+ padding:.62vw .73vw;background:var(--wa-memo);border:0;filter:var(--lift)
+}
+body.career .littleMap .region{
+ position:relative;aspect-ratio:1.6;background:#ebd8ab27;
+ box-shadow:inset 0 0 .38vw #201304a8;outline:1px solid #442e1a
+}
+body.career .littleMap :is(canvas,svg){display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+body.career .littleMap svg{filter:drop-shadow(0 1px 1px #ffebbd)}
+.adventure.career .folio.book .leaf{padding:2.25em 2.25em 3.75em 3em;max-height:94vh}
+.adventure.career .folio.book .leaf button.choice{padding:.34em .55em}
+.adventure.career.largeType .folio.book .leaf button.choice{padding:.21em .55em}
+.adventure.career .folio.book .leaf #j-controls{background:var(--wa-memo);width:7em;justify-content:center}
+.adventure.career .folio.book .leaf #j-controls:focus{background:var(--wa-sumi)}
+.adventure.career .folio.book .leaf #j-back{background:var(--wa-memo);padding:.24em .8em;width:5.8em;margin-left:auto}
+.adventure.career .folio.book .leaf #j-back:focus{background:var(--wa-sumi)}
+body.career .roadKeys,body.career .roadState{
+ font:500 var(--field-size)/1.34 var(--field-face);
+ left:2.1vw;bottom:3.2vh;gap:0;padding:.42em .72em;border:none;background:none;text-shadow:none
+}
+body.career .roadState{left:auto;right:2.1vw}
+body.career .roadState[hidden]{display:none}
+body.career .roadKeys:before,body.career .roadState:before{
+ content:'';position:absolute;inset:0;z-index:-1;background:var(--wa-turner);filter:var(--lift)
+}
+body.career .roadKeys .choice,body.career .roadState>span{
+ justify-content:center;gap:.27em;padding:.33em .72em!important;color:#ffedcc;
+ font:inherit;letter-spacing:.055em;white-space:nowrap
+}
+body.career .roadState>span{color:#ffe1a1}
+body.career .roadKeys .choice:is(:hover,:focus-visible){
+ background:var(--wa-memo);box-shadow:none;text-shadow:none;color:#30231a
+}
+body.career .roadKeys .choice:disabled{opacity:.45}
+body.career .roadKeys :is(#j-book,#j-pause):before{content:'';width:1.05em;height:1.05em;background:var(--wa-book-ivory)}
+body.career .roadKeys #j-pause:before{background:var(--wa-wheel-ivory)}
+body.career .roadKeys :is(#j-book,#j-pause):is(:hover,:focus-visible):before{filter:brightness(.2)}
+body.career #hud .shopSlip{
+ position:absolute;pointer-events:none;transform:translate(-50%,-100%);writing-mode:vertical-rl;
+ font:600 calc(var(--field-size)*.94)/1.12 var(--field-face);letter-spacing:.13em;
+ color:#372515;background:var(--wa-memo);padding:.54em .32em .42em;text-shadow:none;filter:var(--lift)
+}
+body.career #hud .shopSlip.objective{color:#ffedc3;background:var(--wa-turner)}
+body.career #hud .shopSlip.objective:after{
+ content:'';position:absolute;width:.53em;height:.53em;background:#ffe4a0;bottom:-.58em;left:50%;
+ transform:translateX(-50%) rotate(45deg);border:1px solid #463019
+}
+body.career.picking #hud .shopSlip,body.career #hud:has(#book:not([hidden])) .shopSlip{display:none}
+body.career #hud #talk{
+ padding:.42em .58em .42em 1.15em;bottom:7vh;background:var(--wa-memo);
+ color:#332114;text-shadow:none;filter:var(--lift);font:600 calc(var(--field-size)*1.11)/1.38 var(--field-face);
+ gap:.84em;letter-spacing:.075em;border:none;box-shadow:none
+}
+body.career #hud #talk h3{color:inherit;font:inherit}
+body.career #hud #talk kbd,body.career #hud #talk[hidden],body.career.picking #hud #talk{display:none}
+body.career #hud #talk>div{padding:.29em 1em;background:var(--wa-turner);color:#faeacb;font:inherit}
+body.career #hud #talk:is(:hover,:focus-visible)>div{background:var(--wa-focus);color:#fff2cb}
+@media(pointer:coarse){body.career #hud #taskList{top:12%}}
+
+
+/* The profile, fittings and fold marks are shared with the book and council. */
+body.campaignHud .roadKeys,body.campaignHud #dispatch,body.campaignHud #account{display:none!important}
+body.campaignHud:not(.observing,.opening,.clean,:has(dialog[open],.training,#interior:not([hidden]))) #mapHud{display:block!important}
+.campaignHud #mapHud{
+ --ink:#302116;--indigo:#193a49;--umber:#6b4028;--rice:#ffebc9;
+ --rim:drop-shadow(0 3px 3px #120901a1)
+}
+
+/* Anchor hit areas to the viewport. Extend only the printed paper past
+   the cut line to hide transparent fibres and the folded corner. */
+.campaignHud #mapHud :is(#quick,#clockBar,.personal,#j-track)::after{
+ content:'';position:absolute;inset:var(--bleed);z-index:-1;
+ pointer-events:none;background:var(--stock)
+}
+.campaignHud #mapHud .personal{
+ position:relative;isolation:isolate;--stock:var(--wa-memo);--bleed:0 -15px -10px 0;
+ padding:.5em 1.15em .62em;width:100%;height:100%;
+ font:500 23px/1.23 var(--field-face);text-align:left;
+ background:none;color:var(--ink);white-space:nowrap
+}
+.campaignHud #mapHud .hudGroup .personal:is(:hover,:focus-visible){filter:brightness(1.07)}
+.campaignHud .travellerStats{
+ display:grid;grid-template-columns:auto 1fr;gap:.54em .6em;align-items:center;position:relative
+}
+.campaignHud .travellerStats:before{
+ content:'';position:absolute;top:calc(50% - .14em);left:-2%;width:104%;height:.46em;background:var(--wa-rule)
+}
+.campaignHud .travellerStats b{font-size:1.13em;color:var(--indigo);letter-spacing:.04em}
+.campaignHud .travellerStats .duty{display:flex;align-items:center;justify-content:end;color:var(--umber);font-weight:600}
+.campaignHud .travellerStats .rank{border-left:1px solid #73543878;padding-left:.54em;margin-left:.54em}
+.campaignHud .pocket,.campaignHud .vitality{display:flex;align-items:center;gap:.36em}
+.campaignHud .pocket{font-variant-numeric:tabular-nums}
+.campaignHud .pocket canvas{width:1.13em;height:auto}
+.campaignHud .vitality{justify-content:end;gap:.47em}
+.campaignHud .vitality i{background:var(--wa-track);width:5.25em;height:.68em}
+.campaignHud .vitality i:after{content:'';display:block;width:var(--full);height:100%;background:var(--wa-sumi)}
+.campaignHud #mapHud .hudGroup{
+ z-index:3;bottom:0;display:flex;align-items:center;filter:var(--rim);
+ font:22px/1.25 var(--field-face);color:var(--ink)
+}
+.campaignHud #mapHud .hudGroup [data-piece]{
+ position:relative;left:auto!important;top:auto!important;
+ width:auto!important;height:auto!important;display:grid;place-items:center;flex:1 1 0
+}
+.campaignHud #mapHud .hudGroup [data-piece] canvas{width:35px;height:35px;position:static;filter:none}
+.campaignHud #mapHud .hudGroup button:disabled{opacity:.43}
+.campaignHud #mapHud .hudGroup button:focus-visible{outline:1px dotted currentColor;outline-offset:-4px}
+.campaignHud #mapHud .hudGroup button:is(:hover,:focus-visible){filter:none}
+
+.campaignHud #mapHud #quick{
+ left:0;--stock:var(--wa-normal);--bleed:0 0 -8px -8px;
+ width:482px;height:83px;padding:0 17px}
+.campaignHud #mapHud #quick .quickEntry{
+ position:relative;flex:1;display:grid;place-items:center;
+ height:59px;color:var(--ink)
+}
+.campaignHud #mapHud #quick .quickEntry+.quickEntry:before{
+ content:'';position:absolute;left:0;top:10%;height:80%;border-left:1px solid #75533458
+}
+.campaignHud #mapHud #quick .quickEntry canvas{width:37px;height:37px;position:static}
+.campaignHud #mapHud #quick .quickEntry:is(:hover,:focus){background:var(--wa-sumi);color:var(--rice);outline:0}
+.campaignHud #mapHud #quick .quickEntry:is(:hover,:focus) canvas{filter:brightness(0) invert(.93) sepia(.24)}
+.campaignHud #mapHud #clockBar [data-piece]:after,
+.campaignHud #mapHud #clockBar [data-piece]:before{display:none}
+
+.campaignHud #mapHud #clockBar[data-state=pause] [data-piece=pause],
+.campaignHud #mapHud #clockBar[data-state=play] [data-piece=play],
+.campaignHud #mapHud #clockBar[data-state=speed] [data-piece=speed],
+.campaignHud #mapHud #clockBar [data-piece]:not([data-piece=moon]):enabled:is(:hover,:focus-visible){background:var(--wa-sumi)}
+
+.campaignHud #mapHud #clockBar[data-state=pause] [data-piece=pause] canvas,
+.campaignHud #mapHud #clockBar[data-state=play] [data-piece=play] canvas,
+.campaignHud #mapHud #clockBar[data-state=speed] [data-piece=speed] canvas,
+.campaignHud #mapHud #clockBar [data-piece]:not([data-piece=moon]):enabled:is(:hover,:focus-visible) canvas{filter:brightness(0) invert(.93) sepia(.24)}
+.campaignHud #mapHud #dispatch.warning{display:block!important;bottom:116px}
+.campaignHud #mapHud #clockBar{
+ left:50%;right:auto;width:498px;height:90px;padding:0 29px;
+ transform-origin:50% bottom;margin-left:-249px;--stock:var(--wa-label);--bleed:0 0 -7px
+}
+.campaignHud #mapHud #clockBar:before,.campaignHud #mapHud #clockBar [data-piece=clockTrim]{display:none}
+.campaignHud #mapHud #clockBar [data-piece]{height:50px!important}
+.campaignHud #mapHud #clockBar [data-piece] canvas{width:29px;height:29px}
+.campaignHud #mapHud #clockBar [data-piece=moon]{clip-path:none;flex:none;width:84px!important;margin:-19px 5px 0 0;height:84px!important}
+.campaignHud #mapHud #clockBar [data-piece=moon] canvas{width:84px;height:84px;filter:drop-shadow(0 3px 2px #35250f63)}
+.campaignHud #mapHud #clockBar [data-piece=moon]:hover canvas{filter:brightness(1.1)}
+.campaignHud #mapHud #clockBar [data-piece=camp] canvas{width:35px;height:35px}
+.campaignHud #mapHud #datePlate{
+ position:static;flex:none;font:600 24px/1.28 var(--field-face);color:var(--ink);
+ text-shadow:none;white-space:nowrap;width:164px
+}
+.campaignHud #datePlate span{display:block}
+.campaignHud #datePlate span:first-child{color:var(--umber);font-size:.9em}
+/* The receipt peeks out from behind the quest paper. Its outer edge stays
+   in place when focused, so the pointer can move across the unfolded note. */
+.campaignHud #mapHud .courier{
+ position:absolute;right:0;top:calc(100% - .55em);z-index:1;
+ font:500 1em/1.4 var(--field-face);width:3.06em;height:2.83em;
+ padding:.49em 0 0;border:none;background:none;color:var(--rice);
+ display:grid;place-items:center;pointer-events:auto;cursor:pointer;filter:var(--rim)
+}
+.campaignHud #mapHud .courier[hidden]{display:none}
+.campaignHud .courier:before{
+ content:'';position:absolute;inset:0 -.31em 0 0;background:var(--wa-turner);z-index:-1
+}
+.campaignHud #mapHud .courier canvas{
+ width:1.53em;height:1.53em;position:static;transform:rotate(-6deg);pointer-events:none
+}
+.campaignHud .courier .dispatchText{
+ display:none;font-size:.92em;letter-spacing:.025em;text-align:left;
+ white-space:normal;text-wrap:pretty;pointer-events:none
+}
+.campaignHud #mapHud .courier:is(:hover,:focus-visible){
+ width:calc(100% - .25em);height:auto;min-height:3.92em;
+ padding:.92em .9em .61em 1.05em;grid-template-columns:1fr 1.6em;gap:.45em;
+ outline:none
+}
+.campaignHud .courier:is(:hover,:focus-visible) .dispatchText{display:block}
+.campaignHud #mapHud .missionSlip:has(.itinerary:empty) .courier{top:0}
+.campaignHud #mapHud .missionSlip:has(.itinerary:empty) .courier:before{top:-.43em}
+.campaignHud .missionSlip:has(.itinerary:empty) [data-piece=fold]{display:none!important}
+@media(prefers-reduced-motion:no-preference){
+ .campaignHud .courier.slideIn{animation:receiptPeek .26s ease-out}
+ .campaignHud .courier.slideIn:is(:hover,:focus-visible) .dispatchText{animation:unfoldReceipt .18s ease-out}
+}
+@keyframes receiptPeek{from{transform:translateY(-45%);opacity:0}to{transform:none;opacity:1}}
+@keyframes unfoldReceipt{from{opacity:.15}to{opacity:1}}
+.career .folio.receipt .leaf .prose{color:#49321d;margin:.6em 0 .86em}
+body.campaignHud .littleMap{left:auto;right:5.85vw;bottom:auto;top:var(--townTop);transform:translateY(-24%);width:20vw}
+
+.campaignHud #mapHud #clockBar [data-piece=speed]{flex:1.64;display:flex;justify-content:center;gap:2px;font:600 23px var(--field-face);color:var(--indigo)}
+.campaignHud #mapHud #clockBar[data-state=speed] .rate,
+.campaignHud #mapHud #clockBar [data-piece=speed]:enabled:is(:hover,:focus-visible) .rate{color:var(--rice)}
+.campaignHud #mapHud #ledger{width:456px;height:101px;right:0}
+.campaignHud #mapHud #ledger:before,.campaignHud #mapHud #ledger [data-piece]{display:none}
+.campaignHud #mapHud .hudGroup{transform:scale(min(var(--hudScale),calc(100vw / 1620px)))}
+.campaignHud #mapHud .missionSlip{
+ position:fixed;right:0;top:0;font:500 var(--field-size)/1.4 var(--field-face);z-index:3
+}
+.campaignHud #mapHud .missionSlip:has(.itinerary:empty):has(.courier[hidden]){display:none}
+.campaignHud #mapHud .missionSlip:has(.itinerary:empty){width:16.4em}
+.campaignHud #mapHud .itinerary{position:relative;top:auto;right:auto;z-index:2}
+.campaignHud #mapHud .itinerary #j-track{
+ position:relative;isolation:isolate;background:none;--stock:var(--wa-memo);--bleed:-.36em -.52em 0 0;
+ width:17.25em;gap:.25em;align-items:stretch;padding:.69em 1.12em .76em 1.15em;
+ letter-spacing:.012em;font-size:.96em;white-space:nowrap
+}
+.campaignHud #mapHud #j-track:before{display:none}
+.campaignHud .mission{font-size:1.21em;color:var(--indigo);letter-spacing:.035em}
+.campaignHud .mission .progress{font-size:.82em}
+.campaignHud .progress{font-variant-numeric:tabular-nums;letter-spacing:0}
+.campaignHud .objective{font-weight:500}
+.campaignHud .limit{
+ position:relative;color:#763c20;font-size:.92em;letter-spacing:.05em;padding-top:.38em
+}
+.campaignHud .limit:before{content:'';position:absolute;top:-.1em;left:-2%;width:104%;height:.48em;background:var(--wa-rule)}
+.campaignHud #mapHud .missionSlip [data-piece=fold]{
+ position:absolute;top:.49em!important;right:.76em;left:auto!important;
+ width:2.12em!important;height:2.12em!important;font:inherit;display:grid;place-items:center;
+ padding:0;pointer-events:auto;background:none;z-index:4;cursor:pointer
+}
+.campaignHud .missionSlip [data-piece=fold] canvas{position:static;width:1.18em;height:1.18em}
+.campaignHud .missionSlip [data-piece=fold]:hover{filter:brightness(1.6)}
+.campaignHud .missionSlip.folded [data-piece=fold]{transform:rotate(180deg)}
+.campaignHud .missionSlip.folded :is(.objective,.limit){display:none}
+.career .forceList{background:var(--wa-gofun);max-height:36vh;overflow:auto;scrollbar-width:thin;scrollbar-color:#695336 transparent}
+.career .folio.profile .recordActions #j-people{--recordIcon:var(--wa-book-ivory);--darkIcon:var(--wa-book)}
+.career .folio.profile .recordActions #j-cards{--recordIcon:var(--wa-leaf-ivory);--darkIcon:var(--wa-leaf)}
+
+/* The dojo is a separate scene. Its only outer control is the way back. */
+body.career .training #j-retreat{
+ inset:0 0 auto auto;transform:none;background:var(--wa-sumi);border:0;
+ color:#efdfbd;letter-spacing:.12em;text-shadow:none;box-shadow:none;
+ padding:.46em 1.15em .46em 1.4em;font:500 var(--field-size)/1.35 var(--field-face)
+}
+body.career .training #j-retreat small{display:none}
+body.career .training #j-retreat:is(:hover,:focus-visible){color:#271b12;background:var(--wa-gofun)}

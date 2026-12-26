@@ -1,0 +1,348 @@
+/* Reference B at 1920 × 1080. Atlas UVs are emitted by tools/career_art.py. */
+body.adventure.career{
+ --type:'Noto Serif SC','STSong','SimSun',serif;
+ --paper:#fdf1df;--muted:#cdc0ad;--amber:#e8c18d;
+ --size:clamp(16px,min(1.44vw,2.56vh),34px);
+ --folio:var(--sho-paper) center/cover #181716;
+}
+.career.largeType{--size:clamp(19px,min(1.8vw,3.2vh),37px)}
+.career .leaf,.career .leaf *{box-sizing:border-box}
+.career .leaf,.career #commands:not([hidden]){
+ background:var(--folio);background-blend-mode:multiply;max-height:86vh;
+ border:12px solid transparent;border-image:var(--sho-panel) 25 / 14px stretch
+}
+.career #commands:not([hidden]){max-height:100vh;font-family:var(--type);padding:4.2vh 1.3vw 4vh}
+.career #commands:before{display:none}
+.career .leaf{margin-bottom:3vh;padding:1.4em 1.85em}
+.career .folioHead{background:var(--sho-rule) bottom/100% 2px no-repeat;border:0}
+.career .folioHead h1,.career #shopHeading strong{font-weight:650;letter-spacing:.08em}
+.career .folioHead small,.career .pair strong{color:var(--amber)}
+.career .leaf .choice,.career .leaf #j-back{letter-spacing:.05em;padding:.61em .82em}
+.career .leaf #j-back{margin-top:.8em}
+.career .choice:is(:hover,:focus),.career .leaf #j-back:is(:hover,:focus),
+.career.observing #commands:is(.inTown,:not(.inTown)) button:not(:disabled):is(:focus,:hover){
+ background:var(--sho-rule) bottom/100% 2px no-repeat,#463a2d;box-shadow:none;color:#ffe0a9
+}
+.career .folio::backdrop{background:#11131382;backdrop-filter:blur(5px)}
+.career :is(.title,.chapter,.history,.profile)[open]{justify-content:flex-start}
+.career :is(.title,.chapter,.history,.profile) .leaf{
+ width:max(37vw,21em);height:100%;max-height:none;overflow:auto;margin:0;
+ display:flex;flex-direction:column;justify-content:safe center;padding:7vh 3.4vw 12vh
+}
+.career .history .leaf{width:max(32vw,20em)}
+.career .folio.history .leaf>.still{inset:0 0 0 auto;width:72vw;object-position:center}
+.career .leaf>.still,.career .garden{
+ position:fixed;z-index:-2;inset:0;width:100vw;height:100vh;object-fit:cover;
+ pointer-events:none;border:0;background:#23201a
+}
+.career .folio.new .leaf{margin:0;width:100vw;height:100vh;max-height:none;overflow:hidden;border:0;box-shadow:none;background:none;padding:0;font-size:min(1.25vw,2.22vh)}
+.career .garden{inset:-3%;width:106%;height:106%;background:url('../docs/ui/night-raid/evidence-09/garden.jpg') no-repeat 16% 28%/250% auto;filter:blur(6px) saturate(.85) brightness(.72)}
+.career .portrait{position:fixed;top:-1vh;left:6.25vw;width:63vw;height:100vh;z-index:-1;pointer-events:none}
+.career .portrait .still{width:100%;height:auto;display:block}
+.career .oldFace{position:relative;font-size:5.8em;width:1em;height:1em;margin:0 auto .19em;background:url('../input/太阁UI参考/4-主角选择.png') no-repeat;background-size:16em 9em}
+.career .oldFace .sprite{position:absolute;inset:-.04em;width:1.08em;height:1.08em}
+.career .portrait .oldFace{position:absolute;left:25%;top:16%;font-size:min(21vw,37vh);margin:0;box-shadow:0 1vh 4vh #100c0788}
+.career .identity{position:absolute;left:61.7vw;top:17.3vh;text-shadow:0 .15em .31em #181d1e99}
+.career .sprite{display:block;width:3.55em;height:3.55em}
+.career .identity .sprite:first-child{width:5.95em;height:3.45em}
+.career .identity h2{font:740 3.13em/1.25 var(--type);letter-spacing:.07em;margin:.26em 0 .33em}
+.career .identity div{font:540 1.09em/1.7 var(--type);letter-spacing:.115em}
+.career .selectHead{position:absolute;top:4.9%;left:0;padding-left:3.4vw;font:740 1.83em/1.69 var(--type)}
+.career .selectHead:before{content:'';position:absolute;right:-2.2em;top:-.1em;width:13.2em;height:2.07em;background:var(--s1458);z-index:-1}
+.career .eraLine{position:absolute;top:13.4%;left:3.45vw;letter-spacing:.17em;font-size:.94em}
+.career .tray{position:absolute;left:2.19vw;right:2.19vw;top:65.37vh;height:23.9vh;display:flex}
+.career .new .leaf:before{content:'';position:absolute;inset:60.75% 0 0;background:var(--s119);transform:scaleY(-1)}
+.career .new .leaf:after{content:'';position:absolute;inset:67% 0 0;background:var(--folio);background-blend-mode:multiply;z-index:-1}
+.career .tray button.choice:not(#j-back),.career .collection button.choice{
+ display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.32em;
+ flex:1 1 0;min-width:0;width:auto;padding:0 0 0 2.6vw;background:none;box-shadow:none;isolation:isolate
+}
+.career :is(.tray,.collection) .choice:before{content:'';position:absolute;inset:-9.5% -10.5%;background:var(--s725);z-index:-1}
+.career :is(.tray,.collection) .choice:is(:hover,:focus):before{background:var(--s726)}
+.career .tray .choice strong{font:610 .93em/1.45 var(--type);letter-spacing:.18em;color:#d69846}
+.career .tray .choice .personName{font-size:1.26em;font-weight:690;white-space:nowrap}
+.career .tray .choice small{font:normal .87em/1.55 'Noto Sans SC','Microsoft YaHei',sans-serif;letter-spacing:.04em}
+.career .identity h2{font-size:min(3.13em,3.78vw)}
+.career .identity div{letter-spacing:.045em}
+.career .new .leaf :is(#j-back,#j-decide){
+ position:absolute;bottom:2.2vh;right:2.3vw;width:13vw;height:7vh;
+ margin:0;display:flex;justify-content:center;background:var(--s136);font-size:1em;padding:0
+}
+.career .new .leaf #j-back{right:16.4vw;background:var(--s134)}
+.career .new .leaf #j-back:before,.career .new #j-back small{display:none}
+.career .new .leaf #j-back span{margin:0}
+.career .new .leaf :is(#j-back,#j-decide):is(:hover,:focus){filter:brightness(1.55)}
+.career .profile[open]{justify-content:flex-end}
+.career .profile .portrait .oldFace{top:20%}
+.career .cards .leaf{width:88vw;overflow:hidden}
+.career .collection{display:flex;height:31vh;margin:6vh 0}
+.career .collection button.choice{align-items:center;padding:0;gap:1em;font-size:1.18em}
+.career .collection button.unknown .sprite{filter:grayscale(1);opacity:.34}
+.career .card .leaf>.sprite{margin:0 auto 1em}
+.career .atlas .leaf{width:93vw;padding-right:60vw}
+.career .provinceMap{position:absolute;right:2vw;top:50%;transform:translateY(-50%);width:55vw}
+.career .mainland{width:100%;aspect-ratio:440/280;position:relative;background:url('../assets/world/reference.webp') center/100% 100%}
+.career .mapName{font-size:1.15em;letter-spacing:.1em;margin-top:1em;text-align:center}
+.career .mainland .pin{position:absolute;transform:translate(-50%,-50%);padding:0;min-width:0;min-height:0;width:.38em;height:.38em;border-radius:50%;border:1px solid #493627;background:#f8e5c1}
+.career .mainland .pin.selected{z-index:2;outline:2px solid #fff1cd;outline-offset:.24em;background:#422b1c}
+.career .atlas .sites{height:41vh}
+.career .atlas .sites .choice{font-size:.92em}
+.career .atCounter #commands{padding-top:4vh}
+@media(max-width:960px){
+ .career .atlas .leaf{padding-right:48vw}
+ .career .provinceMap{width:45vw}
+ .career .leaf{padding:1em}
+ .career .new .leaf #j-back,.career .new .leaf #j-decide{font-size:1.32em}
+}
+
+
+.career .identity .sprite.square{width:3.45em}
+body.adventure.career{--folio:var(--sho-paper) center/cover #a09b93}
+.career .leaf,.career #commands:not([hidden]){background-color:#a09b93}
+.career .folio.new .leaf{background:transparent}
+.adventure.career .folio .leaf .choice:is(:focus,:hover),.career.observing #commands #visitRows button:is(:focus,:hover),.career.observing #commands.byKey>button:focus{
+ background:var(--s1547);box-shadow:none;color:#ffdfaa
+}
+.adventure.career .folio .leaf :is(.collection,.tray) button.choice:is(:hover,:focus){background:none;box-shadow:none}
+.adventure.career .folio .leaf .collection button.choice:focus:before{background:var(--s726)}
+.career .folio .leaf .oldFace{border:9px solid transparent;border-image:var(--sho-panel) 23 / 10px stretch}
+.career .leaf .oldFace{background-origin:border-box;background-clip:padding-box}
+.career .new .leaf .identity .sprite:not(.clan){width:3.45em}
+.career .new .leaf .identity .sprite.clan{width:5.95em}
+.career #interior iframe{border:none}
+.career.atCounter #interior iframe{transform:none}
+.career .folio:not(.new) .choice small{font-family:'Noto Sans SC','Microsoft YaHei',sans-serif}
+.career .leaf .choice small{font-weight:400}
+.career .leaf .prose{letter-spacing:.035em}
+
+/* InitialMenu uses the unmodified tall S0015 slice, including the worn edges. */
+.adventure.career .folio.title[open]{
+ --rail:clamp(22vw,44vh,32vw);background:#0d0d0d;isolation:isolate;
+}
+.career .title .writingDesk{position:absolute;inset:0 0 0 calc(var(--rail) - 1px);z-index:-1;overflow:hidden}
+.career .writingDesk .still{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 54%;
+ opacity:0;transition:opacity .18s ease-out .17s
+}
+.career .writingDesk .still.exposed{z-index:1;opacity:1;transition-delay:0s}
+.adventure.career .folio.title .leaf{
+ width:var(--rail);min-width:0;max-height:100%;height:100%;padding:25vh 1.3vw 9vh 0;
+ background:var(--s15);background-blend-mode:normal;border:0;box-shadow:none;align-items:center;
+ font-size:min(2.1vw,3.85vh)
+}
+.adventure.career.largeType .folio.title .leaf{font-size:min(2.52vw,4.45vh)}
+.career .title h1.mast{
+ position:absolute;top:16.3vh;left:0;right:1.3vw;text-align:center;white-space:nowrap;
+ font:normal min(4.13vw,7.6vh)/1.2 'FZShuTi','STKaiti','KaiTi',serif;letter-spacing:.015em;color:#f4e9d7
+}
+.career .title h1.mast:before{
+ content:"";position:absolute;left:50%;bottom:100%;transform:translateX(-50%);
+ width:2.45em;aspect-ratio:180/104;background:var(--s1507);filter:saturate(.64)
+}
+.career .folio>.deskBackdrop{
+ position:absolute;inset:-1%;width:102%;height:102%;z-index:-1;object-fit:cover;filter:blur(5px) brightness(.52)
+}
+.adventure.career .folio.title .leaf button.choice,
+.adventure.career .folio.title .leaf button.choice:is(:hover,:focus){
+ width:100%;flex:0 0 min(8.65vh,5.6vw);display:flex;justify-content:center;
+ background:none;box-shadow:none;padding:0;border:0;gap:0;
+ color:#ddd0b9;font:normal 1em/1.25 'KaiTi','STKaiti',serif;letter-spacing:.08em;
+ text-shadow:0 0 .19em #f2cd894a;white-space:nowrap
+}
+.adventure.career .folio.title .leaf button.choice:focus{
+ color:#fff3cf;text-shadow:0 0 .2em #f2c17099,0 0 .6em #d09a5270
+}
+.career .title .choice span{position:relative;transition:transform .16s}
+.career .title .choice:focus span{transform:scale(1.09)}
+.career .title .choice:focus span:before{
+ content:"";position:absolute;right:calc(100% + .39em);top:50%;width:.89em;height:.89em;
+ transform:translateY(-50%) rotate(135deg);background:var(--s131);filter:brightness(1.5)
+}
+.career .title .leaf .prose{font-size:.56em}
+
+/* The house plate is the unlettered region x20..498, y534..864 of the supplied 563 × 910 capture. */
+.career{
+ --roof:url('../input/织丰UI风格参考.png') 23.53% 92.07% / 117.78% 275.76% no-repeat;
+ --bookWidth:clamp(34vw,63vh,44vw);
+ --kai:'KaiTi','STKaiti',var(--type)
+}
+.career .folio:is(.chapter,.history) .leaf,.career.observing #commands:not([hidden]){
+ background:var(--sho-paper) center/100% 100% no-repeat;background-blend-mode:normal;
+}
+.career .folio:is(.chapter,.history) .leaf{
+ width:var(--bookWidth);min-width:0;justify-content:flex-start;
+ padding:8vh 3vw 4vh;font-size:min(1.55vw,2.8vh);font-family:var(--kai)
+}
+.career.largeType .folio:is(.chapter,.history) .leaf{font-size:min(1.8vw,3vh)}
+.career .folio:is(.chapter,.history) .leaf>.still{
+ inset:0 0 0 auto;width:calc(100vw - var(--bookWidth) + 2px);object-position:center
+}
+.career .folio:is(.chapter,.history) .leaf{isolation:isolate}
+.career .folio.chapter .leaf>.still{pointer-events:auto;cursor:pointer}
+.career .folio:is(.chapter,.history) .leaf:before,.career.observing #commands:not([hidden]):after{
+ content:"";position:absolute;inset:auto 0 0;height:44%;background:var(--roof);
+ mask-image:linear-gradient(transparent,#000 24%);pointer-events:none;z-index:-1
+}
+.career.observing #commands:not([hidden]){isolation:isolate}
+.career.observing #commands:not([hidden]):after{height:42%;opacity:.95}
+.career.observing #commands :is(#visitRows button,button:not(.barOnly)):is(:hover,:focus){
+ background:var(--sho-rule) bottom/100% 2px no-repeat,var(--s1547);box-shadow:none;color:#ffebc8
+}
+.career .volumeLabel{
+ display:flex;align-items:center;gap:.7em;padding-bottom:1.15em;
+ background:var(--sho-rule) bottom/100% 2px no-repeat
+}
+.career .volumeLabel .sprite{width:1.96em;height:1.47em}
+.career .volumeLabel h1{font:normal 1.8em/1.2 var(--kai);letter-spacing:.12em}
+.career .leaf .era{color:var(--amber);letter-spacing:.15em;margin:4.6vh 0 2.1vh}
+.adventure.career .folio.chapter .leaf #j-owari{
+ font:1.39em/1.3 var(--kai);letter-spacing:.08em;gap:.8em;justify-content:flex-start;
+ padding:.63em .42em;background:var(--sho-rule) bottom/100% 2px no-repeat
+}
+.adventure.career .folio.chapter .leaf #j-owari:focus{
+ background:var(--sho-rule) bottom/100% 2px no-repeat,var(--s1547)
+}
+.career #j-owari strong{font:normal .94em Georgia;letter-spacing:.04em}
+.career #j-owari .sprite{width:1.27em;height:.55em;margin-left:auto;opacity:0}
+.career #j-owari:focus .sprite{opacity:1}
+.career .chronicle p{
+ line-height:1.68;letter-spacing:.055em;text-wrap:pretty;margin:.92em 0;color:#f4ead7;
+ text-shadow:0 1px 3px #100b08
+}
+.career .chapter #j-owari{margin-top:4.6vh}
+.career .history .chronicle p{margin:0 0 .85em}
+.career .folio.history .leaf:before{height:35%}
+.career.largeType .history .chronicle p{line-height:1.5;margin-bottom:.65em}
+
+.adventure.career .folio:is(.chapter,.history) .leaf :is(#j-back,#j-new){
+ position:absolute;bottom:4vh;margin:0;padding:0;width:15vw;height:8vh;
+ justify-content:center;font:1.03em var(--kai);color:#faeedc;background:var(--s134);box-shadow:none
+}
+.adventure.career .folio:is(.chapter,.history) .leaf #j-back{left:1.16vw}
+.adventure.career .folio.history .leaf #j-new{right:1.16vw;background:var(--s136)}
+.adventure.career .folio:is(.chapter,.history) .leaf :is(#j-new,#j-back):focus{
+ filter:brightness(1.58);color:white
+}
+.career .folio:is(.profile,.chapter,.history) #j-back span{margin:0}
+.career .folio:is(.chapter,.history) #j-back:before{display:none}
+/* The first 46% of S0057 contain the tree canopy and pavilion. */
+.adventure.career .folio.profile .leaf{
+ width:48vw;min-width:0;margin:0;max-height:none;height:100%;padding:4.6vh 3.5vw 3vh;
+ font-size:min(1.45vw,2.6vh);background:var(--sho-paper) center/100% 100%;background-blend-mode:normal;
+ justify-content:flex-start;overflow:auto
+}
+.career .folio.profile .leaf:before{
+ content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+ background:var(--s57);filter:brightness(1.8)
+}
+.career .profile .selectHead{position:fixed;font-size:1.62em}
+.career .profile .selectHead:before{width:11.2em;right:-1.3em}
+.career .profile .portrait{left:-4.8vw}
+.career .profile .biography{
+ position:fixed;bottom:11.6vh;left:1.8vw;width:42.4vw;z-index:1;
+ background:var(--sho-paper) center/100% 100%;border:10px solid transparent;
+ border-image:var(--sho-panel) 25 / 12px stretch;
+ font:1.04em/1.53 var(--kai);margin:0;padding:1.6vh 1.45vw;text-align:justify
+}
+.career .profile .sectionName{
+ color:var(--amber);font:1.1em var(--kai);letter-spacing:.12em;
+ background:var(--sho-rule) left top/100% 2px no-repeat;padding-top:1.55vh
+}
+.career .profile .record{position:relative;display:flex;flex-direction:column;gap:1.22vh;text-shadow:0 1px 4px #0a0808;line-height:1.21}
+.career .profile .nameLine{display:flex;align-items:center;gap:.77em;padding-bottom:1.25vh;background:var(--sho-rule) bottom/100% 2px no-repeat}
+.career .profile .nameLine .sprite{width:2.23em;height:2.23em}
+.career .profile h2{font:650 1.6em/1.2 var(--type);letter-spacing:.05em;margin:0}
+.career .profile .nameLine small{font:1em var(--kai);color:var(--amber);margin-left:auto}
+.career .detailGrid{display:grid;grid-template-columns:5.15em 1fr 5.15em 1fr;align-items:center;grid-template-rows:repeat(8,3.35vh);line-height:1.14}
+.career .detailGrid span,.career .crafts,.career .rating span{color:#d5bd99;font-family:var(--kai);letter-spacing:.06em}
+.career .detailGrid strong{font-size:.96em;font-weight:500;white-space:nowrap}
+.career .detailGrid .unknown{color:#b9b5a4}
+.career .standing{display:flex;gap:.13em}
+.career .standing i{width:.43em;height:.83em;border:1px solid #b8bcb183;background:#0d1b22}
+.career .standing.fame .earned{background:#b9cf8f}
+.career .standing.infamy .earned{background:#ea896b}
+.career .record p{margin:0;letter-spacing:.035em;line-height:1.62;text-wrap:pretty}
+.career .record .memo{font-family:var(--kai);font-size:1.06em}
+.career .aptitudes{
+ display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,auto);grid-auto-flow:column;
+ gap:.65vh 2.3vw;padding:0
+}
+.career .rating{display:grid;grid-template-columns:auto 1fr 1.4em;gap:.76em;align-items:center}
+.career .rating strong{font:normal 1.02em Georgia;text-align:right}
+.career .rating .track{height:.51em;background:var(--s8)}
+.career .rating .track i{display:block;height:100%;background:var(--s9)}
+.career .crafts{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,3.47vh);
+ grid-auto-flow:column;gap:.45vh 1.32vw;padding-bottom:1.35vh;line-height:1.14
+}
+.career .craft{display:flex;align-items:center;gap:.42em;white-space:nowrap;color:#fff1d6}
+.career .craft .marks{display:flex;gap:.02em;align-items:center;width:4.26em;min-width:0}
+.career .marks i{display:block;width:25%;aspect-ratio:1;color:#637077}
+.career .marks svg{display:block;width:100%;fill:currentColor;filter:drop-shadow(0 1px 1px #07151a)}
+.career .marks .earned:nth-child(1){color:#bdd69b}
+.career .marks .earned:nth-child(2){color:#f0cc78}
+.career .marks .earned:nth-child(3){color:#ff995b}
+.career .marks .earned:nth-child(4){color:#f57563}
+.career .record .rank{color:#ffe1a4;font-family:var(--kai);font-size:1.06em}
+.career .record .replaceSave{color:#f2c093}
+.career .profile .recordActions{position:relative;margin-top:auto;padding-top:1vh}
+.career .folio.profile .leaf:has(.replaceSave) .record .replaceSave{margin-top:-.5vh}
+
+.adventure.career .folio.profile .recordActions :is(button.choice,#j-back){
+ display:flex;align-items:center;justify-content:flex-start;gap:.62em;
+ height:5.9vh;padding:0 .35em;margin:0;font:1.08em var(--kai);
+ background:var(--sho-rule) bottom/100% 2px no-repeat;box-shadow:none;color:var(--paper)
+}
+.career .recordActions #j-start{--recordIcon:var(--sho-door)}
+.career .recordActions #j-settings{--recordIcon:var(--sho-sub)}
+.career .recordActions #j-back{--recordIcon:var(--sho-leave)}
+.career .profile .recordActions .choice:before,.career .profile .recordActions #j-back:before{
+ content:'';display:block;width:1.46em;height:1.2em;background:var(--recordIcon) center/contain no-repeat
+}
+.adventure.career .folio.profile .recordActions :is(button.choice,#j-back):focus{
+ background:var(--sho-rule) bottom/100% 2px no-repeat,var(--s1547);color:#ffdda3
+}
+.career .profile .turner{
+ position:fixed;bottom:2vh;left:12.5vw;width:21vw;height:9vh;
+ display:flex;align-items:center;justify-content:space-between;font:1.05em var(--kai);
+ text-shadow:0 1px 4px #040100;background:var(--s126)
+}
+.adventure.career .turner button{background:none;border:0;width:5vw;height:100%;padding:0}
+.career .turner button:before{content:"";display:block;width:1.1em;height:1.22em;margin:auto;background:var(--s164)}
+.career .turner button:hover{filter:brightness(1.8)}
+.career .turner .nextHero{transform:scaleX(-1)}
+
+/* Start and pause share the woven fan header. Only the lower walls carry the village print. */
+.adventure.career .folio:is(.pause,.settings) .leaf{
+ margin:0;isolation:isolate;position:relative;background:var(--s47);background-blend-mode:normal;
+ border:0;box-shadow:none;width:min(42vw,65vh);min-height:78vh;max-height:96vh;
+ font:normal min(1.66vw,2.97vh)/1.3 var(--kai);padding:11.5vh 4vw 7vh
+}
+.adventure.career .folio.pause .leaf{width:min(37vw,57vh)}
+.career .folio:is(.pause,.settings) .leaf:before{
+ content:"";position:absolute;left:6.8%;right:6.8%;bottom:5.3%;height:43%;background:var(--roof);
+ mask-image:linear-gradient(transparent,#000 54%);opacity:.63;z-index:-1;pointer-events:none
+}
+.career :is(.pause,.settings) .folioHead{display:flex;flex-direction:column;align-items:center;gap:.3em;margin-bottom:.6em;padding-bottom:.78em}
+.career :is(.pause,.settings) .folioHead h1{font:1.45em var(--kai)}
+.career :is(.pause,.settings) .folioHead small{font:normal .78em var(--kai)}
+.career .folio:is(.pause,.settings) .leaf .choice{font:inherit;min-height:6.85vh}
+.career .folio.pause .choice{justify-content:center}
+.career .folio.settings .leaf .settingsSwitch{padding-right:0}
+.adventure.career .folio.settings .leaf .settingsSwitch small{font:1em var(--kai);display:flex;gap:.25em}
+.career .settingsSwitch small span{background:var(--s134);color:#cec4b5;padding:.52em 0;width:5.1em;text-align:center}
+.career .settingsSwitch small span.current{background:var(--s136);color:#fff1cc}
+.career .folio.settings #j-back{margin-top:1.2em}
+.adventure.career .folio:is(.chapter,.history) .leaf #j-back:focus{background:var(--s135)}
+.adventure.career .folio.history .leaf #j-new:focus{background:var(--s137)}
+.adventure.career .folio.controls .leaf{background:var(--s57);background-blend-mode:normal;width:min(42em,90vw);margin:0}
+.adventure.career.largeType .folio:is(.pause,.settings) .leaf{font-size:min(1.9vw,3.3vh)}
+.adventure.career.largeType .folio.profile .leaf{font-size:min(1.59vw,2.78vh);padding-block:2.7vh}
+.career.largeType .profile .record{gap:1.22vh}
+.career.largeType .profile .biography{line-height:1.44}
+.career .folio.profile .leaf:has(.replaceSave) .record{gap:.72vh}
+.career.largeType .profile .record .memo{line-height:1.46}
+@media (max-aspect-ratio:3/2){
+ .adventure.career .folio:is(.pause,.settings) .leaf{width:50vw;font-size:2.14vw;min-height:70vh}
+ .career .folio:is(.chapter,.history) .leaf>.still{object-position:55% 50%}
+}

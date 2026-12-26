@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>太阁世界 · 天下舆图 · 清洲</title>
+<style>__STYLE__</style>
+<script type="importmap">__IMPORTS__</script>
+<body data-loading>
+<canvas id="map" aria-label="日本三维地形"></canvas>
+<canvas id="marks" aria-hidden="true"></canvas>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="keep" viewBox="0 0 48 48">
+<path d="M22 4l2 2 2-2 1 4 10 6-10-1H12l10-6zM16 15h16v5H16zm-4 6h24l6 5-12-1H8zm1 6h22v5H13zm-3 6h28l7 6H3zm1 7h26v4H11z"/>
+<path d="M20 16v4m8-4v4m-11 8v4m7-4v4m7-4v4m-7 8v5" stroke="#221b18" stroke-width="3"/></symbol>
+<symbol id="scroll" viewBox="0 0 48 48"><path d="M5 6h7v36H5zm9 4h20v28H14zm22-4h7v36h-7z"/><path d="m14 29 7-9 5 5 6-10" fill="none" stroke="#302219" stroke-width="2"/></symbol>
+<symbol id="mount" viewBox="0 0 48 48"><path d="m1 38 19-32 9 16 5-8 13 24zM13 25l7-4 6 3-6-12z" fill-rule="evenodd"/></symbol>
+<symbol id="gate" viewBox="0 0 32 32"><path d="M2 6h28v3H2zm2 5h24v3H4zM7 3h3v26H7zm15 0h3v26h-3zM1 27h12v2H1zm18 0h12v2H19z"/></symbol>
+<symbol id="way" viewBox="0 0 32 32"><path d="M5 29V4h3v25zm5-24h18l-4 6 4 6H10zM2 28h10v2H2z"/></symbol>
+<symbol id="toolsIcon" viewBox="0 0 32 32"><path d="m4 9 6-6 7 3 8 8-5 5-7-7-5 3zm12 8 3 3-11 11-4-4zM26 15l4 4-5 5-4-4z"/></symbol>
+<symbol id="orbit" viewBox="0 0 32 32"><path d="M6 18c-6-10 14-15 20-6l-5 1 9 5 1-11-3 3C20-2-5 5 3 20zm20-1c3 8-15 12-20 4l5-1-9-5-1 11 3-3c8 12 31 5 25-4z"/><circle cx="16" cy="16" r="4"/></symbol>
+<symbol id="plan" viewBox="0 0 32 32"><path d="m2 9 9-5 10 4 9-5v21l-9 5-10-4-9 5zm3 2v14l5-3V8zm8-3v14l6 3V11zm9 3v14l5-3V8z" fill-rule="evenodd"/></symbol>
+<symbol id="back" viewBox="0 0 32 32"><path d="M13 3 1 13l12 9v-6c16-1 17 10 2 12 21 3 22-19-2-19z"/></symbol>
+</defs></svg>
+<template id="enterGlyph"><svg class="visitOnly"><use href="#gate"/></svg></template>
+<aside><div id="compass"><span>北</span></div></aside>
+<template id="mapHudTemplate">
+<div id="mapHud">
+  <div id="quick" class="hudGroup" role="group" aria-label="行旅操作">
+    <button data-piece="standards" title="显示或隐藏据点名旗"></button>
+    <button data-piece="layers" title="地势与图层"></button>
+    <button data-piece="hero" title="聚焦旅人并跟随 · F"></button>
+    <button data-piece="purse" title="查看行旅与资源"></button>
+    <button data-piece="traveller" title="切换步行与骑马 · M"></button>
+    <button data-piece="scroll" title="据点一览 · G"></button>
+    <button data-piece="fan" title="切换舆图与观察视点"></button>
+    <button data-piece="keep" title="天下 · 全日本"></button>
+    <div id="dispatch" role="status"></div>
+  </div>
+  <div id="clockBar" class="hudGroup" role="group" aria-label="行军时间">
+    <i data-piece="clockTrim"></i>
+    <div id="datePlate"><span>永禄三年</span> <span>1560年</span></div>
+    <button data-piece="moon" title="调整日照与地势"></button>
+    <button data-piece="pause" title="暂停行进 · 空格"></button>
+    <button data-piece="play" title="继续行进 · 1 倍速"></button>
+    <button data-piece="speed" title="切换行进倍率"></button>
+    <button data-piece="camp" title="行旅方式与状态"></button>
+  </div>
+  <div id="ledger" class="hudGroup" role="group" aria-label="行旅与资源">
+    <i data-piece="ledgerTrim"></i>
+    <button data-piece="ledgerFlag" title="显示或隐藏据点名旗"></button>
+    <button data-piece="fold" title="收展资源栏" aria-expanded="true"></button>
+    <button id="account" title="资源数值为界面样例，点击查看行旅实况">
+      <span data-stat="coins">844</span><span data-stat="provisions">0</span>
+      <span data-stat="spirit">100%</span><span data-stat="company">9</span>
+      <span data-stat="bowl">0</span><span data-stat="crest">48</span>
+      <span data-stat="mount"></span><span data-stat="vision">12.0</span><span data-stat="wages">16</span>
+    </button>
+  </div>
+  <section id="travelInfo" hidden aria-label="行旅详情">
+    <button id="closeInfo" aria-label="关闭行旅详情">×</button>
+    <strong>行旅</strong><p id="wayfarer"></p><div id="travelModes"></div>
+    <p id="travelKeys">单击地面 1 倍　双击 4 倍　抵达暂停<br>左键拖动平移　右键拖动旋转<br>WASD 移镜　F 跟随　M 上下马<br>右键名旗前往　空格暂停　H 隐藏</p>
+    <small>速度随行旅方式变化。钱粮、士气、兵力、视野和军饷为美术样例，尚未参与结算。</small>
+  </section>
+</div>
+</template>
+<div id="journey" aria-label="行旅">
+<button id="locate" title="聚焦旅人并跟随 · F" aria-label="聚焦旅人并跟随" aria-keyshortcuts="F" aria-pressed="false">
+  <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 13 16 3l13 10-9-1v4l-4 3-4-3v-4zM6 29l1-8 5-3 4 5 4-5 5 3 1 8H6Z"/></svg>
+  <canvas id="portrait" width="128" height="128" hidden aria-hidden="true"></canvas>
+  <span id="focusState">聚焦</span><kbd>F</kbd>
+</button>
+<button id="walk" title="步行 · 按 M 切换">步行</button>
+<button id="ride" title="骑马 · 按 M 切换">骑马</button>
+<button id="halt" title="暂停或继续 · 空格">暂停</button>
+<button id="pace" title="切换行进倍率">×1</button>
+<div id="march" role="status"></div>
+</div>
+<details id="directory">
+<summary aria-label="查找据点" title="查找据点 G"><svg><use href="#keep"/></svg></summary>
+<section>
+<div>据点一览 <output id="results">274 处</output></div>
+<input id="find" type="search" placeholder="地名、势力、国名或编号" aria-label="搜索据点">
+<select size="10" id="place" aria-label="选择据点"></select>
+</section></details>
+<footer>
+<div id="tools">
+<details id="views"><summary title="切换舆图"><svg><use href="#scroll"/></svg>舆图</summary><section><nav aria-label="地图视点"></nav><button id="route">清洲至冈崎 · 五地同览</button></section></details>
+<details id="panel">
+<summary title="地形对照"><svg><use href="#mount"/></svg>地势</summary>
+<section>
+<label for="field">高度来源</label>
+<select id="field">
+<option value="2">山川图　·　原生精度</option>
+<option value="0">Mix 50　·　4096 × 2560</option>
+<option value="1">Mix 50　·　4086 × 2600</option>
+</select>
+<label for="gain">山体起伏 <output id="gainVal"></output></label>
+<input id="gain" type="range" min="0" max="180" value="85">
+<label for="sun">日照方位 <output id="sunVal"></output></label>
+<input id="sun" type="range" min="0" max="360" value="306">
+<label for="elevation">太阳高度 <output id="elevationVal"></output></label>
+<input id="elevation" type="range" min="12" max="65" value="18">
+<div class="options">
+<label><input id="relief" type="checkbox" checked>近景细节</label>
+<label><input id="flow" type="checkbox" checked>风与水流</label>
+<label><input id="woods" type="checkbox" checked>林木</label>
+<label><input id="water" type="checkbox" checked>水系</label>
+<label><input id="art" type="checkbox">原图缩览</label>
+<label><input id="ways" type="checkbox" checked>道路航线</label>
+<label><input id="roads" type="checkbox">路网高亮</label>
+<label><input id="debugPath" type="checkbox" autocomplete="off">寻路线（调试）</label>
+<label><input id="sites" type="checkbox" checked>名旗</label>
+<label><input id="models" type="checkbox" checked>沙盘建筑</label>
+</div>
+<div id="key" hidden><b>━</b> 主路　<i>┄</i> 航线</div>
+<div id="count"></div>
+<div id="plane"><button id="top">正俯视 T</button><button id="native">原寸 1∶1</button></div>
+<button id="reset">恢复当前视点</button>
+</section>
+</details>
+<button id="home" title="回到全日本">天下</button></div>
+<div id="era"><span>永禄三年</span><b>◆</b><span id="location">尾张</span></div>
+<div id="commands" hidden>
+<div id="ink" class="visitOnly" aria-hidden="true">
+<svg viewBox="0 0 500 340" preserveAspectRatio="xMidYMax slice">
+<path fill="#777167" d="M0 195 121 105l56 28 67-55 22 3 88-70 55 72 42-22 49 30v249H0Z"/>
+<path fill="#4b4946" d="m0 125 78 30 89-23 21 19 59-10 57-46 107 35 89-66v276H0Z"/>
+<g fill="#090a0b"><path d="m0 181 85-4 49-40 44 32 74-22v-20l-38 3q57-15 85-46l8-25 64 8 16 27q16 16 73 24l-41 5v44l81-4v177H0Z"/>
+<path d="M266 77q28-7 42-30l-7-8 75-1-5 6q10 18 47 29l-55-6-23-17-20 17Zm-15 28 38-14 35-28 34-3 61 35-59-16-30-8-33 19Z"/>
+<path d="m-20 253 115-84 88 35 59 7 60-58 66-8 81 46 51-3v152H0Z"/></g>
+<path fill="none" stroke="#999187" stroke-width="4" d="m263 129 44-8 33-24 42 20 37 3m-148 22 94-7 42 4M0 226l104-45 73 30 57 4 73-49 61-8 55 32 77 4m-500 23 122-13 62 23 82-3 50-38 79 15 105 1M0 301l142-22 172 15 180-29"/>
+<path fill="none" stroke="#98948a" stroke-width="7" d="m285 150 1 12m17-14 1 9m90-11v17m-30-68v8m-31 143 51-1m-62 9 72-1M0 260l118-20m-43 13-1 21m-20-17v16m180-27v27"/>
+</svg></div>
+<img id="banner" alt=""><div id="origin"><strong id="identity"></strong><small id="fief"></small></div>
+<div class="visitOnly" id="siteClass"></div>
+<p class="visitOnly" id="summaryText"></p>
+<details id="estate" hidden>
+<summary title="查看规模与扩建"><span id="level"></span><span class="barOnly">　筑造</span><svg class="visitOnly"><use href="#toolsIcon"/></svg><span class="visitOnly" id="siteAction"></span></summary>
+<section><strong id="title"></strong>
+<div id="sizeText"></div><div id="meter"></div>
+<div id="townText"></div>
+<div id="works" role="status"></div>
+<div id="actions"><button id="expand"></button><button id="undo"></button></div>
+</section></details>
+<button id="depart" title="从当前位置前往此处"><span class="barOnly">前往</span><svg class="visitOnly"><use href="#way"/></svg><span class="visitOnly" id="gateAction"></span></button>
+<button id="enter"></button>
+<button id="rotateSite" class="visitOnly" aria-pressed="false"><svg><use href="#orbit"/></svg><span>环绕观察</span></button>
+<button id="planSite" class="visitOnly"><svg><use href="#plan"/></svg><span>俯瞰全景</span></button>
+<button id="returnMap" class="visitOnly"><svg><use href="#back"/></svg>离开<kbd>Esc</kbd></button>
+<button id="deselect" class="barOnly" title="取消选中" aria-label="取消选中">×</button></div>
+<button id="foldSite" aria-label="收起据点说明" aria-expanded="true">◀</button>
+</footer>
+<div id="interior" hidden><button id="leave"></button></div>
+<div id="notice" role="status">正在展开地形图…</div>
+<div id="tileWarning" role="status" hidden><span id="tileMessage"></span><button id="retryTiles">重试</button></div>
+__SURFACE__
+<script type="module">__SCRIPT__</script>
+</body>
+</html>

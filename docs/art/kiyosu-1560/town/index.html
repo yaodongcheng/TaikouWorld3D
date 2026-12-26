@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>清洲町 · 入町后的街区</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f2e9;color:#233a34;font:16px/1.65 "Microsoft YaHei",sans-serif}main,header,footer{width:min(94%,1470px);margin:auto}
+header,nav,.line,footer,.options{display:flex;flex-wrap:wrap;gap:9px;align-items:center;justify-content:space-between}
+header{padding:22px 0 16px;border-bottom:1px solid #c9c8b6}a{color:#82412d;text-underline-offset:4px}h1,h2,h3,p{margin:0}h1,h2{font-family:SimSun,serif;line-height:1.3}h1{font-size:clamp(27px,3.2vw,46px);letter-spacing:.06em}h2{font-size:27px;margin:5px 0 9px}h3{font-size:18px;margin:0 0 6px}
+small,.muted,footer{font-size:14px;color:#58665e}em{font:600 13px/2 'Microsoft YaHei',sans-serif;letter-spacing:.13em;color:#90452c}
+button,select{border:1px solid #bcc1ae;background:#faf9f2;border-radius:4px;font:inherit;color:inherit;padding:6px 12px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:#254940;color:white;border-color:#254940}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #b96a37}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,31%,458px);gap:clamp(18px,3.4vw,56px);padding:20px 0 26px}
+nav{justify-content:flex-start;margin-bottom:12px}nav a{margin-left:auto;font-size:14px}
+#stage{position:relative;max-width:100%;margin:0 auto;overflow:auto;max-height:85vh;background:#e4e3d6;scrollbar-color:#adb7a5 transparent}
+#view{width:min(100%,max(410px,calc(84vh - 190px)));margin:auto}#view img,svg{display:block;width:100%;height:auto}
+#stage.big #view{width:1100px}#stage.big{overscroll-behavior:contain}
+aside{align-self:start}section{border-top:1px solid #c5c9bb;padding:15px 0}aside section:first-child{border:none;padding-top:0}section p{font-size:15px}
+#caption{padding:10px 0 0}#plan[hidden],#art[hidden],.options[hidden]{display:none}
+.options{justify-content:flex-start;gap:15px;font-size:14px}input{accent-color:#254940;vertical-align:middle}
+.unit{cursor:pointer;transition:opacity .16s}.unit:hover .foot,.unit:focus .foot,.unit.on .foot{stroke:#ac3b1c;stroke-width:5}.unit:focus{outline:none}.unit.faint{opacity:.25}
+#kits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:9px 0}#kits button{text-align:left;font-size:14px;padding:6px}
+i{display:inline-block;vertical-align:middle;margin-right:6px;width:13px;height:13px;border:1px solid #25382b66}
+#details{background:#e6e7d9;border-left:4px solid #9e5234;padding:10px 14px;margin-top:9px;font-size:15px}#details p{margin:5px 0}#details strong{font-size:17px}select{padding:3px 7px;max-width:100%;font-size:15px}
+#stops{display:grid;gap:7px}#stops button{font-size:14px;text-align:left;line-height:1.5}footer{padding:16px 0 30px;border-top:1px solid #c9c8b6}
+@media(max-width:830px){main{grid-template-columns:1fr}#view{width:100%}#stage{max-height:none}#stage.big{max-height:72vh}aside{display:flex;flex-direction:column}aside section:first-child{order:4}nav{gap:5px}button{padding:5px 9px}header{padding:14px 0}nav a{font-size:13px}}
+</style>
+<header><div><em>永禄三年　／　尾张国　　206</em><h1>清洲町 · 从南口到城桥</h1></div><div class="line"><a href="overview.png">风貌原图 ↗</a>　<a href="plan.svg">A3 施工图 ↗</a>　<a href="README.md">搭建说明</a></div></header>
+<main>
+<div>
+<nav><button id="a">俯视风貌</button><button id="b">米制平面</button><button id="z" aria-pressed="false">放大</button><a href="../street.png">街面视角 ↗</a></nav>
+<div id="stage"><div id="view"><div id="art"><img src="overview.png" alt="町南入口沿街向北看，左侧河仓，中央井柳，东侧回巷，北面城堀"></div><div id="plan" hidden></div></div></div>
+<div id="caption" class="muted"></div>
+<div class="options" hidden><label><input type="checkbox" checked value="routes">路线</label><label><input type="checkbox" checked value="tags">注记</label><label><input type="checkbox" checked value="grid">5 米格网</label><span id="cursor">北 ↑　东 →</span></div>
+</div>
+<aside>
+<section><em>01　/　步行场景设计</em><h2>井边分三路</h2><p>从町口进来，先在旅宿寄马。左边的水光引向河仓，右边的靛帘引向布店。穿过井边再拐一个弯，才看见城门下的整座桥。</p></section>
+<section><div class="line"><h3>查一栋建筑</h3><select id="pick" aria-label="建筑编号"></select></div>
+<div id="details" aria-live="polite"></div></section>
+<section><div class="line"><h3>六种结构，三十栋房屋</h3><button id="all">看全部</button></div>
+<div id="kits"></div><p id="reuse" class="muted">点一种结构，查看它在街区中出现的位置。</p></section>
+<section><h3>沿路看四处停点</h3>
+<div id="stops"><button data-id="0">南口　沿街退半间，马厩留在侧院</button><button data-id="11">井柳　井台偏西，给牵马人让出直道</button><button data-id="20">河仓　过米铺到木栈桥，回望井柳</button><button data-id="16">东巷　炉火藏在墙后，转过菜畦回南街</button></div>
+</section></aside>
+</main>
+<footer><span>位置与尺寸为创作推演。<a href="../../../../dist/world.html#cloth">进游戏看布店 ↗</a></span><a href="../index.html">返回城町设计图册 ↗</a></footer>
+<script src="layout.js"></script><script src="draw.js"></script>
+<script>
+const $=s=>document.querySelector(s),nodes=s=>[...document.querySelectorAll(s)]
+$('#plan').innerHTML=sheet(town,true)
+const units=nodes('.unit'),id=i=>String(i+1).padStart(2,'0'),access={内:'可进一间',棚:'开敞棚下',景:'外观与院景',檐:'檐下服务'}
+let current=11,filter='',mode=false
+function zoom(on){
+ $('#stage').classList.toggle('big',on);$('#z').setAttribute('aria-pressed',on);$('#z').textContent=on?'适配':'放大'
+ if(on&&mode)reveal()
+}
+function view(on){
+ mode=on
+ $('#art').hidden=on;$('#plan').hidden=!on;$('.options').hidden=!on
+ $('#a').setAttribute('aria-pressed',!on);$('#b').setAttribute('aria-pressed',on)
+ $('#caption').textContent=on?'点击编号查看开间和朝向。红底编号预留室内，三角标正面。主街赭色，卸货路与旅宿院绿色，东巷蓝色。':'风貌推演图，北在上。房屋数量、檐口和转角以米制图为准。'
+}
+function reveal(){
+ const stage=$('#stage'),r=stage.getBoundingClientRect(),u=units[current].getBoundingClientRect()
+ if(stage.classList.contains('big'))stage.scrollBy(u.left+u.width/2-r.left-r.width/2,u.top+u.height/2-r.top-r.height/2)
+}
+function select(i,k='',go=true){
+ current=i;filter=k
+ if(go)view(true)
+ $('#pick').value=String(i)
+ units.forEach((g,j)=>{g.classList.toggle('on',i===j);g.classList.toggle('faint',!!k&&town.rows[j][0]!==k)})
+ const [m,n,x,y,a,u,v]=town.rows[i],[name,w,d,h]=town.kits[m]
+ $('#details').innerHTML='<strong>'+id(i)+'　'+n+'　·　'+access[u]+'</strong><p>'+v+'</p><small>'+m+' '+name+'　'+w+' × '+d+' 开间　脊高 '+h+' m<br>面宽 '+(w*1.8).toFixed(1)+' m　进深 '+(d*1.8).toFixed(1)+' m<br>E '+x+'　N '+y+'　正南顺时针 '+a+'°</small>'
+ nodes('#kits button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k))
+ $('#reuse').textContent=k?'同型编号　'+town.rows.map(([t],j)=>t===k?id(j):null).filter(Boolean).join('、'):'点一种结构，查看它在街区中出现的位置。'
+ if(go)reveal()
+}
+town.rows.forEach(([k,n],i)=>{
+ $('#pick').add(new Option(id(i)+'　'+n,i))
+ const u=units[i];u.setAttribute('tabindex',0);u.setAttribute('role','button');u.setAttribute('aria-label',id(i)+n)
+ u.onclick=()=>select(i,filter===k?k:'')
+ u.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();u.onclick()}}
+})
+for(const [k,[name,w,d,h,c]] of Object.entries(town.kits)){
+ const b=document.createElement('button')
+ b.dataset.k=k;b.innerHTML='<i style="background:'+c+'"></i>'+k+' '+name+' · '+town.rows.filter(r=>r[0]===k).length
+ b.onclick=()=>select(town.rows.findIndex(r=>r[0]===k),k)
+ $('#kits').append(b)
+}
+$('#pick').onchange=e=>select(+e.target.value)
+$('#all').onclick=()=>select(current)
+$('#a').onclick=()=>{zoom(false);view(false)}
+$('#b').onclick=()=>{zoom(false);view(true)}
+$('#z').onclick=()=>zoom(!$('#stage').classList.contains('big'))
+nodes('#stops button').forEach(b=>b.onclick=()=>select(+b.dataset.id))
+nodes('input').forEach(b=>b.onchange=()=>$('#'+b.value).style.display=b.checked?'':'none')
+$('#plan svg').onpointermove=e=>{
+ const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(e.currentTarget.getScreenCTM().inverse())
+ $('#cursor').textContent='E '+((pt.x-80)/12.5).toFixed(1)+'　N '+((1380-pt.y)/12.5).toFixed(1)+' m'
+}
+view(location.hash==='#plan');select(current,'',false)
+</script></html>

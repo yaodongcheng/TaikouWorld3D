@@ -1,0 +1,20 @@
+{
+  "name": "taikou3d",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "test:core": "node --test tests/town-kit.test.mjs tests/town-water.test.mjs tests/sortie.test.mjs tests/career-volume.test.cjs",
+    "build": "python -B tools/build.py",
+    "candidate": "python -B tools/build.py --candidate",
+    "qc": "python -I -B D:/AstraQC/Taikou3d/gate.py",
+    "check": "python -B tools/build.py --check && npm test && npm run qc",
+    "release": "npm run candidate && npm test && python -I -B D:/AstraQC/Taikou3d/gate.py --publish",
+    "test": "python -I -B tests/preview.py --candidate"
+  },
+  "dependencies": {
+    "@astra/engine": "file:vendor/astra-engine-0.15.0.tgz"
+  },
+  "devDependencies": {
+    "@astra/resource-kit": "file:vendor/astra-resource-kit-1.1.0.tgz"
+  }
+}

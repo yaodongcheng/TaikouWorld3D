@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>剑术道馆 · 原版动作对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#141d25;color:#f5ead1;font:15px system-ui;overflow:hidden}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer{position:absolute;left:0;right:0;padding:3vh 5vw;display:flex;align-items:center;gap:1em;flex-wrap:wrap}
+header{top:0;background:linear-gradient(#111b26dc,transparent)}
+footer{bottom:0;background:linear-gradient(transparent,#101721ee 44%);padding-top:5vh}
+small,output{color:#d3b882;font-variant-numeric:tabular-nums}h1{font:600 clamp(20px,3vw,32px) serif;margin:.2em 0}
+select,button{background:#1b2835;color:inherit;font:inherit;padding:.55rem .75rem;border:1px solid #a88e5d88;border-radius:4px;cursor:pointer}
+select:hover,button:hover{background:#32414f}#clip{margin-left:auto;max-width:90vw}
+input{accent-color:#debb7a;width:100%;cursor:pointer}span{margin-left:auto;color:#b8c4ca}
+@media(max-width:720px){header,footer{gap:.5em}span{display:none}#clip{margin-left:0}}
+</style>
+<canvas></canvas>
+<header><div><small>KAYKIT　 /　 KNIGHT · CC0</small><h1>原骨架动作对照</h1></div><select id="clip" aria-label="选择原始动作"></select></header>
+<footer><input type="range" id="time" min="0" step="0.001" value="0" aria-label="动作时间">
+<button id="play">暂停</button><button id="restart">重播</button>
+<select id="speed" aria-label="播放速度"><option value="1">原速</option><option value=".5">半速</option><option value=".25">四分之一速</option></select>
+<output></output><span>拖动画面旋转视角　滚轮缩放　空格暂停</span></footer>
+<script type="importmap">IMPORTS</script>
+<script type="module">
+import * as T from 'three'
+import {GLTFLoader} from 'loader'
+const $=s=>document.querySelector(s),canvas=$('canvas'),range=$('#time'),clip=$('#clip')
+const renderer=new T.WebGLRenderer({canvas,antialias:true})
+renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.04,45)
+scene.background=new T.Color(0x233446)
+scene.fog=new T.Fog(0x233446,5,14)
+const light=new T.DirectionalLight(0xffefd0,2.3),rim=new T.DirectionalLight(0x87cfff,2.2)
+light.position.set(3,5,4);rim.position.set(-2,3,-4)
+scene.add(new T.HemisphereLight(0xf3f5ff,0x94a4bc,1.65),light,rim)
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
+light.castShadow=true;light.shadow.mapSize.set(2048,2048);light.shadow.normalBias=.008
+const mat=new T.MeshStandardMaterial({color:0x263747,roughness:1})
+const floor=new T.Mesh(new T.CircleGeometry(16,96),mat)
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor)
+for(const r of [.83,1.58,1.62]){
+ const ring=new T.Mesh(new T.RingGeometry(r,r+.007,160),new T.MeshBasicMaterial({color:0x687579}))
+ ring.position.y=.001;ring.rotation.x=-Math.PI/2;scene.add(ring)
+}
+const raw=Uint8Array.from(atob('KNIGHT_GLB'),c=>c.charCodeAt(0))
+const model=await new GLTFLoader().parseAsync(raw.buffer,'')
+scene.add(model.scene)
+model.scene.traverse(o=>{if(o.isMesh)o.castShadow=true})
+const mixer=new T.AnimationMixer(model.scene)
+const group={'1H':'单手','2H':'双手共持',Dualwield:'双刀'}
+const moves=model.animations.filter(c=>group[c.name.split('_')[0]]&&c.name.includes('Melee_'))
+for(const c of moves)clip.add(new Option(group[c.name.split('_')[0]]+'　'+c.name,c.name))
+let action,elapsed=0,running=true,yaw=-.58,pitch=.19,distance=6.25
+function choose(){
+ const c=moves.find(m=>m.name===clip.value)
+ mixer.stopAllAction()
+ action=mixer.clipAction(c);action.setLoop(T.LoopOnce,1);action.clampWhenFinished=true;action.play()
+ model.scene.traverse(o=>{
+   if(/Shield/.test(o.name))o.visible=false
+   if(o.name==='1H_Sword')o.visible=!c.name.startsWith('2H')
+   if(o.name==='1H_Sword_Offhand')o.visible=c.name.startsWith('Dualwield')
+   if(o.name==='2H_Sword')o.visible=c.name.startsWith('2H')
+ })
+ range.max=c.duration;elapsed=0
+}
+function run(v){running=v;$('#play').textContent=v?'暂停':'播放'}
+clip.value='1H_Melee_Attack_Slice_Horizontal';choose()
+clip.onchange=()=>{choose();run(true)}
+$('#play').onclick=()=>run(!running)
+$('#restart').onclick=()=>{elapsed=0;run(true)}
+range.oninput=()=>{run(false);elapsed=+range.value}
+onkeydown=e=>{if(e.code==='Space'&&e.target===document.body){e.preventDefault();run(!running)}}
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){
+ yaw-=e.movementX*.012;pitch=T.MathUtils.clamp(pitch+e.movementY*.008,.025,1.45)
+}}
+canvas.onwheel=e=>distance=T.MathUtils.clamp(distance+e.deltaY*.003,2.4,8)
+function resize(){
+ renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+}
+addEventListener('resize',resize);resize()
+let last=performance.now()
+renderer.setAnimationLoop(now=>{
+ if(running)elapsed=(elapsed+Math.min(.1,(now-last)/1000)*Number($('#speed').value))%range.max
+ last=now
+ action.paused=true;action.time=elapsed;mixer.update(0)
+ range.value=elapsed
+ $('output').textContent=elapsed.toFixed(2)+' / '+Number(range.max).toFixed(2)+' 秒'
+ const d=distance*Math.max(1,1.05/camera.aspect)
+ camera.position.set(Math.sin(yaw)*Math.cos(pitch)*d,1.15+Math.sin(pitch)*d,Math.cos(yaw)*Math.cos(pitch)*d)
+ camera.lookAt(0,1.15,0);renderer.render(scene,camera)
+})
+</script></html>

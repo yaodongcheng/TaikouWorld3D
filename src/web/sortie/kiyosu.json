@@ -1,0 +1,37 @@
+{
+  "id":"kiyosu.rally", "version":1, "title":"清洲急递", "fiction":"桶狭间前夕 · 演义试战",
+  "sites":{"town":206,"keep":81}, "limit":90,
+  "anchors":{"gate":[0,15],"bridge":[0,9],"well":[-4,-8],"rally":[0,25],"withdraw":[0,-25],"south":[0,-20]},
+  "dispatch":{"owner":"runner","receiver":"lord","range":2.6},
+  "goals":{
+    "delivered":{"outcome":"delivered","standing":["runner"]},
+    "escort":{"outcome":"delivered","standing":["runner","warden"],"gateOpen":true},
+    "rally":{"outcome":"delivered","standing":["lord"],"requires":["deploy"]},
+    "stolen":{"outcome":"stolen","standing":["hunter"]}
+  },
+  "roles":{
+    "runner":{"name":"木下藤吉郎","office":"传令","site":206,"rights":["carry"],"intent":"deliver","brief":"带军报向北过桥，亲自赶到信长身边。","goal":"delivered"},
+    "warden":{"name":"弥七","office":"守门组头","site":81,"rights":["gate","carry"],"intent":"guard","brief":"在门边升闸，出桥接应，保住传令者。","goal":"escort"},
+    "lord":{"name":"织田信长","office":"主将","site":81,"rights":["muster","carry"],"intent":"receive","brief":"发令让近卫出桥，亲赴门前接取急报。","goal":"rally"},
+    "hunter":{"name":"横井","office":"敌方先手","site":206,"rights":["carry"],"intent":"intercept","brief":"拦下传令者，夺报后从南口撤出。","goal":"stolen"}
+  },
+  "actors":[
+    ["runner",1,0,-21,13,3.5],["warden",1,-1,16,10,3.7],["lord",1,0,25,12,3.5],
+    ["hunter",-1,4,-10,9,3.3],["red1",-1,-4,0,5,2.8],["red2",-1,4,3,5,2.7],
+    ["blue1",1,2,19,7,3.7],["blue2",1,-2,20,7,3.5]
+  ],
+  "rules":[
+    {"id":"pressure","if":"approach","effect":"alert","audience":"near","cue":"桥南发现追兵"},
+    {"id":"horn","if":"called","effect":"deploy","audience":"blue","cue":"近卫奉命接应"},
+    {"id":"delivery","if":"handed","effect":"delivered","audience":"near","cue":"急报入手","finish":true},
+    {"id":"escape","if":"escaped","effect":"stolen","audience":"near","cue":"军报从南口失去踪迹","finish":true},
+    {"id":"loss","if":"lordDown","effect":"broken","audience":"blue","cue":"主将失去行动能力","finish":true},
+    {"id":"late","if":"expired","effect":"late","audience":"all","cue":"集结时限已过","finish":true}
+  ],
+  "outcomes":{
+    "delivered":{"title":"军报送达","map":"清洲军已获得进军情报","ready":true},
+    "stolen":{"title":"军报失守","map":"敌方带走军报，鸣海方向须再侦察","ready":false},
+    "broken":{"title":"指挥中断","map":"主将负伤，队伍退守清洲","ready":false},
+    "late":{"title":"错过集结","map":"未获确报，先队留守清洲","ready":false}
+  }
+}

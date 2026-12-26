@@ -1,0 +1,68 @@
+/* 1920 x 1080 dojo coordinates. The game still owns meter widths, stance
+   painting, the target reticle, item counts and cooldowns. No HUD polling. */
+.field{
+ --ivory:#f9ebce;--ink:#162d37;
+ --lift:drop-shadow(0 2px 3px #120e0ad4);
+ font-family:KaiTi,STKaiti,SimSun,serif
+}
+/* The binding runs off the edge. Keep both numeric readings still while hit. */
+.field .vitals{
+ left:0;top:38px;padding:17px 46px 17px 50px;gap:0;
+ isolation:isolate;filter:var(--lift);color:var(--ivory)
+}
+.field .vitals:before{
+ content:'';position:absolute;pointer-events:none;z-index:-1
+}
+.field .vitals:before{
+ inset:0 0 0 -12px;background:var(--wa-sumi);transform:scaleX(-1);opacity:.83
+}
+.field .vitals section{height:28px;gap:12px}
+.field .vitals section b{
+ position:relative;width:350px;height:14px;transform:none;outline:none;border:0;
+ background:#100f0ebf;box-shadow:0 1px #e6cd9180,0 -1px #0009
+}
+.field .vitals section+section b{height:10px}
+.field .vitals section b i{
+ border:0;box-shadow:inset 0 2px #ffeed352;
+ clip-path:polygon(0 5%,98% 5%,100% 50%,99% 96%,0 96%);
+ background:var(--wa-gofun);background-blend-mode:multiply;background-color:#ff6249
+}
+.field .vitals section+section b i{background-color:#9bffff}
+.field .vitals section em{
+ display:block;font:22px/1 Georgia,serif;font-variant-numeric:tabular-nums;
+ text-shadow:0 1px 2px #090909;white-space:nowrap;width:99px;text-align:right
+}
+.field .vitals section+section em{font-size:21px;color:#c7ddd3}
+.field #effects{left:88px;top:153px}
+/* A folded indigo slip behind each item. Reserve the ivory edge for the active art. */
+.field :is(.cross,.belt){filter:var(--lift)}
+.field .cross{left:59px;bottom:45px}
+.field :is(.cross,.belt) .tile{
+ border:0;box-shadow:none;background:var(--wa-cloth);outline:none;
+ color:var(--ivory);text-shadow:0 1px 2px #000
+}
+.field .tile>.art,.field .tile>.dual{width:70px;height:70px}
+.field .tile:has(.dots)>.art{margin-bottom:7px}
+.field :is(.cross,.belt) .tile.pairLocked{filter:grayscale(.8);opacity:.65}
+.field .tile.chosen:before,.field .tile.litSeal:before{
+ content:'';position:absolute;inset:-4px;background:var(--wa-card);z-index:-1
+}
+.field .tile.litSeal{filter:brightness(1.4)}
+.field .tile .source{font-size:20px;right:4px;top:4px;text-shadow:0 1px 3px #000,0 0 4px #000}
+.field .tile .dots{bottom:7px;gap:9px}
+.field .tile .dots i{box-shadow:0 1px 2px #080805}
+.field .tile .dots i.live{background:#ffe1a0}
+.field .tile b{font-size:25px;text-shadow:1px 2px 2px #000,0 0 5px #000}
+.field .tile.both:after{background:var(--wa-gofun);color:var(--ink);text-shadow:none;padding:0 6px}
+.field .crest{opacity:.95;filter:drop-shadow(0 1px 2px #110b06)}
+/* The active tile already carries its art, accessible name and cooldown. */
+.field .ability{display:none}
+.field .belt{bottom:48px}
+.field .belt section{width:auto;min-width:155px;padding:0 28px}
+.field .stanceWheel{right:41px;bottom:37px;filter:drop-shadow(0 2px 3px #100f0ce0)}
+.field.stancePick .stancePrompt{background:var(--wa-sumi);padding:11px 0}
+.field.stancePick .stancePrompt .selected{background:var(--wa-gofun);color:var(--ink);text-shadow:none}
+.field.stancePick .stancePrompt span{display:inline-block;padding:0 8px;margin:0 3px}
+.field.stancePick .stancePrompt small{color:var(--ivory)}
+/* Keep contextual feedback, the stance selector and the help screen. */
+.field :is(.fieldnav,.fieldTips,.tile kbd){display:none}

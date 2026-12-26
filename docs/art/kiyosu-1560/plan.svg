@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 700">
+<title>清洲城町平面草案，北城南町。蓝线为町的生活动线，赭线为入城方向。</title>
+<defs>
+<pattern id="field" width="55" height="38" patternUnits="userSpaceOnUse" patternTransform="rotate(-6)"><rect width="54" height="37" fill="#c3c698"/><path d="M0 8H54M0 19H54M0 30H54" stroke="#a8ae7a" opacity=".5"/></pattern>
+<g id="h" stroke="#574638"><rect width="54" height="28" rx="1" fill="#907662"/><path d="M1 1H53L45 14H10Z" fill="#b69a7b" stroke="none"/><path d="M0 0L10 14H45L54 0M0 28L10 14M45 14L54 28" fill="none"/></g>
+<g id="tr" stroke="#526846" stroke-width="1.2"><circle r="14" fill="#879259"/><circle cx="7" cy="5" r="9" fill="#728149"/><circle cx="-6" cy="-5" r="9" fill="#99a060"/></g>
+<g id="yard"><rect width="113" height="57" fill="#e1cfaa" stroke="#aa906b"/><use href="#h" transform="translate(4 6) scale(.65 1.1)"/><use href="#h" transform="translate(68 3) scale(.75 1.7)"/><use href="#tr" x="48" y="40"/></g>
+<path id="river" d="M146 -20Q198 175 148 310T89 720" fill="none"/>
+</defs>
+<rect width="760" height="700" fill="#e3dcba"/><rect width="760" height="700" fill="url(#field)"/>
+<path d="M189 40H635L604 200L680 309L659 606L489 677L419 671L346 700L122 643L189 336Z" fill="#ddd0ab"/>
+<path d="M0 141L87 112L117 255L0 325" fill="#ddcba3"/>
+<use href="#river" stroke="#849464" stroke-width="91"/><use href="#river" stroke="#80a7a2" stroke-width="67"/><use href="#river" stroke="#bfd2be" stroke-dasharray="2 12" stroke-width="2"/>
+<path d="M397 720L389 611L369 517L390 448L459 337L465 203M377 470L246 439L160 441M265 440L246 283L55 283M415 414L565 445L660 440" stroke="#fae9c7" stroke-width="27" fill="none" stroke-linejoin="round"/>
+<rect x="244" y="34" width="391" height="200" fill="#799d98" stroke="#69835a" stroke-width="6"/>
+<rect x="262" y="52" width="355" height="164" fill="#e2d0ac" stroke="#939962" stroke-width="12"/>
+<rect x="268" y="58" width="343" height="151" fill="none" stroke="#705c45" stroke-width="5"/>
+<use href="#h" transform="translate(382 70) scale(2.5 1.7)"/><use href="#h" transform="translate(282 74) scale(1.4 1)"/><use href="#h" transform="translate(281 115) scale(1.1 1.8)"/>
+<use href="#h" transform="translate(546 89) rotate(90) scale(1.65 1)"/><use href="#tr" x="581" y="165"/><use href="#tr" x="365" y="197" transform="translate(-79 -39) scale(1.2)"/>
+<rect x="445" y="207" width="40" height="44" fill="#aa8864" stroke="#594533"/><use href="#h" transform="translate(431 193) scale(1.25 .9)"/>
+<use href="#yard" x="263" y="248"/><use href="#yard" x="512" y="256"/><use href="#yard" transform="translate(519 315) rotate(5)"/><use href="#h" x="389" y="264"/>
+<use href="#h" transform="translate(488 358) rotate(19) scale(1.25 1.3)"/><use href="#h" transform="translate(337 312) rotate(27) scale(1.6 1.1)"/><use href="#h" transform="translate(320 354) rotate(26) scale(1.37 1.1)"/>
+<use href="#h" transform="translate(215 327) rotate(83) scale(1.6 1.22)"/><use href="#h" transform="translate(273 320) rotate(84) scale(1.74 1)"/>
+<path d="M189 392L171 478M180 437L125 425M184 409L137 399" stroke="#836247" stroke-width="10" fill="none"/>
+<path d="M130 282H205" stroke="#705a46" stroke-width="24"/><path d="M130 282H205" stroke="#b79b79" stroke-width="18"/>
+<use href="#h" transform="translate(17 192) scale(1.45 1.8)"/><use href="#tr" x="37" y="162"/><use href="#tr" x="86" y="177"/><use href="#tr" x="23" y="275"/>
+<use href="#yard" transform="translate(217 459) rotate(6)"/><use href="#yard" transform="translate(223 520) rotate(3)"/><use href="#yard" transform="translate(237 587) rotate(-2)"/>
+<path d="M638 441L674 456L664 605L391 611" stroke="#fae9c7" stroke-width="14" fill="none" stroke-linejoin="round"/>
+<use href="#yard" transform="translate(542 470) scale(-1 1.25)"/><use href="#yard" transform="translate(549 546) scale(-1 .92)"/><use href="#yard" transform="translate(551 619) scale(-1 1)"/>
+<use href="#yard" transform="translate(565 470) scale(.8 1.4)"/><use href="#h" x="573" y="566"/>
+<use href="#tr" x="337" y="428"/><circle cx="357" cy="451" r="9" fill="#86a6a3" stroke="#7a7053" stroke-width="5"/>
+<use href="#tr" x="646" y="362"/><use href="#tr" x="192" y="544"/><use href="#tr" x="159" y="572"/><use href="#tr" x="590" y="624"/><use href="#tr" x="622" y="615"/>
+<g stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M394 667L389 611L369 517L390 448L429 385M380 470L243 440L171 441M247 440L246 282L93 282M415 414L565 445L638 441" stroke="#256275"/>
+<path d="M638 441L674 456L664 605L391 611" stroke="#256275" stroke-width="3.2"/>
+<path d="M429 385L459 337L465 249" stroke="#b35833" stroke-dasharray="5 11"/><path d="M465 249V147" stroke="#a14528"/></g>
+<g font-family="Microsoft YaHei, sans-serif" font-size="19" fill="#392d23" font-weight="600" stroke="#f5ebd3" stroke-width="5" paint-order="stroke">
+<text x="23" y="216">寺院</text><text x="129" y="259">河桥</text><text x="426" y="101">主屋</text>
+<text x="532" y="287">武家院</text><text x="312" y="182">斜松</text><text x="401" y="256">堀桥</text>
+<text x="47" y="365" writing-mode="tb" letter-spacing="5">五条川</text>
+<text x="217" y="395">米铺</text><text x="239" y="568">旅宿</text><text x="259" y="635">马厩</text>
+<text x="566" y="585">锻冶</text><text x="583" y="508">里巷</text><text x="485" y="493">布店</text>
+<text x="671" y="44">北 ↑</text>
+</g>
+<g font-family="Microsoft YaHei,sans-serif" font-size="21" font-weight="bold" fill="white">
+<rect x="493" y="185" width="126" height="37" rx="3" fill="#943e22"/><text x="501" y="211">81 清洲城</text>
+<rect x="417" y="632" width="137" height="37" rx="3" fill="#20586a"/><text x="424" y="658">206 清洲町</text></g></svg>

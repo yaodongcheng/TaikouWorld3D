@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>大地图 · UI 美术资源库</title>
+<style>
+*{box-sizing:border-box}
+body{background:#141515;color:#ede4d6;margin:0;font:15px/1.6 "Microsoft YaHei",sans-serif}
+main{max-width:1520px;margin:auto;padding:30px 4vw}
+header,.line,nav{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+header,.line{justify-content:space-between}
+h1,h2{font-family:KaiTi,STKaiti,serif;line-height:1.3;margin:0;font-weight:400}
+h1{font-size:clamp(28px,3.3vw,46px)}h2{font-size:28px}
+a,small,code{color:#e6ad6b}a{text-underline-offset:4px}
+p{margin:.45em 0;color:#bbbab4}code{font-family:Consolas,monospace}
+nav{gap:6px;border-block:1px solid #544333;margin:20px 0;padding:10px 0}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:1px solid transparent}
+nav button{padding:6px 14px}
+nav button[aria-pressed=true],nav button:hover{background:#e7af72;color:#251712}
+article{display:grid;grid-template-columns:minmax(0,1fr) minmax(275px,31%);gap:28px;align-items:start}
+#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:9px}
+#gallery button{background:#212221;padding:10px 4px 7px;display:grid;justify-items:center;grid-template-rows:70px auto auto;align-items:center}
+#gallery button[aria-pressed=true],#gallery button:hover{border:1px solid #e9a555;background:#302920}
+#gallery canvas{max-width:94%;max-height:64px;object-fit:contain}
+aside{position:sticky;top:18px;padding:19px;background:#1e201f;border-top:2px solid #e4a763}
+#sample{display:flex;align-items:center;justify-content:center;overflow:hidden;height:205px;margin:16px 0;background-color:#111313;background-image:repeating-conic-gradient(#292927 0 25%,#232421 0 50%);background-size:20px 20px}
+#sample canvas{max-width:96%;max-height:92%;object-fit:contain;image-rendering:pixelated}
+#source{position:relative;margin-top:18px}img{display:block;width:100%}
+#cursor{position:absolute;border:2px solid #ffbe58;box-shadow:0 0 0 1px #130900;min-width:5px;min-height:5px}
+footer{margin:24px 0;border-top:1px solid #544333;padding-top:13px;color:#b5aca2}
+@media(max-width:760px){article{display:flex;flex-direction:column-reverse}aside{width:100%;position:static}#gallery{width:100%}#source{display:none}#sample{height:110px}}
+</style>
+<main>
+<header><div><small>太阁三维　/　1560　/　本机美术研究</small><h1>大地图 · UI 美术资源库</h1></div><a href="world.html">进入大地图 ↗</a></header>
+<p id="status">正在读取本机图集…</p>
+<nav aria-label="资源分组"></nav>
+<article><div id="gallery"></div><aside>
+<div class="line"><h2 id="name"></h2><code id="key"></code></div>
+<div id="sample"></div><div class="line"><span id="dim"></span><code id="pos"></code></div>
+<p id="purpose"></p>
+<div id="source"><img alt="图标在原始参考图中的位置"><i id="cursor"></i></div>
+</aside></article>
+<footer>片区坐标从原图左上角起算。这里展示原始矩形取样，地图运行时另有轮廓裁切和交互状态。图源仅供本机研究，正式发布前需替换或确认授权。</footer>
+</main>
+<script>
+const atlas=__ATLAS__
+const groups={
+ '快捷操作':{
+ layers:['图层','打开地势面板和寻路线调试开关。'],hero:['旅人头像','F 定位旅人，恢复跟随。'],
+ purse:['钱袋','查看行旅速度、方式和资源说明。'],traveller:['行脚人','M 在步行与骑马间切换。'],
+ scroll:['卷轴','G 打开据点一览，按名称和势力检索。'],fan:['折扇','切换舆图和观察视点。'],
+ keep:['城楼','返回全日本视角。'],standards:['左旗','开关地图名旗。']},
+ '时间控制':{
+ clockTrim:['时间栏饰边','左侧日期底框的铜色分隔纹。'],moon:['月相','打开地势面板，可调节日照方位和高度。'],
+ pause:['暂停','暂停当前行程。'],play:['行进','以一倍速度继续行程。'],speed:['加速','在一、二、四倍之间切换。'],camp:['营地','打开行旅详情与步行、骑马切换。']},
+ '资源状态':{
+ ledgerTrim:['资源栏饰边','双行资源面板的顶边。'],ledgerFlag:['右旗','开关据点名旗。'],fold:['收展','收起或展开资源栏。'],
+ coins:['钱币','钱粮样例。'],provisions:['物资','物资样例。'],spirit:['士气','百分比样例。'],company:['队伍','兵力样例。'],
+ bowl:['口粮','补给样例。'],crest:['家纹','家族状态样例。'],mount:['行速','实时基础速度，单位为格每秒。地图悬浮版使用轮廓裁切。'],
+ vision:['视野','视野样例。'],wages:['军饷','军饷样例。']},
+ '地图标识':{towns:['据点入口','右边缘的据点检索按钮。'],eye:['观察标识','地名旁的眼形标识。'],oda:['织田家名旗','根据势力动态配发，其他势力使用各自旗纹。']}
+}
+const $=s=>document.querySelector(s),img=$('img'),all=Object.assign({},...Object.values(groups))
+function frame(key){
+ const [x,y,w,h]=atlas.frames[key],canvas=document.createElement('canvas')
+ canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(img,x,y,w,h,0,0,w,h)
+ return canvas
+}
+function show(key,button){
+ const [x,y,w,h]=atlas.frames[key],picture=frame(key)
+ for(const b of document.querySelectorAll('#gallery button'))b.setAttribute('aria-pressed',b===button)
+ $('#name').textContent=all[key][0];$('#purpose').textContent=all[key][1];$('#key').textContent=key
+ $('#dim').textContent=w+' × '+h+' px';$('#pos').textContent='X '+x+'　Y '+y
+ picture.style.width=w*4+'px';$('#sample').replaceChildren(picture)
+ Object.assign($('#cursor').style,{left:x/19.2+'%',top:y/10.8+'%',width:w/19.2+'%',height:h/10.8+'%'})
+}
+function draw(list){
+ $('#gallery').replaceChildren()
+ for(const key of Object.keys(list)){
+  const b=document.createElement('button'),size=document.createElement('small')
+  const [, ,w,h]=atlas.frames[key]
+  size.textContent=w+' × '+h;b.append(frame(key),list[key][0],size)
+  b.onclick=()=>show(key,b);$('#gallery').append(b)
+ }
+ $('#gallery button').click()
+}
+img.onload=()=>{
+ $('#status').textContent=atlas.source+'　·　1920 × 1080　·　'+Object.keys(all).length+' 个取样区域'
+ for(const [title,list] of Object.entries({'全部':all,...groups})){
+  const b=document.createElement('button');b.textContent=title+' '+Object.keys(list).length
+  b.onclick=()=>{for(const n of document.querySelectorAll('nav button'))n.setAttribute('aria-pressed',n===b);draw(list)}
+  $('nav').append(b)
+ }
+ $('nav button').click()
+}
+img.onerror=()=>{$('#status').textContent='未找到本机参考图。请查看项目 input 目录中的 '+atlas.source}
+img.src='../input/'+encodeURIComponent(atlas.source)
+</script></html>

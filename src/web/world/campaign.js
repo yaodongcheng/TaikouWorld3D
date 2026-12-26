@@ -1,0 +1,205 @@
+// Invert the orthographic view along the mouse ray. Search from the
+// camera-facing end so a nearer ridge wins over the valley behind it.
+function groundPoint(m,sx,sy,ground,maxHeight){
+  const det=m[0]*m[5]-m[1]*m[4]
+  function sample(z){
+    const a=sx-m[12]-m[8]*z,b=sy-m[13]-m[9]*z
+    const x=(a*m[5]-b*m[4])/det,y=280-(b*m[0]-a*m[1])/det
+    return {x,y,z,valid:x>=0&&y>=0&&x<440&&y<280}
+  }
+  let hi=maxHeight+.1
+  const steps=Math.max(2,Math.ceil(hi/.024))
+  for(let i=1;i<=steps;i++){
+    let lo=(maxHeight+.1)*(1-i/steps)
+    const p=sample(lo)
+    if(p.valid&&lo<=ground(p.x,p.y)){
+      for(let j=0;j<10;j++){
+        const mid=sample((lo+hi)/2)
+        if(mid.valid&&mid.z<=ground(mid.x,mid.y))lo=mid.z
+        else hi=mid.z
+      }
+      const {x,y}=sample(lo)
+      return {x,y}
+    }
+    hi=lo
+  }
+  return null
+}
+
+function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
+  const routes=travelRoutes(terrain,flags,desk.roster,mainRoads)
+  const trip=journey(routes.landing(desk.roster[80]),routes.afloat),p=trip.actor
+  const draw=travellerModel(gl,cast)
+  let previous=null,multiplier=1,message='',until=0,following=false
+  function follow(on){
+    following=on
+    $('locate').setAttribute('aria-pressed',String(on))
+    $('focusState').textContent=on?'跟随':'聚焦'
+  }
+  function report(){
+    const fording=routes.ford(p.x,p.y)
+    $('walk').disabled=$('ride').disabled=p.sailing
+    $('walk').setAttribute('aria-pressed',!p.sailing&&!p.mounted)
+    $('ride').setAttribute('aria-pressed',!p.sailing&&p.mounted)
+    $('halt').textContent=p.paused&&p.goal?'继续':'暂停'
+    $('halt').disabled=!p.goal
+    $('pace').textContent='×'+multiplier
+    let text='点击地面前往 · WASD 移镜 · F 跟随'
+    if(p.arrived)text='已抵达 · '+p.arrived.name
+    if(p.goal)text=(p.paused?'暂停':'前往')+' · '+p.goal.name+'　'+(trip.eta()/multiplier).toFixed(1)+' 秒'
+    if(p.sailing)text=p.goal?'乘船 · '+text:'已泊船 · 点岸上继续行进'
+    else if(fording)text=p.goal?'涉水 · '+text:'已抵达 · 浅滩'
+    if(performance.now()<until)text=message
+    if($('march').textContent!==text)$('march').textContent=text
+    mapHud?.update(p,trip.speed(),multiplier,text,performance.now()<until)
+    canvas.dataset.traveller=JSON.stringify({x:p.x,y:p.y,mounted:p.mounted,sailing:p.sailing,fording,waterLeft:p.waterLeft,paused:p.paused,
+      multiplier,remaining:p.remaining,goal:p.goal?.id??p.goal?.name??null,arrived:p.arrived?.id??p.arrived?.name??null})
+  }
+  function warn(text){
+    message=text;until=performance.now()+2400
+    report()
+    setTimeout(report,2450)
+  }
+  function go(point,site){
+    if(site?.chart)return warn('海外航行尚未开放')
+    const target=site?routes.landing(site):point
+    if(!target||!routes.at(target.x,target.y))return warn('请在建筑外或水面选择目的地')
+    const path=routes.plan(p,target)
+    if(!path)return warn('未找到通路，请尝试分段前往')
+    trip.set(path,{name:site?.name||(routes.afloat(target.x,target.y)?'水上目的地':'目的地'),id:site?.id})
+    multiplier=1
+    center(p,false)
+    follow(true);previous=null;until=0
+    report()
+    refresh()
+    return p.goal
+  }
+  function fastForward(order){
+    if(p.goal!==order||p.paused)return
+    multiplier=4
+    previous=null
+    report();refresh()
+  }
+  // The career sheet owns the horse slot, including while crossing water.
+  let equipmentControlsMount=false
+  function equipHorse(on){
+    equipmentControlsMount=true
+    p.mounted=!!on
+    report();refresh()
+  }
+  function mount(on){
+    if(equipmentControlsMount)return
+    if(p.sailing)return warn('上岸后自动恢复'+(p.mounted?'骑马':'步行'))
+    p.mounted=on
+    until=0;report();refresh()
+  }
+  $('walk').onclick=()=>mount(false)
+  $('ride').onclick=()=>mount(true)
+  $('halt').onclick=()=>{p.paused=!p.paused;previous=null;report();refresh()}
+  $('pace').onclick=()=>{multiplier=multiplier===4?1:multiplier*2;report()}
+  $('locate').onclick=()=>{center(p,true);follow(true)}
+  $('depart').onclick=()=>go(null,desk.selected)
+  function key(e){
+    if(e.repeat||e.altKey||e.ctrlKey||e.metaKey)return
+    if(e.code==='Space'&&p.goal){e.preventDefault();$('halt').click()}
+    if(e.key.toLowerCase()==='m')mount(!p.mounted)
+    if(e.key.toLowerCase()==='f')$('locate').click()
+  }
+  function tick(now){
+    if(desk.suspended){previous=null;return}
+    if(previous!==null&&p.goal&&!p.paused){
+      trip.advance(clamp((now-previous)/1000,0,.25)*multiplier,multiplier)
+      if(!p.goal)multiplier=1
+      report()
+      if(!p.goal&&p.arrived?.id&&!document.body.classList.contains('observing')){
+        const site=desk.roster[p.arrived.id-1]
+        if(desk.onArrival)desk.onArrival(site)
+        else desk.show(site)
+        refresh()
+      }
+    }
+    previous=now
+  }
+  function paint({project,sun,light,inspecting,matrix,dist,ground,visible,clean,drawModel}){
+    if(!visible)return
+    const z=ground(p.x,p.y),[x,y]=project(p.x,p.y,z)
+    const unit=innerWidth*25/(36*dist)
+    // Shrink the pawn gradually near both ends of the Kiyosu approach.
+    // Only presentation changes: grid costs, speed and actor coordinates stay fixed.
+    const nearLane=Math.hypot(p.x-240.5,Math.max(0,184.5-p.y,p.y-187.25))
+    const tokichiro=document.body.dataset.traveller==='a01_1996'
+    const reduction=tokichiro?.88+.19*clamp((unit-62)/90,0,1):1-.4*clamp((1.8-nearLane)/1.21,0,1)*clamp((unit-88)/123,0,1)
+    const scale=cast&&!p.sailing?clamp((p.mounted?.222:.254)*unit*reduction,unit<9?8:20,
+      inspecting?49:innerHeight*(p.mounted?.142:.213))/unit:
+      clamp(.221*unit,unit<9?8:18,55)/unit
+    const height=scale*(p.sailing?2.65:p.mounted?3.04:1.92)
+    if(!clean&&p.goal&&$('debugPath').checked){
+      pen.save()
+      pen.beginPath();pen.moveTo(x,y)
+      const stride=p.waterLeft>0?1:Math.max(1,Math.floor(8/unit))
+      const sea=new Path2D(),land=new Path2D()
+      sea.moveTo(x,y)
+      land.moveTo(x,y)
+      for(let i=p.next;i<p.path.length;i+=stride){
+        const q=p.path[i]
+        const [u,v]=project(q.x,q.y,ground(q.x,q.y)+.012)
+        pen.lineTo(u,v)
+        if(q.sailing){sea.lineTo(u,v);land.moveTo(u,v)}
+        else{sea.moveTo(u,v);land.lineTo(u,v)}
+      }
+      const last=p.path.at(-1)
+      const [u,v]=project(last.x,last.y,ground(last.x,last.y))
+      pen.lineTo(u,v)
+      if(!p.waterLeft)land.lineTo(u,v)
+      pen.lineCap='round';pen.lineJoin='round'
+      pen.strokeStyle='#311a0bc7';pen.lineWidth=4;pen.stroke()
+      pen.strokeStyle='#ffdc80';pen.lineWidth=2;pen.setLineDash([4,6]);pen.stroke(land)
+      if(p.waterLeft>0){pen.strokeStyle='#93f6ff';pen.stroke(sea)}
+      pen.strokeStyle=last.sailing?'#93f6ff':'#ffdc80'
+      pen.setLineDash([])
+      pen.beginPath();pen.ellipse(u,v,11,6,0,0,Math.PI*2);pen.stroke()
+      pen.fillStyle='#ffd56b';pen.beginPath();pen.moveTo(u,v);pen.lineTo(u,v-26)
+      pen.lineTo(u+16,v-21);pen.lineTo(u+2,v-16);pen.lineTo(u+2,v);pen.fill()
+      pen.restore()
+    }
+    if(x<-130||y<-120||x>innerWidth+130||y>innerHeight+230)return
+    if(drawModel)draw(p,matrix,z,scale,sun,light(p.x,p.y,z+scale))
+    const head=project(p.x,p.y,z+height)[1]
+    if(mapHud&&!clean&&!document.body.classList.contains('career')){
+      const plate=mapHud.label(p,x,Math.min(y-14,head-4),unit,trip.speed())
+      return {x,y,head:plate?.top??head,plate}
+    }
+    if(!clean){
+      const [u,v]=project(p.x,p.y,z+height)
+      const markerY=Math.min(y-20,v-7)
+      pen.save();pen.translate(u,markerY)
+      pen.shadowBlur=4;pen.shadowColor='#170d03'
+      pen.fillStyle='#ffcf63';pen.strokeStyle='#42200b';pen.lineWidth=1.5
+      pen.beginPath();pen.moveTo(-7,-8);pen.lineTo(0,0);pen.lineTo(7,-8);pen.lineTo(0,-6);pen.closePath()
+      pen.stroke();pen.fill()
+      pen.restore()
+    }
+    return {x,y,head}
+  }
+  report()
+  return {go,fastForward,key,tick,paint,warn,equipHorse,get moving(){return !!p.goal&&!p.paused},
+    snapshot(){return {x:p.x,y:p.y,mounted:p.mounted,heading:p.heading,id:p.arrived?.id||0,goal:p.goal,mode:multiplier,paused:p.paused,end:p.path.at(-1)}},
+    resume(v){
+      const site=desk.roster[v?.id-1],at=v||routes.landing(desk.roster[80])
+      Object.assign(p,{x:at.x,y:at.y,heading:at.heading||0,mounted:!!at.mounted,
+        sailing:routes.afloat(at.x,at.y),path:[],next:0,waterLeft:0,remaining:0,paused:false,goal:null,
+        arrived:site?{name:site.name,id:site.id}:null})
+      previous=null;multiplier=1;until=0;follow(false)
+      if(v?.goal&&v.end){go(v.end,desk.roster[v.goal.id-1]);p.paused=v.paused;multiplier=v.mode}
+      report();refresh()
+    },
+    // HUD reads the planned turns without copying the route into the saved game.
+    get survey(){return {terrain,mainRoads,flags}},
+    landing:routes.landing,
+    get course(){return {points:p.path,next:p.next,sailing:p.sailing,ford:routes.ford(p.x,p.y)}},
+    get arrived(){return p.arrived?.id},
+    get focus(){return following?p:null},
+    resumeFollow(){follow(true)},
+    stopClock(){previous=null},detach(){if(following)follow(false)}}
+}
+if(typeof module!=='undefined')module.exports=groundPoint

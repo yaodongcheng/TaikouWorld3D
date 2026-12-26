@@ -1,0 +1,227 @@
+{
+  "format": 1,
+  "resources": [
+    {
+      "id": "animation/dojo/catalog",
+      "version": "1.0.0",
+      "sha256": "fcccf38b9c48562337087cd7536d053274ee5260f565d43124d8acef632cc922",
+      "metadata": "c9ccb863ad3807191b504a0de9c3ff8e8e5b69196cbb8434f89b0b40fdb20304",
+      "deps": []
+    },
+    {
+      "id": "animation/dojo/bow",
+      "version": "1.0.0",
+      "sha256": "f237b7308c0e3de1d3d0c60d538e6ee8e818befc28702afa5c80d84e61c4edcf",
+      "metadata": "0039e0cd0242def96ed9981518d27304ec305ae6a06230a7da91b1a165019ae2",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/spear",
+      "version": "1.0.0",
+      "sha256": "7689a8f8df6608d162a1d4bd6f1c3ce3c569a33726464fea81fa8dd5c25f1a29",
+      "metadata": "aceda50398e8e88c8c690bda307e64d2d34ae85aa3e55ed8df0cf5e050636728",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/sword",
+      "version": "1.0.0",
+      "sha256": "cd25b3f830625bf473f632a7d72d736ca9805dd204ec271c19b15d439f5388ae",
+      "metadata": "423517f64cc52da40222d23316f6034a72ca3626e237e9ebf9e11b162a28082b",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/spear_b",
+      "version": "1.0.0",
+      "sha256": "95dfa8482032828eb56fcb52ddeda61bb75fa470806a8d314b5822bf8b87d78e",
+      "metadata": "fd543e5e45ffa1d45918818510ec3e37bb3f96b83d29ae0183efdf3feb2fcf4e",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/sword_b",
+      "version": "1.0.0",
+      "sha256": "20ba809306385e073c783a9104e764ca91149cd0a8aaa0f379539d33b325f7d6",
+      "metadata": "819b0a8fc76375cf838d53e5c3e32fca3466bb23da5519b6bef0ae99c1ec386e",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/sword_c",
+      "version": "1.0.0",
+      "sha256": "3edba4a596bd3fe2aac59bceac2bdf8f274a4304b998159d82ad22a49ac54269",
+      "metadata": "fda5791b5c2d76a94edafec55553f2d72bff0bcdb066e08d9b8be2d74a741b47",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/dual_npc",
+      "version": "1.0.0",
+      "sha256": "2594400ef9ac1cb92a11a12fe542a444be12b5282b8a75453a29736951b02f03",
+      "metadata": "eb2f46a82d57b1c19ee915714f4b240f0c130fc09ec7642fd3d637a8f0c97e91",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/ranged",
+      "version": "1.0.0",
+      "sha256": "74816fd455173847fbceeb40c248bd616bfc3b671df0c5b1783b0c38b6333c04",
+      "metadata": "0ee6169f2169f1832281f20293a86cc0570f6d93743097de8011e6426a0fa14a",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/katana",
+      "version": "1.0.0",
+      "sha256": "6effdf3e13aa44fff2a3b996e5a439f630222211f410a0050ba7b1e60f4fa13f",
+      "metadata": "742e0a75fea381e5ce013ee0d1fd2ea517c32b0049e6166d505e2405a41afbaa",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/dual",
+      "version": "1.0.0",
+      "sha256": "db4db2ea0b672407a4a3ce0774b16e5a3494dedd8c6ab313fd3cf5ae8c80e0af",
+      "metadata": "73f9c76780e0dfa27fd7d45c56ec306d4b327e6985f7c07fd3ea25b00db7ab73",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/yari",
+      "version": "1.0.0",
+      "sha256": "d3a6930d1af41c00b287f97df7c61f8dd67d65e9fcea307a3f8ccfe8fdf4fe8b",
+      "metadata": "e604c02a8c0636abff44d3224fd20196fbb0c0fafd6abc6a783884410aa0e304",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/axe",
+      "version": "1.0.0",
+      "sha256": "8cb49a68c81f050319ec06022b7b6413a29cd31dcf60a565ea66b56ac661f0b2",
+      "metadata": "e780ed5c29c91f91c1de99a852a2b875e6bca14f6f010529d82243e4bd683eac",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/kama",
+      "version": "1.0.0",
+      "sha256": "ed919d678904c54b0309088331d71a3ef6ad39d4e5e21b642c29e372eaa9bb16",
+      "metadata": "27b34e5e3b05fb187f0d47c454f564e3b9a38794ac80909bfad76a4c6d4e975f",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/odachi",
+      "version": "1.0.0",
+      "sha256": "37e218e307b2a2e71f8607222952324d875009b86d065acd58a66796a794e59c",
+      "metadata": "4bacaddf47f429a1b00a4674d9b48a340961468b5b13b902d3f58a6175ead176",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/tonfa",
+      "version": "1.0.0",
+      "sha256": "440fefbe61032bb68ab1af2a27f6eae9c98b05e55871b46b0e7cce04fa2c69eb",
+      "metadata": "f1ccdce01d0bf9552042e66d4f8b4c0555c361d65b3ca6791321ebaa3d92f52c",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/hit",
+      "version": "1.0.0",
+      "sha256": "1a528de5860d08b019aaeec68b78a4304e7b9acbbd021b0f0955ffa0e50b78d5",
+      "metadata": "9b5e07603aba4e240c1b0256a917999c2577af15bcff76c391b59690cdb337ee",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/common",
+      "version": "1.0.0",
+      "sha256": "77bcd8fccbf3178369176aa9d1494a16db0fe1cacdae06cf7fe7a49e6912c16d",
+      "metadata": "42717b2618b3f2cf63b4dcef6c1767b531cad96abb28f0af74891d4715079e3d",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/shoot",
+      "version": "1.0.0",
+      "sha256": "5b3b6f9f0cced30f66f5b232a5be8f04669c7adb36420b96bf940ae75c7097a5",
+      "metadata": "ff0be7e75b4bc48d8ed9465e13f607806c1f7802804623654742770f392a16a0",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/archery",
+      "version": "1.0.0",
+      "sha256": "95c266998a4f98bceaea78619aaf40636b9502eceec1a986dd94a826439e7bcf",
+      "metadata": "06be7294d3516ccc34999e91f9c480571b90a799c6cdf1d6c07af3ed21c4d2fc",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/dojo/unarmed",
+      "version": "1.0.0",
+      "sha256": "cabfcf4b245fc597609de21fb2245b6018908963afa5d60442b0128f86224113",
+      "metadata": "68f47e79165a191e4cb266d7e36d51834ea47c0baf289db6b83f4567f80b7711",
+      "deps": [
+        "animation/dojo/catalog"
+      ]
+    },
+    {
+      "id": "animation/front/mixed",
+      "version": "1.0.0",
+      "sha256": "5df8d0e262c1b7df815dc285872f461a264208033424d89d0de067a925136bfc",
+      "metadata": "8cc2f41f739ef5eac25d4164d5199b99a1bc9bf81c8757035ead07524fba9fa6",
+      "deps": []
+    },
+    {
+      "id": "animation/emberfall/mixed",
+      "version": "1.0.0",
+      "sha256": "b68b21a3fe05d36ab0fd2594498335af6723a7cedffe22f9f69d4affba92c966",
+      "metadata": "0d91d433f2c210747344de7e1189b690c1acff78ab9e7e1adda2041ae0cd19e4",
+      "deps": []
+    },
+    {
+      "id": "characters/study/knight",
+      "version": "1.0.0",
+      "sha256": "60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168",
+      "metadata": "a9582089f514b7fc1cc557bfecf104fd4a38fa3947ef94ecc753264b761bbbd4",
+      "deps": []
+    },
+    {
+      "id": "animation/study/cat",
+      "version": "1.0.0",
+      "sha256": "23e87de5e937a08b0c79565734436bd02be272a42024539aea0b9c681fbaab2a",
+      "metadata": "8e4fa774255bc24ca57460b7d1cc33da16de414617fc7ffbd9c4244e33c262a3",
+      "deps": []
+    },
+    {
+      "id": "animation/study/kaykit",
+      "version": "1.0.0",
+      "sha256": "01dbfb281db5dea3cc6bbfe6c0705a0a3445d6ed8117cbd4f4324247593bc287",
+      "metadata": "b0da845f536203f550594078d9e7989e8e193b8b8119002854c9d0f4f636c8b2",
+      "deps": []
+    }
+  ]
+}

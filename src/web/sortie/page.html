@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>太阁世界 · 清洲急递</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#192931;color:#f6ebd1;font:17px/1.55 "Microsoft YaHei",sans-serif}
+[hidden]{display:none!important}#game{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+article{position:fixed;inset:0;display:grid;align-content:center;justify-items:center;background:#101d235e}
+section{color:#303833;padding:28px 35px;background:#f2e6cbeF;max-width:min(630px,94vw);border-block:4px double #a18959;box-shadow:0 16px 66px #11212688}
+h1,h2,b{font-family:KaiTi,STKaiti,serif;margin:0 0 12px;font-weight:500}h1{letter-spacing:.17em;font-size:44px}h2{font-size:34px}em{font-style:normal;color:#f2c892;letter-spacing:.18em;font-size:14px}
+button{border:1px solid #b0a17b;background:#183d4b;color:#ffefcc;font:inherit;cursor:pointer;padding:7px 15px}button:hover,button:focus-visible{background:#7d3925}
+#roles{background:linear-gradient(0deg,#0d212bed 0%,#17242d82 41%,transparent 75%);align-content:end;padding-bottom:min(7vh,70px)}
+#choices{display:flex;gap:8px;margin:6px 4vw;width:min(1080px,92vw)}
+#choices button{flex:1;text-align:left;padding:16px 19px;background:#193846ed;border-top:3px solid #b99960}
+#choices button:hover,#choices button:focus-visible{color:#173b47;background:#f0e2c3}
+#choices b,#choices span,#choices small{display:block}#choices b{font-size:25px}#choices span{font-size:15px;opacity:.88}#choices small{margin-top:10px;font-size:14px}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 4px #111}
+#status,#objective{position:absolute;top:18px;padding:12px 21px;background:#173342e5;border-bottom:2px solid #ba975d}
+#status{left:0}#objective{right:0;max-width:42vw;font-size:15px}#time{color:#ffda98}
+progress{height:10px;width:100%;display:block;margin-top:7px;accent-color:#b74f38}
+#radar{position:absolute;left:18px;bottom:58px;background:#ebdcbddd;border:2px solid #d0b580}
+#cue{position:absolute;bottom:15%;left:50%;transform:translateX(-50%);padding:6px 15px;background:#183344d9;color:#ffde98}#cue:empty{display:none}
+#guide{position:absolute;bottom:0;padding:9px;text-align:center;width:100%;background:#142631cd;font-size:14px}
+#bar{position:absolute;right:12px;bottom:54px;pointer-events:auto}#bar button{font-size:14px;margin-left:4px}
+#timeline{font-size:14px;color:#834029;max-height:25vh;overflow:auto}
+@media(max-width:800px){#choices{display:grid;grid-template-columns:1fr 1fr}#choices button{padding:8px}#choices b{font-size:19px;margin:0}#choices small{font-size:12px}#radar{width:95px;bottom:74px}#guide{font-size:12px}#bar{bottom:76px}#objective,#status{font-size:12px;padding:7px}#cue{bottom:36%;font-size:13px}}
+</style>
+<canvas id="game"></canvas>
+<div id="hud" hidden>
+<div id="status"><div id="office"></div><progress id="health" max="1"></progress></div>
+<div id="objective"><div id="time"></div><div id="task"></div></div>
+<canvas id="radar" width="144" height="200"></canvas>
+<div id="guide"></div><div id="cue"></div><div id="bar"><button id="look">视角</button><button id="stop">暂停</button></div></div>
+<article id="roles" hidden><em>太阁世界　／　桶狭间前夕 · 演义试战</em><h1>清洲急递</h1><div id="choices"></div>
+<div><button id="kiyosu">步行 · 清洲城町</button> <button id="valley">步行 · 谷地街区</button></div></article>
+<article id="pause" hidden><section><h2>暂停</h2><p>蓝旗属织田，赤旗为追兵。头顶金印标记军报。靠近落地军报自动拾取。主将与守门人在提示出现时按 E 发令或开门。</p><button id="resume">继续</button> <button class="again">重试</button> <button class="home"></button></section></article>
+<article id="result" hidden><section><h2 id="outcome"></h2><p id="report"></p><p id="timeline"></p><button class="again">再战</button> <button class="home"></button></section></article>
+<article id="wait">清洲　·　准备战场</article>
+<img id="surface" hidden src="__CRAFT__">
+<script type="application/json" id="ground">__GROUND__</script>
+<script type="application/json" id="data">__EVENT__</script>
+<script type="importmap">__IMPORTS__</script>
+<script type="module">import './view.mjs'</script>
+</html>

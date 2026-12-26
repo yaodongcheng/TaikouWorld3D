@@ -1,0 +1,30 @@
+{
+  "map": {
+    "panel": ["ui_sho_group1_1.png", 711, 2934, 484, 836, "SPGeneral\\GameMenu\\panel_frame"],
+    "paper": ["ui_sho_group1_1.png", 2932, 2875, 618, 798, "SPGeneral\\Frame1\\canvas"],
+    "ear": ["ui_sho_group1_2.png", 1606, 2703, 60, 122, "SPGeneral\\GameMenu\\gamemenu_collapser_button"],
+    "collapse": ["ui_sho_group1_1.png", 2882, 3622, 39, 49, "StdAssets\\arrow_pointing_left"],
+    "rule": ["ui_sho_group1_1.png", 4, 2993, 429, 3, "horizontal_gradient_divider"],
+    "highlight": ["ui_sho_kingdom_1.png", 1190, 208, 585, 87, "SPKingdom\\policy_active_tuple_default"],
+    "door": ["ui_sho_group1_3.png", 2979, 83, 56, 42, "SPGeneral\\GameMenu\\mission_icon"],
+    "sub": ["ui_sho_group1_2.png", 87, 2387, 56, 42, "SPGeneral\\GameMenu\\submenu_icon"],
+    "inn": ["ui_sho_group1_3.png", 2787, 83, 56, 42, "SPGeneral\\GameMenu\\wait_icon"],
+    "trade": ["ui_sho_group1_2.png", 4, 2388, 56, 42, "SPGeneral\\GameMenu\\trade_icon"],
+    "hammer": ["ui_sho_group1_3.png", 3043, 196, 56, 42, "SPGeneral\\GameMenu\\craft_icon"],
+    "leave": ["ui_sho_group1_2.png", 588, 2887, 56, 42, "SPGeneral\\GameMenu\\leave_icon"],
+    "move": ["ui_sho_group1_3.png", 2915, 182, 56, 42, "SPGeneral\\GameMenu\\continue_icon"],
+    "alert": ["ui_sho_group1_2.png", 2533, 3411, 26, 42, "General\\Icons\\icon_issue_available"],
+    "flag": ["ui_sho_group1_2.png", 1082, 2795, 56, 42, "SPGeneral\\GameMenu\\keep_icon"],
+    "visit": ["ui_sho_group1_2.png", 4, 4050, 56, 42, "SPGeneral\\GameMenu\\manage_town_icon"],
+    "bag": ["ui_sho_group1_2.png", 298, 3148, 56, 42, "SPGeneral\\GameMenu\\stash_icon"]
+  },
+  "walk": {
+    "task": ["ui_sho_kingdom_1.png", 597, 676, 585, 87, "SPKingdom\\Diplomacy\\wars_at_peace_tuple"]
+  },
+  "files": {
+    "ui_sho_group1_1.png": "af2674f148f4d7e4764e620595a3570871a75c68dc681ab7abdea3106422f6e1",
+    "ui_sho_group1_2.png": "e62523c0c1f2ed2aa471686881b93853cf479c0f0cd4a8f10add02f168cf506e",
+    "ui_sho_group1_3.png": "263a64fc47c466095e8705d763c94adcc5e616e7f5e2bcef41d40581c6a11ec0",
+    "ui_sho_kingdom_1.png": "b1258306651e38823842ec4ea8432834e3a85769d86194eef42f2239578939ef"
+  }
+}

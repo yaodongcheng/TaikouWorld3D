@@ -1,0 +1,106 @@
+{
+  "fire": {"version":1,"tracks":[
+    {"name":"掌心聚光","phase":"charge","renderer":"halo","settings":{"rate":48,"life":0.15,"spread":0.28,"start":[1,0.63,0.14,1],"end":[1,0.093,0.004,0],"size":[0.16,0.05],"speed":[0,0,0],"gravity":0}},
+    {"name":"蓄力微粒","phase":"charge","renderer":"spark","settings":{"rate":105,"life":0.34,"spread":1.14,"start":[1,0.91,0.45,1],"end":[1,0.093,0.004,0],"size":[0.015,0.001],"speed":[0,0,0],"gravity":0}},
+    {"name":"掌心照明","phase":"charge","renderer":"light","settings":{"color":[1,0.15,0.012],"intensity":2.8}},
+    {"name":"炽焰核心","phase":"flight","renderer":"flame","settings":{"rate":148,"life":0.28,"spread":1.04,"start":[1,0.91,0.45,1],"end":[1,0.093,0.004,0],"size":[0.24,0.035],"speed":[0,0,0.89],"gravity":0}},
+    {"name":"焰心","phase":"flight","renderer":"halo","settings":{"rate":125,"life":0.094,"spread":0.44,"start":[1,0.59,0.09,0.91],"end":[1,0.16,0.01,0],"size":[0.137,0.038],"speed":[0,0,0.2],"gravity":0}},
+    {"name":"流光带","phase":"flight","renderer":"trail","settings":{"count":5,"length":11,"radius":0.118,"size":0.042,"color":[3.8,0.76,0.08,0.71]}},
+    {"name":"飞火","phase":"flight","renderer":"spark","settings":{"rate":155,"life":0.46,"spread":1.08,"start":[1,0.63,0.14,1],"end":[1,0.093,0.004,0],"size":[0.022,0.002],"speed":[0,0,0.6],"gravity":-1.93}},
+    {"name":"焰尾","phase":"flight","renderer":"flame","settings":{"rate":93,"life":0.32,"spread":1.32,"start":[1,0.63,0.14,0.4],"end":[1,0.093,0.004,0],"size":[0.19,0.25],"speed":[0,0,0.49],"gravity":0}},
+    {"name":"随行照明","phase":"flight","renderer":"light","settings":{"color":[1,0.15,0.012],"intensity":10}},
+    {"name":"爆燃","phase":"hit","renderer":"flipbook","settings":{"asset":"flare","size":[2.34,3.58],"playback":1,"turn":-0.2,"rise":0.22,"opacity":1,"color":[4.95,2.14,0.86],"life":0.64,"blend":"add","curves":{"opacity":{"mode":"smooth","keys":[[0,0.25],[0.1,1],[0.42,0.9],[0.75,0.37],[1,0]]},"brightness":{"mode":"smooth","keys":[[0,0.64],[0.13,1.13],[0.41,0.72],[0.77,0.45],[1,0.12]]},"size":{"mode":"smooth","keys":[[0,0],[0.21,0.34],[0.47,0.71],[1,1]]},"rise":{"mode":"smooth","keys":[[0,0],[0.26,0.13],[0.78,0.83],[1,1]]},"turn":{"mode":"smooth","keys":[[0,0],[0.35,0.5],[1,1]]}},"detail":0.97},"at":0,"offset":[0,0,0.43]},
+    {"name":"翻卷残烟","phase":"hit","renderer":"flipbook","settings":{"asset":"smoke","size":[2.45,3.62],"playback":1,"turn":0.19,"rise":1.05,"opacity":0.83,"color":[0.88,0.68,0.58],"life":1.48,"blend":"over","curves":{"opacity":{"mode":"smooth","keys":[[0,0],[0.18,0.78],[0.39,1],[0.78,0.33],[1,0]]},"brightness":{"mode":"smooth","keys":[[0,1.12],[0.32,0.9],[1,0.53]]},"size":{"mode":"smooth","keys":[[0,0],[0.12,0.26],[0.55,0.8],[1,1]]},"rise":{"mode":"smooth","keys":[[0,0],[0.26,0.13],[0.78,0.83],[1,1]]},"turn":{"mode":"smooth","keys":[[0,0],[0.35,0.5],[1,1]]}},"detail":0.25},"at":0.25,"offset":[0,0,0.53]},
+    {"name":"火屑迸裂","phase":"hit","renderer":"mesh","settings":{"count":34,"size":0.054,"gravity":-8,"speed":4.8,"life":0.74,"color":[4.2,1.02,0.065,0.96]},"offset":[0,0,0.12]},
+    {"name":"冲击闪光","phase":"hit","renderer":"halo","settings":{"rate":0,"life":0.21,"spread":0.54,"start":[1,0.91,0.45,1],"end":[1,0.093,0.004,0],"size":[0.76,0.09],"speed":[0,0,0],"gravity":0,"burst":2},"offset":[0,0,0.24]},
+    {"name":"扩散微粒","phase":"hit","renderer":"spark","settings":{"rate":0,"life":0.68,"spread":3.01,"start":[1,0.91,0.45,1],"end":[1,0.093,0.004,0],"size":[0.026,0.002],"speed":[0,0,1.66],"gravity":-6.8,"burst":72},"offset":[0,0,0.11]},
+    {"name":"热浪","phase":"hit","renderer":"flame","settings":{"rate":0,"life":0.36,"spread":2.18,"start":[1,0.63,0.14,0.72],"end":[1,0.093,0.004,0],"size":[0.25,0.51],"speed":[0,0,1.41],"gravity":0,"burst":11},"at":0.05,"offset":[0,0,0.142]},
+    {"name":"残烟","phase":"hit","renderer":"mist","settings":{"rate":13,"life":1.04,"spread":0.78,"start":[0.15,0.11,0.08,0.66],"end":[0.27,0.29,0.34,0],"size":[0.27,0.69],"speed":[0,0,1.19],"gravity":0},"at":0.16,"duration":0.38,"offset":[0,0,0.12]}
+  ]},
+  "frost": {"version":1,"tracks":[
+    {"name":"掌心聚光","phase":"charge","renderer":"halo","settings":{"rate":48,"life":0.15,"spread":0.28,"start":[0.56,0.91,1,1],"end":[0.12,0.48,1,0],"size":[0.16,0.05],"speed":[0,0,0],"gravity":0}},
+    {"name":"蓄力微粒","phase":"charge","renderer":"spark","settings":{"rate":105,"life":0.34,"spread":1.14,"start":[0.86,1,1,1],"end":[0.12,0.48,1,0],"size":[0.015,0.001],"speed":[0,0,0],"gravity":0}},
+    {"name":"掌心照明","phase":"charge","renderer":"light","settings":{"color":[0.11,0.51,1],"intensity":2.8}},
+    {"name":"冰晶核心","phase":"flight","renderer":"halo","settings":{"rate":98,"life":0.14,"spread":0.65,"start":[0.86,1,1,1],"end":[0.12,0.48,1,0],"size":[0.083,0.014],"speed":[0,0,0.18],"gravity":0}},
+    {"name":"棱晶箭头","phase":"flight","renderer":"crystal","settings":{"color":[0.21,0.77,1.35],"size":0.101,"length":0.78}},
+    {"name":"流光带","phase":"flight","renderer":"trail","settings":{"count":4,"length":14,"radius":0.093,"size":0.028,"color":[0.34,1.67,3.8,0.63]}},
+    {"name":"霜尘","phase":"flight","renderer":"spark","settings":{"rate":155,"life":0.46,"spread":1.08,"start":[0.56,0.91,1,1],"end":[0.12,0.48,1,0],"size":[0.022,0.002],"speed":[0,0,0.6],"gravity":-1.93}},
+    {"name":"冷凝雾","phase":"flight","renderer":"mist","settings":{"rate":52,"life":0.44,"spread":0.46,"start":[0.56,0.91,1,0.39],"end":[0.12,0.48,1,0],"size":[0.13,0.34],"speed":[0,0,0.49],"gravity":0}},
+    {"name":"随行照明","phase":"flight","renderer":"light","settings":{"color":[0.11,0.51,1],"intensity":10}},
+    {"name":"碎冰冷雾","phase":"hit","renderer":"flipbook","settings":{"asset":"smoke","size":[1.73,3.08],"playback":1,"turn":-0.18,"rise":0.32,"opacity":0.62,"color":[1.16,2.47,3.55],"life":1.18,"blend":"over","curves":{"opacity":{"mode":"smooth","keys":[[0,0],[0.18,0.78],[0.39,1],[0.78,0.33],[1,0]]},"brightness":{"mode":"smooth","keys":[[0,1.55],[0.32,0.9],[1,0.53]]},"size":{"mode":"smooth","keys":[[0,0],[0.12,0.26],[0.55,0.8],[1,1]]},"rise":{"mode":"smooth","keys":[[0,0],[0.26,0.13],[0.78,0.83],[1,1]]},"turn":{"mode":"smooth","keys":[[0,0],[0.35,0.5],[1,1]]}},"detail":0.25},"at":0.065,"offset":[0,0,0.39]},
+    {"name":"冰棱迸裂","phase":"hit","renderer":"mesh","settings":{"count":36,"size":0.137,"gravity":-8,"speed":3.32,"life":0.74,"color":[0.31,1.27,2.7,0.85]},"offset":[0,0,0.12]},
+    {"name":"冲击闪光","phase":"hit","renderer":"halo","settings":{"rate":0,"life":0.21,"spread":0.54,"start":[0.86,1,1,1],"end":[0.12,0.48,1,0],"size":[0.76,0.09],"speed":[0,0,0],"gravity":0,"burst":6},"offset":[0,0,0.24]},
+    {"name":"扩散微粒","phase":"hit","renderer":"spark","settings":{"rate":0,"life":0.68,"spread":3.01,"start":[0.86,1,1,1],"end":[0.12,0.48,1,0],"size":[0.026,0.002],"speed":[0,0,1.66],"gravity":-6.8,"burst":72},"offset":[0,0,0.11]},
+    {"name":"贴地霜气","phase":"hit","renderer":"mist","settings":{"rate":0,"life":1.42,"spread":2.13,"start":[0.45,0.71,0.91,0.29],"end":[0.55,0.77,0.92,0],"size":[0.22,0.64],"speed":[0,0,0.39],"gravity":0,"burst":21},"at":0.05,"offset":[0,0,0.142]},
+    {"name":"冰雾消隐","phase":"hit","renderer":"mist","settings":{"rate":31,"life":1.04,"spread":0.78,"start":[0.7,0.86,0.98,0.25],"end":[0.27,0.29,0.34,0],"size":[0.27,0.69],"speed":[0,0,0.27],"gravity":0},"at":0.16,"duration":0.38,"offset":[0,0,0.12]}
+  ]},
+  "steam": {"version":1,"tracks":[
+    {"name":"湿雾","phase":"hit","renderer":"flipbook","settings":{"asset":"smoke","size":[1.1,2.14],"playback":0.79,"turn":-0.11,"rise":0.71,"opacity":0.54,"color":[1.85,2.18,2.46],"life":1.9,"blend":"over","curves":{"opacity":{"mode":"smooth","keys":[[0,0],[0.18,0.78],[0.39,1],[0.78,0.33],[1,0]]},"brightness":{"mode":"smooth","keys":[[0,1.12],[0.32,0.9],[1,0.53]]},"size":{"mode":"smooth","keys":[[0,0],[0.12,0.26],[0.55,0.8],[1,1]]},"rise":{"mode":"smooth","keys":[[0,0],[0.26,0.13],[0.78,0.83],[1,1]]},"turn":{"mode":"smooth","keys":[[0,0],[0.35,0.5],[1,1]]}},"detail":0.25}}
+  ]},
+  "cinders": {"version":1,"tracks":[
+    {"name":"余烬轻烟","phase":"hit","renderer":"flipbook","settings":{"asset":"smoke","size":[1.54,2.64],"playback":0.66,"turn":0.29,"rise":1.07,"opacity":0.46,"color":[0.77,0.69,0.63],"life":2.21,"blend":"over","curves":{"opacity":{"mode":"smooth","keys":[[0,0],[0.18,0.78],[0.39,1],[0.78,0.33],[1,0]]},"brightness":{"mode":"smooth","keys":[[0,1.12],[0.32,0.9],[1,0.53]]},"size":{"mode":"smooth","keys":[[0,0],[0.12,0.26],[0.55,0.8],[1,1]]},"rise":{"mode":"smooth","keys":[[0,0],[0.26,0.13],[0.78,0.83],[1,1]]},"turn":{"mode":"smooth","keys":[[0,0],[0.35,0.5],[1,1]]}},"detail":0.25}}
+  ]},
+  "katon": {"version":1,"tracks":[
+    {"name":"掌心聚光","phase":"charge","renderer":"halo","settings":{"rate":48,"life":0.15,"spread":0.28,"start":[1,0.63,0.14,1],"end":[1,0.093,0.004,0],"size":[0.16,0.05],"speed":[0,0,0],"gravity":0}},
+    {"name":"蓄力微粒","phase":"charge","renderer":"spark","settings":{"rate":105,"life":0.34,"spread":1.14,"start":[1,0.91,0.45,1],"end":[1,0.093,0.004,0],"size":[0.015,0.001],"speed":[0,0,0],"gravity":0}},
+    {"name":"掌心照明","phase":"charge","renderer":"light","settings":{"color":[1,0.15,0.012],"intensity":2.8}},
+    {"name":"炽焰核心","phase":"flight","renderer":"flame","settings":{"rate":148,"life":0.28,"spread":2.496,"start":[1,0.91,0.45,1],"end":[1,0.093,0.004,0],"size":[0.528,0.07700000000000001],"speed":[0,0,0.89],"gravity":0}},
+    {"name":"焰心","phase":"flight","renderer":"halo","settings":{"rate":125,"life":0.094,"spread":1.056,"start":[1,0.59,0.09,0.91],"end":[1,0.16,0.01,0],"size":[0.30140000000000006,0.08360000000000001],"speed":[0,0,0.2],"gravity":0}},
+    {"name":"流光带","phase":"flight","renderer":"trail","settings":{"count":5,"length":11,"radius":0.36,"size":0.11,"color":[3.8,0.76,0.08,0.71]}},
+    {"name":"飞火","phase":"flight","renderer":"spark","settings":{"rate":155,"life":0.46,"spread":2.592,"start":[1,0.63,0.14,1],"end":[1,0.093,0.004,0],"size":[0.026399999999999996,0.0024],"speed":[0,0,0.6],"gravity":-1.93}},
+    {"name":"焰尾","phase":"flight","renderer":"flame","settings":{"rate":93,"life":0.32,"spread":3.168,"start":[1,0.63,0.14,0.4],"end":[1,0.093,0.004,0],"size":[0.41800000000000004,0.55],"speed":[0,0,0.49],"gravity":0}},
+    {"name":"随行照明","phase":"flight","renderer":"light","settings":{"color":[1,0.15,0.012],"intensity":21}},
+    {"name":"爆燃","phase":"hit","renderer":"flipbook","settings":{"asset":"flare","size":[3.5,4.8],"playback":1,"turn":-0.2,"rise":0.22,"opacity":1,"color":[4.95,2.14,0.86],"life":0.64,"blend":"add","curves":{"opacity":{"mode":"smooth","keys":[[0,0.25],[0.1,1],[0.42,0.9],[0.75,0.37],[1,0]]},"brightness":{"mode":"smooth","keys":[[0,0.64],[0.13,1.13],[0.41,0.72],[0.77,0.45],[1,0.12]]},"size":{"mode":"smooth","keys":[[0,0],[0.21,0.34],[0.47,0.71],[1,1]]},"rise":{"mode":"smooth","keys":[[0,0],[0.26,0.13],[0.78,0.83],[1,1]]},"turn":{"mode":"smooth","keys":[[0,0],[0.35,0.5],[1,1]]}},"detail":0.97},"at":0,"offset":[0,0,0.43]},
+    {"name":"翻卷残烟","phase":"hit","renderer":"flipbook","settings":{"asset":"smoke","size":[3.5,4.8],"playback":1,"turn":0.19,"rise":1.05,"opacity":0.83,"color":[0.88,0.68,0.58],"life":1.48,"blend":"over","curves":{"opacity":{"mode":"smooth","keys":[[0,0],[0.18,0.78],[0.39,1],[0.78,0.33],[1,0]]},"brightness":{"mode":"smooth","keys":[[0,1.12],[0.32,0.9],[1,0.53]]},"size":{"mode":"smooth","keys":[[0,0],[0.12,0.26],[0.55,0.8],[1,1]]},"rise":{"mode":"smooth","keys":[[0,0],[0.26,0.13],[0.78,0.83],[1,1]]},"turn":{"mode":"smooth","keys":[[0,0],[0.35,0.5],[1,1]]}},"detail":0.25},"at":0.25,"offset":[0,0,0.53]},
+    {"name":"火屑迸裂","phase":"hit","renderer":"mesh","settings":{"count":34,"size":0.054,"gravity":-8,"speed":4.8,"life":0.74,"color":[4.2,1.02,0.065,0.96]},"offset":[0,0,0.12]},
+    {"name":"冲击闪光","phase":"hit","renderer":"halo","settings":{"rate":0,"life":0.21,"spread":0.54,"start":[1,0.91,0.45,1],"end":[1,0.093,0.004,0],"size":[0.76,0.09],"speed":[0,0,0],"gravity":0,"burst":2},"offset":[0,0,0.24]},
+    {"name":"扩散微粒","phase":"hit","renderer":"spark","settings":{"rate":0,"life":0.68,"spread":3.01,"start":[1,0.91,0.45,1],"end":[1,0.093,0.004,0],"size":[0.026,0.002],"speed":[0,0,1.66],"gravity":-6.8,"burst":72},"offset":[0,0,0.11]},
+    {"name":"热浪","phase":"hit","renderer":"flame","settings":{"rate":0,"life":0.36,"spread":2.18,"start":[1,0.63,0.14,0.72],"end":[1,0.093,0.004,0],"size":[0.25,0.51],"speed":[0,0,1.41],"gravity":0,"burst":11},"at":0.05,"offset":[0,0,0.142]},
+    {"name":"残烟","phase":"hit","renderer":"mist","settings":{"rate":13,"life":1.04,"spread":0.78,"start":[0.15,0.11,0.08,0.66],"end":[0.27,0.29,0.34,0],"size":[0.27,0.69],"speed":[0,0,1.19],"gravity":0},"at":0.16,"duration":0.38,"offset":[0,0,0.12]}
+  ]},
+  "puff": {"version":1,"tracks":[
+    {"phase":"hit","name":"烟幕0","renderer":"flipbook","settings":{"asset":"smoke","size":[1.6,2.87],"playback":1.4,"turn":-0.46,"rise":0.72,"opacity":0.95,"color":[2,2.14,2.29],"life":0.9,"blend":"over","curves":{"opacity":{"mode":"smooth","keys":[[0,0],[0.18,0.78],[0.39,1],[0.78,0.33],[1,0]]},"brightness":{"mode":"smooth","keys":[[0,1.12],[0.32,0.9],[1,0.53]]},"size":{"mode":"smooth","keys":[[0,0],[0.12,0.26],[0.55,0.8],[1,1]]},"rise":{"mode":"smooth","keys":[[0,0],[0.26,0.13],[0.78,0.83],[1,1]]},"turn":{"mode":"smooth","keys":[[0,0],[0.35,0.5],[1,1]]}},"detail":0.25},"offset":[-0.35,0,0.45],"at":0},
+    {"phase":"hit","name":"烟幕1","renderer":"flipbook","settings":{"asset":"smoke","size":[1.6,2.87],"playback":1.4,"turn":0,"rise":0.72,"opacity":0.95,"color":[2,2.14,2.29],"life":0.9,"blend":"over","curves":{"opacity":{"mode":"smooth","keys":[[0,0],[0.18,0.78],[0.39,1],[0.78,0.33],[1,0]]},"brightness":{"mode":"smooth","keys":[[0,1.12],[0.32,0.9],[1,0.53]]},"size":{"mode":"smooth","keys":[[0,0],[0.12,0.26],[0.55,0.8],[1,1]]},"rise":{"mode":"smooth","keys":[[0,0],[0.26,0.13],[0.78,0.83],[1,1]]},"turn":{"mode":"smooth","keys":[[0,0],[0.35,0.5],[1,1]]}},"detail":0.25},"offset":[0,0,0.87],"at":0.022},
+    {"phase":"hit","name":"烟幕2","renderer":"flipbook","settings":{"asset":"smoke","size":[1.6,2.87],"playback":1.4,"turn":0.46,"rise":0.72,"opacity":0.95,"color":[2,2.14,2.29],"life":0.9,"blend":"over","curves":{"opacity":{"mode":"smooth","keys":[[0,0],[0.18,0.78],[0.39,1],[0.78,0.33],[1,0]]},"brightness":{"mode":"smooth","keys":[[0,1.12],[0.32,0.9],[1,0.53]]},"size":{"mode":"smooth","keys":[[0,0],[0.12,0.26],[0.55,0.8],[1,1]]},"rise":{"mode":"smooth","keys":[[0,0],[0.26,0.13],[0.78,0.83],[1,1]]},"turn":{"mode":"smooth","keys":[[0,0],[0.35,0.5],[1,1]]}},"detail":0.25},"offset":[0.35,0,0.45],"at":0.044}
+  ]},
+  "strike": {"version":1,"tracks":[
+    {"phase":"hit","name":"打击","renderer":"spark","settings":{"rate":0,"life":0.3,"spread":3.8,"size":[0.025,0.001],"speed":[0,0,0.12],"gravity":0,"start":[1,0.89,0.56,1],"end":[0,0.39,1,0],"burst":35},"offset":[0,0,1]}
+  ]},
+  "shadow": {"version":1,"tracks":[
+    {"phase":"charge","name":"结印","renderer":"spark","settings":{"rate":90,"life":0.3,"spread":0.87,"size":[0.013,0.001],"speed":[0,0,0.12],"gravity":0,"start":[0.78,0.91,1,1],"end":[0,0.39,1,0]}},
+    {"phase":"charge","name":"印光","renderer":"light","settings":{"color":[0.56,0.77,1],"intensity":2}},
+    {"phase":"hit","name":"化烟","renderer":"flipbook","settings":{"asset":"smoke","size":[1.6,2.87],"playback":1.4,"turn":0,"rise":0.72,"opacity":0.95,"color":[2,2.14,2.29],"life":0.9,"blend":"over","curves":{"opacity":{"mode":"smooth","keys":[[0,0],[0.18,0.78],[0.39,1],[0.78,0.33],[1,0]]},"brightness":{"mode":"smooth","keys":[[0,1.12],[0.32,0.9],[1,0.53]]},"size":{"mode":"smooth","keys":[[0,0],[0.12,0.26],[0.55,0.8],[1,1]]},"rise":{"mode":"smooth","keys":[[0,0],[0.26,0.13],[0.78,0.83],[1,1]]},"turn":{"mode":"smooth","keys":[[0,0],[0.35,0.5],[1,1]]}},"detail":0.25},"offset":[0,0,0.87],"at":0.022}
+  ]},
+  "chidori": {"version":1,"tracks":[
+    {"phase":"charge","name":"掌心流线","renderer":"arc","settings":{"color":[1.1,2.3,6],"count":9,"radius":0.91}},
+    {"phase":"charge","name":"掌心照明","renderer":"light","settings":{"color":[0.39,0.5,1],"intensity":6}},
+    {"phase":"charge","name":"掌心光晕","renderer":"halo","settings":{"rate":90,"life":0.145,"spread":0.29,"size":[0.23,0.001],"speed":[0,0,0.12],"gravity":0,"start":[0.39,0.5,1,1],"end":[0,0.39,1,0]}},
+    {"phase":"charge","name":"掌心碎光","renderer":"spark","settings":{"rate":90,"life":0.23,"spread":2.21,"size":[0.014,0.001],"speed":[0,0,0.12],"gravity":0,"start":[0.68,0.94,1,1],"end":[0,0.39,1,0]}},
+    {"phase":"flight","name":"突进流线","renderer":"arc","settings":{"color":[1.1,2.3,6],"count":9,"radius":0.91}},
+    {"phase":"flight","name":"突进照明","renderer":"light","settings":{"color":[0.39,0.5,1],"intensity":6}},
+    {"phase":"flight","name":"突进光晕","renderer":"halo","settings":{"rate":90,"life":0.145,"spread":0.29,"size":[0.23,0.001],"speed":[0,0,0.12],"gravity":0,"start":[0.39,0.5,1,1],"end":[0,0.39,1,0]}},
+    {"phase":"flight","name":"突进碎光","renderer":"spark","settings":{"rate":90,"life":0.23,"spread":2.21,"size":[0.014,0.001],"speed":[0,0,0.12],"gravity":0,"start":[0.68,0.94,1,1],"end":[0,0.39,1,0]}},
+    {"phase":"flight","name":"引流","renderer":"trail","settings":{"color":[1.1,2.3,6,0.68],"count":6,"length":15,"radius":0.13,"size":0.036}},
+    {"phase":"hit","name":"冲击","renderer":"arc","settings":{"color":[1.1,2.3,6],"count":12,"radius":1.79},"offset":[0,0,0.97],"duration":0.34},
+    {"phase":"hit","name":"闪爆","renderer":"halo","settings":{"rate":0,"life":0.27,"spread":1.19,"size":[1.18,0.001],"speed":[0,0,0.12],"gravity":0,"start":[0.39,0.5,1,1],"end":[0,0.39,1,0],"burst":4},"offset":[0,0,0.98]},
+    {"phase":"hit","name":"碎光","renderer":"spark","settings":{"rate":0,"life":0.53,"spread":5,"size":[0.033,0.001],"speed":[0,0,0.12],"gravity":-5,"start":[0.79,0.94,1,1],"end":[0,0.39,1,0],"burst":98},"offset":[0,0,0.97]},
+    {"phase":"hit","name":"震尘","renderer":"flipbook","settings":{"asset":"smoke","size":[2.84,4.22],"playback":1.4,"turn":-0.11,"rise":0.72,"opacity":0.65,"color":[2,2.14,2.29],"life":0.9,"blend":"over","curves":{"opacity":{"mode":"smooth","keys":[[0,0],[0.18,0.78],[0.39,1],[0.78,0.33],[1,0]]},"brightness":{"mode":"smooth","keys":[[0,1.12],[0.32,0.9],[1,0.53]]},"size":{"mode":"smooth","keys":[[0,0],[0.12,0.26],[0.55,0.8],[1,1]]},"rise":{"mode":"smooth","keys":[[0,0],[0.26,0.13],[0.78,0.83],[1,1]]},"turn":{"mode":"smooth","keys":[[0,0],[0.35,0.5],[1,1]]}},"detail":0.25},"offset":[0,0,0.51]},
+    {"phase":"hit","name":"余光","renderer":"light","settings":{"color":[0.39,0.5,1],"intensity":17},"duration":0.18,"offset":[0,0,0.84]}
+  ]},
+  "spiral": {"version":1,"tracks":[
+    {"phase":"charge","name":"掌心流线","renderer":"vortex","settings":{"color":[0.09,1.7,4.1],"count":14,"radius":0.32}},
+    {"phase":"charge","name":"掌心照明","renderer":"light","settings":{"color":[0.04,0.62,1],"intensity":4}},
+    {"phase":"charge","name":"掌心光晕","renderer":"halo","settings":{"rate":90,"life":0.145,"spread":0.29,"size":[0.33,0.001],"speed":[0,0,0.12],"gravity":0,"start":[0.04,0.62,1,1],"end":[0,0.39,1,0]}},
+    {"phase":"charge","name":"掌心碎光","renderer":"spark","settings":{"rate":90,"life":0.23,"spread":1.23,"size":[0.014,0.001],"speed":[0,0,0.12],"gravity":0,"start":[0.68,0.94,1,1],"end":[0,0.39,1,0]}},
+    {"phase":"flight","name":"突进流线","renderer":"vortex","settings":{"color":[0.09,1.7,4.1],"count":14,"radius":0.32}},
+    {"phase":"flight","name":"突进照明","renderer":"light","settings":{"color":[0.04,0.62,1],"intensity":4}},
+    {"phase":"flight","name":"突进光晕","renderer":"halo","settings":{"rate":90,"life":0.145,"spread":0.29,"size":[0.33,0.001],"speed":[0,0,0.12],"gravity":0,"start":[0.04,0.62,1,1],"end":[0,0.39,1,0]}},
+    {"phase":"flight","name":"突进碎光","renderer":"spark","settings":{"rate":90,"life":0.23,"spread":1.23,"size":[0.014,0.001],"speed":[0,0,0.12],"gravity":0,"start":[0.68,0.94,1,1],"end":[0,0.39,1,0]}},
+    {"phase":"flight","name":"引流","renderer":"trail","settings":{"color":[0.09,1.7,4.1,0.68],"count":6,"length":15,"radius":0.23,"size":0.059}},
+    {"phase":"hit","name":"冲击","renderer":"vortex","settings":{"color":[0.09,1.7,4.1],"count":12,"radius":0.93},"offset":[0,0,0.97],"duration":0.34},
+    {"phase":"hit","name":"闪爆","renderer":"halo","settings":{"rate":0,"life":0.27,"spread":1.19,"size":[1.18,0.001],"speed":[0,0,0.12],"gravity":0,"start":[0.04,0.62,1,1],"end":[0,0.39,1,0],"burst":4},"offset":[0,0,0.98]},
+    {"phase":"hit","name":"碎光","renderer":"spark","settings":{"rate":0,"life":0.53,"spread":5,"size":[0.033,0.001],"speed":[0,0,0.12],"gravity":-5,"start":[0.79,0.94,1,1],"end":[0,0.39,1,0],"burst":98},"offset":[0,0,0.97]},
+    {"phase":"hit","name":"震尘","renderer":"flipbook","settings":{"asset":"smoke","size":[2.84,4.22],"playback":1.4,"turn":-0.11,"rise":0.72,"opacity":0.65,"color":[2,2.14,2.29],"life":0.9,"blend":"over","curves":{"opacity":{"mode":"smooth","keys":[[0,0],[0.18,0.78],[0.39,1],[0.78,0.33],[1,0]]},"brightness":{"mode":"smooth","keys":[[0,1.12],[0.32,0.9],[1,0.53]]},"size":{"mode":"smooth","keys":[[0,0],[0.12,0.26],[0.55,0.8],[1,1]]},"rise":{"mode":"smooth","keys":[[0,0],[0.26,0.13],[0.78,0.83],[1,1]]},"turn":{"mode":"smooth","keys":[[0,0],[0.35,0.5],[1,1]]}},"detail":0.25},"offset":[0,0,0.51]},
+    {"phase":"hit","name":"余光","renderer":"light","settings":{"color":[0.04,0.62,1],"intensity":17},"duration":0.18,"offset":[0,0,0.84]}
+  ]}
+}

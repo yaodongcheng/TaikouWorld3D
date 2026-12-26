@@ -1,0 +1,45 @@
+header{pointer-events:auto;padding:0 8px 0 0;gap:6px;background:#fffaf0f5}
+#shelf{padding:10px 7px 10px 11px;gap:12px;border-radius:5px;text-align:left}
+.identity b{font:700 19px "STSong","SimSun",serif;letter-spacing:.08em}
+.identity small{font:600 10px system-ui;letter-spacing:.13em;margin-top:4px;color:#537271}
+.menuGlyph{font-size:24px;color:#9b4937}
+.flip,#looks,#variants,#editions,#find,.bookhead{display:flex;align-items:center}
+.flip{border-left:1px solid #1e41442a;padding-left:4px}
+.flip button{font:26px Georgia;width:29px;height:40px;border-radius:3px}
+#variants{position:fixed;left:28px;top:102px;z-index:2;background:#fffaf0f5;border-radius:5px;padding:4px;box-shadow:0 3px 18px #122f3b20}
+#variants button,#editions button{padding:7px 10px;border-radius:3px;font-size:13px}
+#compare{margin-left:6px;box-shadow:-5px 0 0 -4px #39241959}
+#wipe{position:absolute;inset:0;margin:auto;width:min(100vw,177.77778dvh);height:min(56.25vw,100dvh);--split:50%;z-index:1;pointer-events:none}
+#wipe img,#split{position:absolute;inset:0;width:100%;height:100%;margin:0}
+#wipe img{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#split{pointer-events:auto;cursor:ew-resize;opacity:0;touch-action:none}
+#wipe span{position:absolute;bottom:18%;left:3%;padding:6px 12px;border-radius:3px;background:#122f37d9;color:#fffaeb;font-size:12px}
+#wipe span+span{left:auto;right:3%}
+#divider{position:absolute;height:100%;width:2px;left:var(--split);background:#fff8e2;box-shadow:0 1px 6px #19272a}
+#divider:after{content:'↔';display:grid;place-items:center;background:#a34232;color:#fff9e7;width:37px;height:37px;border:2px solid #fff8e2;position:absolute;top:50%;border-radius:50%;transform:translate(-50%,-50%);font-size:20px}
+#book{width:min(1140px,94vw);max-width:none;max-height:none;height:min(86dvh,920px);box-sizing:border-box;background:#f8f5eb;color:#173c3e;border:none;border-radius:10px;padding:26px 27px 17px;box-shadow:0 22px 90px #03192064}
+#book[open]{display:flex;flex-direction:column}
+#book::backdrop{background:#0a252ac2}
+.bookhead{gap:14px;margin-bottom:19px}
+.bookhead h2{font:700 26px "STSong","SimSun",serif;letter-spacing:.13em;margin:0 0 3px}
+#closeBook{margin-left:auto;font-size:30px;width:40px;height:40px;border-radius:50%;color:#234945}
+#find{justify-content:space-between;gap:9px}
+#editions{gap:3px}
+#searchTown{border:1px solid #b9c4bb;border-radius:5px;font:inherit;padding:9px 13px;background:#fffdf6;color:inherit;width:221px}
+#note{font-size:12px;line-height:1.6;color:#5d716e;margin:10px 0 15px}
+#cards{display:grid;grid-auto-rows:max-content;min-height:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;overflow:auto;padding:2px 8px 14px 2px;align-content:start;scrollbar-color:#aebcb3 #eeeae0}
+#cards button{display:block;border-radius:5px;padding:0;overflow:hidden;background:#fffdf6;box-shadow:0 1px 4px #13262b20;text-align:left}
+#cards button:hover{box-shadow:0 0 0 2px #a34232}
+#cards button[aria-pressed=true]{background:#204844;box-shadow:0 0 0 2px #204844}
+#cards img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+#cards span{display:block;padding:10px 9px;font:600 15px "SimSun",serif;letter-spacing:.07em}
+#cards b{color:#a34232;margin-right:10px;font:14px Georgia}
+#cards [aria-pressed=true] b{color:#fdcf9a}
+@media(max-width:970px){#cards{grid-template-columns:repeat(3,minmax(0,1fr))}#find{align-items:stretch;flex-direction:column}#searchTown{width:100%}#editions{flex-wrap:wrap}}
+@media(max-width:850px){header{top:12px;left:12px}#shelf{padding:7px;gap:6px}.identity b{font-size:15px}.menuGlyph{font-size:19px}#variants{left:12px;top:66px}#variants button{font-size:12px;padding:6px 7px}#shelf .seal{width:28px;height:28px;font-size:18px}#shelf small{display:none}aside{top:12px;right:12px}aside span{display:none}aside button{padding:0 7px}.flip button{width:21px}}
+@media(max-width:640px){#book{padding:15px 11px;height:94dvh}#cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#editions button{font-size:11px;flex:1;padding:6px}#note{font-size:11px}.bookhead{margin-bottom:10px}#cards span{font-size:13px}#cards b{font-size:12px;margin-right:6px}#cards{padding-right:3px}#variants{top:65px}#shelf{gap:5px}header{padding:0 4px;gap:0}.flip{position:absolute;top:53px;left:219px;background:#fffaf0f5;border-radius:4px;padding:0}.flip button{height:36px;width:32px}aside{gap:1px}aside button{padding:0 5px}#report,#sunpanel{top:106px}#shelf .seal{display:none}#shelf{height:40px}.identity b{font-size:14px}}
+@media(max-width:380px){.identity b{display:none}#shelf .seal{display:grid}}
+#cards button{min-height:max-content}
+@media(max-width:520px){#editions{display:grid;grid-template-columns:1fr 1fr}#note{margin:6px 0 9px}#cards span{font-size:12px}#cards b{font-size:11px}}
+#hint{pointer-events:none}
+#loading{left:50%;top:50%;right:auto;transform:translate(-50%,-50%);padding:13px 20px}
