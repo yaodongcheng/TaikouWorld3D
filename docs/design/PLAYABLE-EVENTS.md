@@ -1,4 +1,6 @@
-# 太阁世界 · 同一座城，同一场仗，不同的人
+# 历史记录 · 清洲急递已废弃
+
+> 本文所述试战已由用户废弃，原有顺序、任务和验收条件失效。下文保留旧记录。当前讨论见[桶狭间与本能寺](TWO-BATTLES.md)。
 
 [独立总案第二稿](TAIKOU-WORLD.md) · [清洲城町底图](../art/kiyosu-1560/README.md) · [视觉语言](VISUAL-LANGUAGE.md) · [可运行的事件数据](../../src/web/sortie/kiyosu.json) · [规则测试](../../tests/sortie.test.mjs)
 
