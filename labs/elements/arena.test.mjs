@@ -1,7 +1,9 @@
+import {register} from 'node:module'
+register('../../tools/combat-loader.mjs',{parentURL:import.meta.url,data:{lab:true}})
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {makeWorld,arts} from './world.js'
-import {createArena,slots} from './arena.js'
+const {createArena,slots}=await import('./arena.js')
 
 function exercise(){
   const events=[],w=makeWorld()

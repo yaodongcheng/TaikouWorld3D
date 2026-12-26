@@ -2,7 +2,7 @@ import {createStanceWheel} from './stance-wheel.js'
 import {openDojoSave} from './dojo-save.js'
 import {unzlibSync} from 'three/addons/libs/fflate.module.js'
 import {createRack} from './rack.js'
-import {unpack,makeKit,labels as studyLabels,order as studyOrder,stances as studyStances} from './armory.js'
+import {unpack,makeKit,labels as studyLabels,order as studyOrder,stances as studyStances} from '../../src/combat/armory.mjs'
 import {names as statusNames,dojoPoint} from './world.js'
 import {waits as skillWaits,ranges as skillRanges} from './arena.js'
 

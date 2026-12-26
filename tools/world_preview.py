@@ -7,6 +7,7 @@ import struct
 import tempfile
 import zlib
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -108,7 +109,7 @@ def local_cast(root):
                            materials=materials), separators=(',', ':'))
 
 
-def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=False):
+def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=False, owari=False):
     web = root/'src/web/world'
     assets = root/'assets/world'
     meta = json.loads((assets/'world.json').read_bytes())
@@ -123,7 +124,8 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
         raise ValueError('Unexpected engine version')
     imports = {pkg['name'] + key[1:]: uri('text/javascript', (engine/path).read_bytes())
                for key, path in pkg['exports'].items() if key in ('./core', './input', './webgl', './navigation', './animation',
-                                                                  './motion', './terrain', './environment', './water', './resources')}
+                                                                  './motion', './terrain', './environment', './water', './resources',
+                                                                  './simulation', './geometry', './timeline')}
     if visit and '@astra/engine/flipbook' in visit[1]:
         imports['@astra/engine/flipbook'] = uri('text/javascript', (engine/pkg['exports']['./flipbook']).read_bytes())
     def load(name):
@@ -169,6 +171,81 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
             yield base64.b64encode(data)
             yield b'</script>'
     review_css, review_js = visit or ('', '')
+    if not visit:
+        sim = web.parent/'sim'
+        combat = root/'src/combat'
+        parts = ['armory', 'exchange', 'melee']
+        if owari:
+            parts += ['locomotion', 'kama', 'duel', 'pose']
+        for name in parts:
+            source = (combat/(name+'.mjs')).read_text('utf8')
+            source = re.sub(r"from '\./([\w-]+)\.mjs'", r"from '@combat/\1'", source)
+            imports['@combat/'+name] = uri('text/javascript', source.encode())
+        for name in ('scenario', 'plans', 'battle', 'signals', 'corps', 'personal', 'world', 'formations', 'desk'):
+            source = (sim/(name+'.mjs')).read_text('utf8')
+            source = re.sub(r"from '\./(\w+)\.mjs'", r"from '@owari/\1'", source)
+            source = re.sub(r"from '\.\./\.\./combat/([\w-]+)\.mjs'", r"from '@combat/\1'", source)
+            imports['@owari/'+name] = uri('text/javascript', source.encode())
+        review_js = "\nimport {campaignDesk} from '@owari/desk'\n"
+        fingerprint = hashlib.sha256(survey)
+        for filename in ('world.json','settlements-1560.json','surface/manifest.json'):
+            fingerprint.update((assets/filename).read_bytes())
+        meta['owariHash'] = fingerprint.hexdigest()
+        meta['owariPlay'] = owari
+        if owari:
+            checks = ['tests/owari-interaction.test.mjs', 'tests/owari-companies.test.mjs']
+            subprocess.run(['node','--test',*checks],cwd=root,check=True)
+            from kiyosu_preview import walking_inputs
+            from visit_preview import dojo_field
+            from career_art import travel_paper
+            street, modules, materials = walking_inputs(root, lambda _: 'null')
+            modules.update(dojo_field(root))
+            modules['dojo-meters'] = (root/'labs/elements/dojo-hud.js').read_text('utf8')
+            modules['@owari/interaction'] = (sim/'interaction.mjs').read_text('utf8')
+            career = web.parent/'career'
+            modules['@owari/utterance'] = 'export '+(career/'utterance.js').read_text('utf8')
+            palette = (root/'labs/elements/dojo-local/hud.rgb').read_bytes()
+            if hashlib.sha256(palette).hexdigest() != '25bf7013c83ad70f8a52e4bc8e8985403e77fefe89884277528caa0459acafe2':
+                raise ValueError('Wrong dojo meter palette')
+            materials['hudRGB'] = base64.b64encode(palette).decode()
+            slices = travel_paper(root).replace('url("../assets/career/washi.webp")','var(--sheet)')
+            materials['fieldCSS'] = slices.replace('.career{',':host{') + (career/'field.css').read_text('utf8')
+            imports.update({key: uri('text/javascript', value.encode()) for key,value in modules.items()})
+            from owari_cast import field_cast, map_company
+            materials['field'] = field_cast(root)
+            company = json.dumps(map_company(materials['field']), separators=(',', ':'))
+            html = html.replace('__SURFACE__','<script type="application/json" id="map-company">'+company+'</script>__SURFACE__')
+            # Keep binary payloads out of the import URL. Each relative module
+            # resolution would otherwise parse a multi-megabyte referring URL.
+            payload = json.dumps(materials, separators=(',', ':')).replace('<', r'\u003c')
+            html = html.replace('__SURFACE__','<script type="application/json" id="owari-materials">'+payload+'</script>__SURFACE__')
+            imports['@owari/actors'] = uri('text/javascript',(sim/'actors.mjs').read_bytes())
+            gear = (root/'labs/front/gear.js').read_text('utf8').split('const heroes=')[0]
+            imports['@owari/gear'] = uri('text/javascript',('const pi=Math.PI;export '+gear).encode())
+            stage = (street/'street.js').read_text('utf8')
+            stage = stage.replace('document.body.prepend(canvas)', 'host.prepend(canvas)')
+            stage = stage.replace('const assets=window.streetAssets', "const assets=JSON.parse($('owari-materials').textContent)")
+            imports_end = stage.index('const $=')
+            stage = stage[:imports_end] + '\nexport async function theater(host){\n' + stage[imports_end:]
+            stage += (street/'trees.js').read_text('utf8')
+            stage += (sim/'field.js').read_text('utf8')
+            imports['@owari/theater'] = uri('text/javascript',stage.encode())
+        review_css = (sim/'desk.css').read_text('utf8')
+        if owari:
+            washi = (career/'washi.css').read_text('utf8')
+            review_css += slices + washi[washi.index('.adventure.career .court .leaf .utterance,'):washi.index('.career .court iframe.still')]
+            review_css += (sim/'field.css').read_text('utf8')
+        paper = root/'assets/career'
+        if (paper/'washi.webp').is_file():
+            sheet = json.loads((paper/'washi.json').read_bytes())
+            W, H = sheet['width'], sheet['height']
+            review_css += '\n#owari{--sheet:url(' + uri('image/webp', (paper/'washi.webp').read_bytes()) + ');'
+            for name in ('cloth','folio','memo','normal','focus','rule','sumi'):
+                x,y,w,h = (sheet['frames'][name][k] for k in ('x','y','w','h'))
+                review_css += f'--{name}:var(--sheet) {100*x/(W-w):.6f}% {100*y/(H-h):.6f}% / {100*W/w:.6f}% {100*H/h:.6f}% no-repeat;'
+            review_css += '}'
+    if visit:
+        html = html.replace('<a id="openOwari" href="?owari=1">尾张一日</a>', '')
     for token, data in [('STYLE', '\n'.join((web/file).read_text('utf8') for file in ('world.css','hud.css')) + review_css),
                         ('IMPORTS', json.dumps(dict(imports=imports))),
                         ('SCRIPT', '\n'.join((web/file).read_text('utf8') for file in
@@ -202,12 +279,15 @@ def write_preview(path, data):
     print('Built dist/'+path.name, len(data), hashlib.sha256(data).hexdigest())
 
 
-def build_world(root, split=False):
+def build_world(root, split=False, owari=False):
     from kiyosu_preview import walking_page
     out = root/'dist'
     out.mkdir(exist_ok=True)
     if out.resolve() != out or out.is_junction() or out.is_symlink():
         raise ValueError('Unexpected dist directory')
+    if owari:
+        write_preview(out/'太阁世界.html',page(root,owari=True))
+        return
     write_preview(out/'kiyosu.html',walking_page(root,local_cast))
     if split:
         tiles = out/'world-tiles'

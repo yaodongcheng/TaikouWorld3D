@@ -126,13 +126,7 @@ function careerEdition(g){
   }
   function line(key,speaker,words,fn){
    const box=fn?action(key,'',fn):make('div',page)
-   box.classList.add('utterance')
-   if(fn)box.replaceChildren()
-   if(speaker)make('b',box,'speaker',speaker)
-   if(speaker===t[7].speaker)make('i',box,'messenger')
-   make('span',box,'words',words)
-   if(fn)make('i',box,'carry')
-   return box
+   return utterance(box,speaker,words,make,speaker===t[7].speaker,!!fn)
   }
   function ledger(title,context){
    const sheet=make('div',page,'ledger')

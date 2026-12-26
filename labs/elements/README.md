@@ -1,5 +1,7 @@
 # 引火 · Astra 0.11.1 元素试验场
 
+个人战斗规则与主游戏共用，见[战斗模块](../../src/combat/README.md)。本目录保留陪练、场景、素材和输入。以前记录中的 duel.js、armory.js、kama.js、locomotion.js 已迁到 src/combat，扩展名改为 .mjs。
+
 [打开离线试验场](candidate/index.html) · [返回战场试验](../index.html)
 
 **剑术道馆近期进展**　[常规切磋](candidate/kenjutsu.html)已支持七种兵器和装备自动存档。按 Menu 或 Esc 进入「装备」，在右手三格编排兵器。十字右键轮换，系统页查看保存时间。[进展汇总、实测截图与待验收项](../../docs/ui/night-raid/DESIGN.md#近期进展与验证)

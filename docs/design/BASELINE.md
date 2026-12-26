@@ -1,0 +1,22 @@
+# 项目定稿与验收索引
+
+每次开工按任务查对应正文与实际调用点。用户最新明确要求优先，其次是[顶层设计](README.md)和对应已定条目。实验、旧交接、截图中的临时界面和本机试调参数都不能自行覆盖定稿。发现冲突先查当前代码和[进度](../PROGRESS.md)，普通技术偏差直接修复。重大新选择才请用户决定。
+
+| 涉及内容 | 已定约束 | 实现与核对入口 |
+| --- | --- | --- |
+| 同局、AI、历史 | 接管同一人，人物受所知与职权约束。势力、军团、部队、个体分层执行。历史引导只创造机会。 | [同局接管](LIVING-HISTORY.md)、[历史开发顺序](HISTORY-PLAN.md)、[尾张仿真](OWARI-SIMULATION.md)、[事件](BATTLE-RULES.md) |
+| 时钟、沙盘、调试 | 同一世界和时间，调试默认隐藏。可观察的选择、执行和结果才构成玩家路径。 | [时间与暂停](SIMULATION.md)、[尾张交接](OWARI-HANDOFF.md)、[沙盘](../../src/web/sim/desk.mjs) |
+| 沙盘部队实体 | 已知部队要在三维地图上看得见，可点选，能分辨统领、队列与行止。名牌和定位点仅作辅助。远景可减员，过时情报不得透露真实移动。 | [队形](../../src/web/sim/formations.mjs)、[地图人物](../../src/web/world/map-cast.js)、[部队回归](../../tests/owari-companies.test.mjs) |
+| 美术与人物 | 从古书走进战国。和纸、靛色书衣、无字图集，空间和动作交给三维场面。先查已有角色和通用兵，按身份选模。缺素材明确报错，禁止静默替换成方块人。 | [视觉语言](VISUAL-LANGUAGE.md)、[场景](../ui/SCENES.md)、[图集](../../assets/career/README.md)、[尾张选模](../../tools/owari_cast.py) |
+| 个人现场，包括新原型 | 清洲町内与道馆为共同参照。跟随和斜俯视，移动、冲刺、镜头、接近交谈、焦点确认与返回。键鼠与手柄一致，常规键位收进按需帮助。 | [清洲现场](../../src/web/kiyosu/visit-field.js)、[道馆实装](../../labs/elements/raid.js)、[输入映射](../ui/night-raid/controls.js)、[通用对白](../../src/web/career/utterance.js) |
+| 个人近战的归属 | 场景调用共用规则。先沿输入、动作、接触、结算和回写查实装。尾张开场信长持刀，接近可交谈人物有 F 提示。 | [模块与验收](../../src/combat/README.md)、[交手结算](../../src/combat/exchange.mjs)、[跨场景测试](../../tests/combat.test.mjs)、[实模测试](../../tests/owari-dojo.test.mjs) |
+| 战斗 | 左上生命精力，左下手持、技能、道具，右下架势轮。锁定、切敌、轻重击、防御、弹反、闪避、架势和技能要有真实反馈。无残心，破防锁零精力，起身后自然恢复。 | [道馆](../../labs/elements/README.md)、[架势轮](../../labs/elements/stance-wheel.js)、[血条与锁定](../../labs/elements/dojo-hud.js)、[战斗记录](../../labs/elements/COMBAT-PASS.md) |
+
+## 交接检查
+
+**目标与实装分开核对。** 上表列的是应遵守的约束。尾张个人近战实际支持范围与问题以[逐项审计](../COMBAT-AUDIT.md)为准。接入方先列原玩法的完整行为链，再核目标场景。检查 `node tools/audit-combat.mjs` 的异常和未关闭项，禁止用其他测试通过代替。
+
+1. 先定位共用入口，写明本次场景实际支持的装备和动作。新定稿维护对应正文，并把可自动识别的偏差写成测试。不要为过检查改弱断言。
+2. 共用战斗改动运行 npm run test:combat，包含两个实验场浏览器检查与尾张实玩回归。其他改动运行 `npm run test:core`。尾张另跑 `npm run test:owari` 和 `npm run build -- --owari`。构建会先执行[现场回归](../../tests/owari-interaction.test.mjs)。这只能检查已覆盖的接线与行为。
+3. 尾张本机运行 `npm run test:owari:play`，自动构建、生成本机检查点、离线启动 Chrome 并输出临时截图目录。可通过 `OWARI_SHOTS` 指定目录。由正常入口检查驻军、行军、旗帜和人物点选、接敌队形、角色、两种视角、焦点、对白与取消、进军、交锋、存读和返回同局。对照实际截图，检查遮挡、文字、输入和状态是否一致。
+4. 在[进度](../PROGRESS.md)分别记录自动检查、本机画面、实体手柄、玩家验收和发行状态。发行另按[仓库约定](../../AGENTS.md)执行。

@@ -12,7 +12,7 @@
 | 其他动作也要用同一套握法 | 为 198 条人物动作配齐 33 骨武器轨道，修正缩放解码、动作过渡和远投镜头。3300 甩锤，5010 甩镰 | [九段原地试播](../../../labs/elements/dojo-local/kama-moves.mp4) |
 | 横跑时链条像固定在手上 | 在移动时保留松链与锤头的速度，修正人物与武器过渡方向相反、折叠骨插值引起的跳动 | [横移前后对比](../../../labs/elements/dojo-local/kama-compare.mp4) · [反向与急停](../../../labs/elements/dojo-local/kama-inertia.mp4) |
 | 接入常规道馆玩法 | 右手当前格装备锁镰后，整备区即可持械走动。进入切磋沿用所选段位，师范会还击。默认战技为薮斩 5211 | [道馆整备](../../../labs/elements/candidate/raid.html) · [常规实战](../../../labs/elements/dojo-local/kama-dojo.mp4) |
-| 手到武器端之间的链条扫中也要算命中 | 镰侧、锤侧的可见链段都参与扫掠，与镰刃、锤头共用一次命中机会。保留格挡、闪避和遮挡规则，待机及普通移动不扣血 | [判定实现](../../../labs/elements/duel.js) · [实战回归](../../../labs/elements/duel.test.mjs) |
+| 手到武器端之间的链条扫中也要算命中 | 镰侧、锤侧的可见链段都参与扫掠，与镰刃、锤头共用一次命中机会。保留格挡、闪避和遮挡规则，待机及普通移动不扣血 | [判定实现](../../../src/combat/duel.mjs) · [实战回归](../../../labs/elements/duel.test.mjs) |
 
 **复查顺序**　先看[连续陪练](../../../labs/elements/dojo-local/kama-live.mp4)的横移、移动格挡、普攻、切段、强攻和武技衔接。再从常规道馆按 Esc / Menu，进入「装备」把当前右手格换为锁镰，返回场内走动，按 Enter / RS 开始切磋。研习列表可暂停、逐帧定位和比对动作，原地试播不累积移动惯性。
 
@@ -65,9 +65,9 @@
 
 | 维护内容 | 当前代码 |
 |---|---|
-| 人物与武器配对、曲线解码、常规装备动作包 | [prepare-arsenal.py](../../../labs/elements/prepare-arsenal.py) · [armory.js](../../../labs/elements/armory.js) · [build.mjs](../../../labs/elements/build.mjs) |
-| 骨架采样、移动惯性、链环和握持外形 | [kama.js](../../../labs/elements/kama.js) · [gear-study.js](../../../labs/elements/gear-study.js) · [scene.js](../../../labs/elements/scene.js) |
-| 装备切换、进入切磋、链段扫掠和伤害 | [raid.js](../../../labs/elements/raid.js) · [duel.js](../../../labs/elements/duel.js) · [arena.js](../../../labs/elements/arena.js) |
+| 人物与武器配对、曲线解码、常规装备动作包 | [prepare-arsenal.py](../../../labs/elements/prepare-arsenal.py) · [armory.mjs](../../../src/combat/armory.mjs) · [build.mjs](../../../labs/elements/build.mjs) |
+| 骨架采样、移动惯性、链环和握持外形 | [kama.mjs](../../../src/combat/kama.mjs) · [gear-study.js](../../../labs/elements/gear-study.js) · [scene.js](../../../labs/elements/scene.js) |
+| 装备切换、进入切磋、链段扫掠和伤害 | [raid.js](../../../labs/elements/raid.js) · [duel.mjs](../../../src/combat/duel.mjs) · [arena.js](../../../labs/elements/arena.js) |
 | 录像、浏览器回归和本机资源重建 | [kama_review.py](../../../labs/elements/kama_review.py) · [verify.py](../../../labs/elements/verify.py) · [试验场说明](../../../labs/elements/README.md) |
 
 ## 历史记录
@@ -108,10 +108,10 @@
 | 文件 | 重做前的职责与排查点 |
 |---|---|
 | [prepare-arsenal.py](../../../labs/elements/prepare-arsenal.py) | 从 GLB 读 56 骨平移和旋转，缩放只校验。由 `clips.csv` 提取挥击帧，打包后的事件帧列表没有保留镰与配重的类型区别。可对照 `WPN_KAMA_*`、`WPN_WEIGHT_*` 原始记录 |
-| [armory.js](../../../labs/elements/armory.js) 与 [rack.js](../../../labs/elements/rack.js) | 读取 `dojo-local/arsenal/catalog.json`、`kama.js` 动作包。分离平面根位移，研习可按帧跳转。注意区分本地数据包和下行的同名源码 |
-| [kama.js](../../../labs/elements/kama.js) | `createKamaRig` 和 `previewKama`。零基索引 18、19 为左右腕，20、21 为当前解释的配重与镰端挂点。握指取自 5211，镰端变换由程序补算，配重远伸时混入已有挂点轨迹 |
+| [armory.mjs](../../../src/combat/armory.mjs) 与 [rack.js](../../../labs/elements/rack.js) | 读取 `dojo-local/arsenal/catalog.json`、`kama.js` 动作包。分离平面根位移，研习可按帧跳转。注意区分本地数据包和下行的同名源码 |
+| [kama.mjs](../../../src/combat/kama.mjs) | `createKamaRig` 和 `previewKama`。零基索引 18、19 为左右腕，20、21 为当前解释的配重与镰端挂点。握指取自 5211，镰端变换由程序补算，配重远伸时混入已有挂点轨迹 |
 | [gear-study.js](../../../labs/elements/gear-study.js) 与 [scene.js](../../../labs/elements/scene.js) | 练习外形和三段链节。渲染用额外矩阵 56、57 分别表示配重与镰刃，和输入 GLB 的节点编号分开 |
-| [duel.js](../../../labs/elements/duel.js) 与 [battle.js](../../../labs/elements/battle.js) | 实战姿态混合、起手距离、端点扫掠和研习镜头。只有镰刃和锤头判定接触，链节没有独立伤害 |
+| [duel.mjs](../../../src/combat/duel.mjs) 与 [battle.js](../../../labs/elements/battle.js) | 实战姿态混合、起手距离、端点扫掠和研习镜头。只有镰刃和锤头判定接触，链节没有独立伤害 |
 
 ### 当时的下一步建议
 

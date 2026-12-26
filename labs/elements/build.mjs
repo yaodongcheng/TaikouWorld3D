@@ -1,7 +1,9 @@
+import {register} from 'node:module'
+register('../../tools/combat-loader.mjs',{parentURL:import.meta.url,data:{lab:true}})
 import {motionSource} from './resource-bridge.mjs'
-import {duelClips} from './duel.js'
+const {duelClips}=await import('../../src/combat/duel.mjs')
 import {fieldWeapons,emblem} from './field-weapons.mjs'
-import {unpack,makeKit,order,nextCut,strikeTiming} from './armory.js'
+const {unpack,makeKit,order,nextCut,strikeTiming}=await import('../../src/combat/armory.mjs')
 import {unzlibSync} from 'three/addons/libs/fflate.module.js'
 import {deflateSync,inflateSync} from 'node:zlib'
 import {spawnSync} from 'node:child_process'
@@ -60,12 +62,12 @@ const {createSpells}=await import('./spells.js')
 const {Scene}=await import('three')
 createSpells(new Scene(),bank,createAtlasLayer(new Scene(),atlases)).dispose()
 imports['./puddles.js']=url(read('puddles.js'))
-imports['lab/armory']=imports['./armory.js']=url(read('armory.js'))
+// The source graph is shared. Browser modules use this entry's pinned dependencies.
+const combatImports=text=>text.replace(/from '(?:\.\.\/\.\.\/src\/combat\/|\.\/)([\w-]+)\.mjs'/g,"from '@combat/$1'")
+for(const name of ['armory','exchange','swordplay','spatial','sparring','elemental','kama','duel','locomotion'])
+  imports['@combat/'+name]=url(combatImports(read('../../src/combat/'+name+'.mjs')))
 imports['three/addons/libs/fflate.module.js']=url(read('node_modules/three/examples/jsm/libs/fflate.module.js'))
-const studyModule=file=>read(file).replace("'./armory.js'","'lab/armory'")
-imports['./rack.js']=url(studyModule('rack.js'))
-imports['lab/kama']=imports['./kama.js']=url(read('kama.js'))
-imports['./duel.js']=url(studyModule('duel.js').replace("'./kama.js'","'lab/kama'"))
+imports['./rack.js']=url(combatImports(read('rack.js')))
 imports['./hall.js']=url(read('hall.js'))
 imports['./stance-wheel.js']=url(read('stance-wheel.js'))
 imports['./dojo-hud.js']=url(read('dojo-hud.js'))
@@ -73,9 +75,8 @@ imports['./dojo-view.js']=url(read('dojo-view.js'))
 imports['./dojo-fx.js']=url(read('dojo-fx.js'))
 imports['./dojo-save.js']=url(read('dojo-save.js'))
 imports['./dojo-sound.js']=url(read('dojo-sound.js'))
-imports['lab/locomotion']=url(read('locomotion.js'))
-imports['lab/tactics']=url(read('duel-tactics.js'))
-imports['./arena.js']=url(studyModule('arena.js').replace("'./world.js'","'lab/world'").replace("'./locomotion.js'","'lab/locomotion'").replace("'./duel-tactics.js'","'lab/tactics'"))
+imports['lab/tactics']=url(combatImports(read('duel-tactics.js')))
+imports['./arena.js']=url(combatImports(read('arena.js')).replace("'./world.js'","'lab/world'").replace("'./duel-tactics.js'","'lab/tactics'"))
 imports['lab/world']=imports['./world.js']=url(read('world.js'))
 // Private preview only. Keep the ten-soldier scene's original bank separate.
 function dojoBank(){
@@ -260,7 +261,7 @@ if(arsenal&&process.argv.includes('--verify')){
     }
   }
 }
-const script=['const armoryCatalog='+JSON.stringify(arsenal).replaceAll('<','\\u003c'),source('gear-study.js'),source('../emberfall/surface.js'),cast,'const atlasData='+JSON.stringify(atlases).replaceAll('<','\\u003c'),'const spellBank='+JSON.stringify(bank).replaceAll('<','\\u003c'),source('surfaces.js'),scene,source('ninja.js'),source('mantle.js'),source('cues.js'),source('optics.js'),raid,source('battle.js').replace('/* FRONT_INPUT */',()=>source('../front/controls.js')),source('play.js'),source('curve-editor.js'),source('workshop.js')].join('\n')
+const script=combatImports(['const armoryCatalog='+JSON.stringify(arsenal).replaceAll('<','\\u003c'),source('gear-study.js'),source('../emberfall/surface.js'),cast,'const atlasData='+JSON.stringify(atlases).replaceAll('<','\\u003c'),'const spellBank='+JSON.stringify(bank).replaceAll('<','\\u003c'),source('surfaces.js'),scene,source('ninja.js'),source('mantle.js'),source('cues.js'),source('optics.js'),raid,source('battle.js').replace('/* FRONT_INPUT */',()=>source('../front/controls.js')),source('play.js'),source('curve-editor.js'),source('workshop.js')].join('\n'))
 // Sources share one browser module. Reject duplicate bindings before writing the candidate.
 const syntax=spawnSync(process.execPath,['--input-type=module','--check'],{input:script,encoding:'utf8',windowsHide:true})
 if(syntax.status!==0)throw syntax.error??Error(syntax.stderr.slice(-1000))

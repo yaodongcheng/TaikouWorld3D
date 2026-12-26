@@ -1,9 +1,9 @@
 import {createStanceWheel} from 'stance-wheel'
-import {order,stances} from 'dojo-armory'
+import {order,stances} from '@combat/armory'
 
 // Same shadow root, player HUD and starting equipment as a normal dojo match.
-// Only the loadout display is live here. Do not touch the dojo save or spawn a battle.
-export function mountField(host){
+// The scene feeds its own vitals and equipment. Never touch a dojo save.
+export function mountField(host,options={}){
  const root=host.attachShadow({mode:'open'})
  const style=document.createElement('style'),pane=document.createElement('main')
  style.textContent=null /* RAID_STYLE */
@@ -12,7 +12,15 @@ export function mountField(host){
  /* RAID_COMPONENTS */
 
  const show=createStanceWheel(),stanceCodes=['ArrowUp','ArrowLeft','ArrowDown']
- let stance=0,picking=false,energy=100
+ let stance=0,picking=false,energy=100,health=150,maximum=150
+ if(options.katana){
+   rack[0]=[-1,-1,-1]
+   rack[1]=[5,-1,-1]
+   quick.splice(1)
+   held[0]=held[1]=0
+   grip=1
+   stance=2000
+ }
  function resize(){
    fit()
    const scale=Math.min(innerWidth/1920,innerHeight/1080)
@@ -25,7 +33,7 @@ export function mountField(host){
    section.querySelector('em').textContent=value+' / '+max
  }
  function decorate(){
-   meter(0,150,150)
+   meter(0,health,maximum)
    meter(1,energy,100)
    for(const el of main.querySelectorAll('[data-cool]'))el.hidden=true
    main.classList.toggle('stancePick',picking)
@@ -43,6 +51,19 @@ export function mountField(host){
  resize()
  window.addEventListener('resize',resize)
  return {
+   inputMap,
+   view(overhead){sky=overhead;render()},
+   vitals(hp,max,value,stock){
+     if(health===hp&&maximum===max&&energy===value&&quantity[6]===stock)return
+     health=hp;maximum=max;energy=value
+     if(quantity[6]!==stock){
+       quantity[6]=stock
+       render()
+     }else{
+       meter(0,hp,max)
+       meter(1,value,100)
+     }
+   },
    read(){return [held[0],held[1],itemIndex,stance]},
    equip(values){
      if(!Array.isArray(values)||values.length!==4)return
@@ -63,7 +84,8 @@ export function mountField(host){
        if(i<0)return
        stance=order[i]
        if(grip!==1)toggleGrip(1)
-     }else if(code==='ArrowDown')itemIndex=next(occupied(quick),itemIndex)
+     }else if(options.katana)return // Fixed field kit has no alternate weapon or item.
+     else if(code==='ArrowDown')itemIndex=next(occupied(quick),itemIndex)
      else if(code==='ArrowLeft'||code==='ArrowRight')cycle(Number(code==='ArrowRight'))
      else return
      render()

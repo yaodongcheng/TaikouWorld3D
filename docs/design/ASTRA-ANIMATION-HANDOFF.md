@@ -34,7 +34,7 @@
 | [world_preview.py](../../tools/world_preview.py) 与 [build.mjs](../../labs/elements/build.mjs) | 沙盘读取 `common.js` 的 3661 包 0、30 号，分别 100、71 帧，依赖 56 骨。道馆也读同一目录。[道馆音效](../../labs/elements/prepare-sound.py) 绑定目录哈希。只移动目录会同时破坏多个入口 |
 | `labs/front/assets.json`、`labs/emberfall/cast.json` | 前者有 318 个 clips 键及马匹等数据，后者有 14 个 army 键。都是混合容器，保留原位，先核对骨架、绑定姿态、根轨与实际引用。数量不与研习目录相加 |
 | `dojo-local/KayKit-Knight.glb`、`cat-motion.json`、`kaykit-motion.json` | 独立研习和重定向来源，按 [retarget-kaykit.py](../../labs/elements/retarget-kaykit.py) 分开记录输入与输出谱系。逐项确认权利范围 |
-| [duel.js](../../labs/elements/duel.js)、[kama.js](../../labs/elements/kama.js)、[moves.json](../../labs/front/moves.json) | 游戏保留战斗规则和具体兵器表现。经独立测试能复用的采样或多轨同步机制再进入 Astra |
+| [duel.mjs](../../src/combat/duel.mjs)、[kama.mjs](../../src/combat/kama.mjs)、[moves.json](../../labs/front/moves.json) | 游戏保留战斗规则和具体兵器表现。经独立测试能复用的采样或多轨同步机制再进入 Astra |
 
 ## 接收与切换顺序
 

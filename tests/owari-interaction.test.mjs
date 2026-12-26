@@ -1,0 +1,55 @@
+import './combat.test.mjs'
+import {fixtureContact} from './fixture-contact.mjs'
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {fighter,melee} from '../src/combat/melee.mjs'
+
+const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
+test('Owari enters the shared Kiyosu and dojo interaction path',()=>{
+  const field=read('src/web/sim/field.js'),controls=read('src/web/sim/interaction.mjs')
+  assert.match(field,/return bindField\(/)
+  for(const call of ['mountField(','createDojoMeters(','utterance(','createViewRig(','field.vitals(','field.inputMap','field.view(','field.pick('])
+    assert.ok(controls.includes(call),call)
+  assert.doesNotMatch(field+controls,/live-help|live-life|live-talk|<meter|KeyJ|KeyK/)
+  const build=read('tools/world_preview.py')
+  for(const entry of ['dojo_field(root)','career/\'field.css\'','field_cast(root)','interaction.mjs','dojo-hud.js'])
+    assert.ok(build.includes(entry),entry)
+  assert.match(build,/checks = \['tests\/owari-interaction\.test\.mjs', 'tests\/owari-companies\.test\.mjs'\]/)
+  assert.match(build,/subprocess.run\(\['node','--test',\*checks\].*check=True/)
+  const scripts=JSON.parse(read('package.json')).scripts
+  assert.ok(scripts['test:core'].includes('owari-interaction.test.mjs'))
+  assert.ok(scripts['test:owari:play'].includes('owari-browser.py --field'))
+  assert.match(read('src/web/career/map.js'),/return utterance\(/)
+  assert.ok(read('AGENTS.md').includes('docs/design/BASELINE.md'))
+  for(const [,file] of read('docs/design/BASELINE.md').matchAll(/\]\(([^)]+)\)/g))
+    assert.ok(read('docs/design/'+file).length,file)
+})
+function bout(){
+  const p=fighter('oda',1,0,0,8),e=fighter('foe',-1,0,1.5,10)
+  const f={actors:[p,e],limit:55,t:0,hits:0,parries:0}
+  return {p,e,f,tick:(input={},n=1)=>{while(n--)melee(f,input,1/60,fixtureContact)}}
+}
+test('katana contact respects the dojo frames, stance, heavy attack and iai',()=>{
+  for(const [input,on,damage] of [[{attack:true},12,2],[{heavy:true},22,3],[{stance:3000,attack:true},23,3],[{stance:4000,attack:true},10,1],[{skill:true},32,5]]){
+    const {p,e,tick,f}=bout()
+    tick(input,on-1);assert.equal(e.hp,10)
+    tick();assert.equal(e.hp,10-damage)
+    assert.ok(p.stamina<100)
+    tick({},10);assert.equal(f.hits,1)
+  }
+})
+test('timed parry, sustained block, break, recovery, dodge and limited medicine',()=>{
+  const {p,e,tick,f}=bout()
+  e.wind=.01;tick({guard:true})
+  assert.equal(f.deflects,1);assert.equal(p.hp,8)
+  tick({guard:true},12);e.hit=0;e.wind=.01;tick({guard:true})
+  assert.equal(f.parries,2);assert.equal(f.deflects,1);assert.ok(p.stamina<100)
+  p.stamina=5;e.wind=.01;tick({guard:true});assert.ok(p.broken)
+  tick({attack:true},35);assert.equal(p.stamina,0);assert.equal(p.cut,null)
+  tick({},40);assert.ok(p.stamina>0)
+  const b=bout()
+  b.e.wind=.01;b.tick({roll:true});assert.equal(b.p.hp,8);assert.ok(b.p.y<0)
+  b.tick({},33);b.p.hp=2;b.tick({use:true})
+  assert.equal(b.p.hp,5);assert.equal(b.p.medicine,2)
+})

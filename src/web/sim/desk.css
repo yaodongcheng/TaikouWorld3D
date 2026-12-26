@@ -1,0 +1,91 @@
+.owari :is(#journey,footer,#compass),.owari.clean #owari,#owari [hidden]{display:none!important}
+#openOwari{color:#f1d29a}
+#owari{font:16px/1.55 KaiTi,STKaiti,SimSun,serif;color:#30251b;--side:clamp(290px,25vw,374px)}
+#owari>div{position:fixed;filter:drop-shadow(1px 3px 6px #17191390)}
+#owari .paper{background:var(--folio,#ecdbb9);padding:20px}
+#owari .ink{background:var(--cloth,#193848);color:#fff1cb;padding:12px 18px;display:flex;align-items:center;gap:8px}
+#owari .ow-title{left:0;top:0;gap:20px}
+#owari b{font-size:19px;letter-spacing:1px}
+#owari .ow-head{top:0;right:0;white-space:nowrap}
+#owari .ow-head label,#owari .ow-command b{white-space:nowrap}
+#owari .ow-head label{display:flex;align-items:center}
+#owari .ow-panel{right:4px;top:74px;width:var(--side);max-height:calc(100vh - 190px);display:flex;flex-direction:column;gap:5px}
+#owari .ow-row{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#owari .ow-command{bottom:0;left:0;min-width:300px;background:var(--memo,#ecd9b3);padding:14px 21px}
+#owari .ow-command b{font-size:17px}
+#owari .ow-clock{left:50%;transform:translateX(-50%);bottom:0;gap:3px}
+#owari .ow-steps{bottom:0;right:0;gap:0}
+#owari :is(button,select){font:inherit;color:inherit;border:0;padding:5px 8px;background:none;line-height:1.5;white-space:nowrap}
+#owari option{color:#182d39;background:#eddfc4}
+#owari select{border-bottom:1px solid currentColor;padding:3px}
+#owari .paper button{color:#16415a;font-weight:bold}
+#owari .paper :is(button:hover,button:focus-visible,button[aria-pressed=true]){background:var(--sumi,#163649);color:#fff4d4}
+#owari .ink :is(button:hover,button:focus-visible,button[aria-pressed=true]){background:var(--focus,#f5dfb5);color:#172f40}
+#ow-info,#ow-detail{font-size:15px;line-height:1.55}
+#ow-detail{color:#794326;max-height:24vh;overflow:auto}
+#ow-log{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#705239 transparent;min-height:50px;max-height:43vh;background:#efddbabc;padding:4px}
+#owari #ow-log button{text-align:left;display:block;width:100%;white-space:normal;font-weight:normal;font-size:15px;padding:5px 3px}
+#ow-tabs{border-block:1px solid #84633477}
+#ow-note{top:76px;left:95px}
+#ow-time{font-variant-numeric:tabular-nums}
+.owari #directory{left:10px;top:75px;right:auto;bottom:auto;z-index:2}
+.owari #directory section{left:0;right:auto;top:78px;bottom:auto}
+#owari .ow-cover{inset:0;z-index:3;display:flex;align-items:center;background:linear-gradient(95deg,#0e2028ae,transparent 78%);overflow:auto}
+#owari.reading>div:not(.ow-cover,#ow-note),body:has(#owari.reading) #directory{display:none}
+#owari .ow-book{margin:auto 7%;width:min(460px,92vw);padding:46px 37px 38px 52px;box-shadow:-12px 3px 0 #172f39,-14px 3px 0 #b19266,0 8px 26px #17191780}
+#owari .ow-heading{font-size:clamp(42px,4.2vw,72px);letter-spacing:5px;color:#162f3a;font-weight:bold;display:flex;gap:15px;align-items:center;justify-content:center}
+#owari .ow-heading span{font-size:17px;line-height:1.1;color:#f5deb1;background:#903e29;border:3px double #f6deb2;letter-spacing:2px;padding:4px;transform:rotate(-5deg)}
+#owari .ow-book .ow-story{background:var(--cloth,#163649);color:#ffe7b1;width:100%;font-size:21px;padding:11px;margin-top:7px}
+#owari .ow-book .ow-story:hover{color:white;filter:brightness(1.35)}
+#owari.on-foot>div:not(#ow-theater,#ow-note),#owari.marching>div:not(.ow-passage),body:has(#owari:is(.on-foot,.marching)) #directory{display:none}
+#owari .ow-passage{bottom:28px;left:50%;transform:translateX(-50%);font-size:21px}
+#owari #ow-theater{position:fixed;inset:0;z-index:3;filter:none;background:#13202a}
+#ow-theater canvas{inset:0;touch-action:none}
+.ow-date{text-align:center;letter-spacing:4px;color:#78522e}
+#owari .ow-choice{justify-content:center;gap:24px;border-block:1px solid #8f664a80;margin:14px 0;padding:5px}
+#ow-situation{padding:2px 7px 13px;line-height:1.8}
+#owari .ow-side{display:block;width:100%;background:var(--normal,#ecd59e);margin:5px 0;padding:13px 19px;text-align:left}
+#owari .ow-side span{float:right;font-size:14px;line-height:29px}
+#owari .ow-side:first-of-type{color:#83351e}
+#owari .ow-side:hover{color:#fff1da}
+#owari #ow-opening{margin-bottom:18px}
+#owari #ow-ending p{margin:7px 0}
+#owari #ow-ending button{display:block;background:var(--cloth,#183748);color:#fff0c7;width:100%;margin-block:16px}
+#owari #ow-note{z-index:4;pointer-events:none}
+#owari #ow-task{border-block:1px solid #986e4488;padding-block:4px;font-size:15px;text-align:center}
+#owari .ow-command{min-width:318px}
+#owari .ow-command b{color:#863822;font-size:19px}
+#owari .ow-clock [data-do=next]{background:var(--normal,#ebcb8e);color:#132e3c;font-weight:bold;padding-inline:15px}
+#owari .ow-clock [data-do=next]:hover{background:#ffeec1}
+#owari .ink :is(button:hover,button:focus-visible){background:#ecd5a9;color:#142b38}
+#ow-front{color:#752d1a;font-size:15px;background:#f3e1be80;padding:5px}
+.ow-rank{display:flex;gap:2px;margin:4px 0}
+.ow-rank i{flex:1;height:13px;background:#8a714c54}
+.ow-rank .deployed{background:#8c3420;border-bottom:3px solid #502214}
+#owari #ow-tabs button{padding-inline:5px}
+.ow-muster{padding:5px 7px;font-size:15px}
+.ow-muster>div{padding-block:3px}
+#owari .ow-muster select{margin-left:15px;width:calc(100% - 55px);font-weight:bold;color:#16394b}
+.ow-answer{color:#822f1a}
+#owari #ow-log .ow-staff{display:flex;gap:3px;flex-wrap:wrap;margin-top:6px}
+#owari #ow-log .ow-staff button{width:auto;flex:1;text-align:center;color:#ffeec6;background:var(--cloth,#1c4054);font-weight:bold;white-space:nowrap;padding-inline:8px}
+#owari #ow-log .ow-staff button:hover{background:#823e28}
+@media(max-width:1190px){
+ #owari .ow-steps{bottom:65px}
+ #owari .ow-panel{max-height:calc(100vh - 216px)}
+ #owari .ow-clock{left:auto;right:0;transform:none}
+}
+@media(max-height:710px){
+ #owari .ow-panel{top:60px;max-height:calc(100vh - 137px)}
+ #owari .ow-panel:has(.ow-muster) #ow-log{max-height:54vh}
+ #owari .ow-panel:has(.ow-muster){gap:1px}
+ #owari .ow-head:not([hidden])~.ow-panel{max-height:calc(100vh - 204px)}
+}
+@media(max-width:850px){
+ #owari{font-size:14px}
+ #owari .ow-title span{display:none}
+ #owari .ow-head{gap:0}
+ #owari .ow-panel{width:266px}
+ #owari .ow-command{min-width:0}
+ #owari .ink{padding:10px}
+}

@@ -1,4 +1,27 @@
-import {labels,shape,gearFor,loadPack,makeKit,order,stances} from './armory.js'
+import {labels,shape,gearFor,unpack,makeKit,order,stances} from '../../src/combat/armory.mjs'
+
+const cached=new Map()
+function loadPack(catalog,key){
+  if(cached.has(key))return cached.get(key)
+  const job=new Promise((ok,fail)=>{
+    const s=document.createElement('script')
+    s.src='arsenal/'+key+'.js'
+    s.onerror=()=>{s.remove();fail(Error('动作包缺失，请重新构建'))}
+    s.onload=async()=>{
+      s.remove()
+      try{
+        const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(s.bank):Uint8Array.from(atob(s.bank),v=>v.charCodeAt(0))
+        const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))
+        ok(unpack(catalog.groups[key],new Float32Array(await new Response(stream).arrayBuffer())))
+      }catch(e){fail(e)}
+    }
+    document.head.append(s)
+  })
+  cached.set(key,job)
+  if(cached.size>3)cached.delete(cached.keys().next().value)
+  job.catch(()=>cached.delete(key))
+  return job
+}
 
 const skin=`
 :host{position:fixed;inset:0;display:block;z-index:9999;color:#f0e3cb;font:15px/1.5 "Microsoft YaHei",sans-serif;background:linear-gradient(90deg,#0d101400 35%,#0d1014aa 70%),linear-gradient(0deg,#06090de8,transparent 28%);--gold:#e1b77c;pointer-events:auto}

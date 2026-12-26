@@ -1,5 +1,5 @@
 // Rigid study weapons use the same socket matrices as the contact solver.
-import {createKamaRig,previewKama,kamaChain} from './kama.js'
+import {createKamaRig,previewKama,kamaChain} from '../../src/combat/kama.mjs'
 // The masked mesh has rigid, spread hands. Its disconnected hand islands
 // and the skinned infantry hands use the same bind atlas. Keep both source
 // buffers unchanged and reuse the cuffs. Mesh hashes are pinned at build.

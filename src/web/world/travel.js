@@ -71,7 +71,38 @@ function travelRoutes(terrain,roads,roster,main,width=440,height=280){
     path.push({...to})
     return path
   }
-  return {landing,at,plan,afloat,ford}
+  // Share the survey and planner with the traveller. A column has no boats.
+  // Astra already checks building corners, we check both banks as well.
+  function march(from,to,{budget=110000,bias=9,closed=()=>false}={}){
+    const first=index(from.x,from.y),last=index(to.x,to.y)
+    const blocked=k=>!cost[k]||wet(k)||closed(point(k))
+    if(blocked(first)||blocked(last))return {status:'blocked',visited:0}
+    function land(k,j){
+      if(blocked(j))return Infinity
+      if(k%w!==j%w&&Math.abs(k-j)>1){
+        const dx=j%w-k%w
+        if(blocked(k+dx)||blocked(j-dx))return Infinity
+      }
+      return extra(k,j)
+    }
+    const result=search(first,last,{budget,bias,extra:land})
+    if(result.status!=='found')return result
+    const path=result.path.map(point)
+    if(Math.hypot(path[0].x-from.x,path[0].y-from.y)<1e-9)path.shift()
+    const end=path.at(-1)
+    if(!end||Math.hypot(end.x-to.x,end.y-to.y)>1e-9)path.push({x:to.x,y:to.y})
+    return {...result,path}
+  }
+  function sight(a,b,clearance=320){
+    const low=elevation(index(a.x,a.y)),high=elevation(index(b.x,b.y))
+    const n=Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)*18)
+    for(let i=1;i<n;i++){
+      const t=i/n,k=index(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t)
+      if(!cost[k]||elevation(k)>low+(high-low)*t+clearance)return false
+    }
+    return true
+  }
+  return {landing,at,plan,afloat,ford,march,sight}
 }
 
 function journey(start,afloat=()=>false){

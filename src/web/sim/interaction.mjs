@@ -1,0 +1,371 @@
+import * as T from 'three'
+import {createViewRig} from '@astra/engine/controls'
+import {mountField} from 'dojo-field'
+import {createDojoMeters} from 'dojo-meters'
+import {utterance} from '@owari/utterance'
+import {fighter} from '@combat/melee'
+
+const pos=a=>[a.x,a.y,0]
+function make(tag,parent,style,text){
+  const el=document.createElement(tag)
+  if(style)el.className=style
+  if(text)el.textContent=text
+  parent.append(el)
+  return el
+}
+export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,forest,sun,scene,assets,clock}){
+  const hud=make('div',host,'adventure career ow-live')
+  const equipment=make('div',hud,'equipment')
+  const field=mountField(equipment,{katana:true})
+  const shadow=equipment.shadowRoot
+  make('style',shadow,'',assets.fieldCSS+
+    '.field :is(.stanceWheel,.stancePrompt span,.tile:has(b),.abilityIcon){pointer-events:auto;cursor:pointer}')
+  const meters=createDojoMeters(Uint8Array.from(atob(assets.hudRGB),c=>c.charCodeAt(0)))
+  const tags=fig.map(()=>{const el=make('div',hud);meters.attach(el);return el})
+  const pressure=make('canvas',hud,'poise')
+  const goal=make('button',hud,'ink goal')
+  const person=make('button',hud,'partner')
+  const panel=make('div',hud,'court')
+  panel.setAttribute('role','dialog')
+  const page=make('div',panel,'leaf')
+  const answers=make('div',panel,'answers')
+  const keys=new Set(),buttons=new Set(),pulse=new Set()
+  let sim,report,actors,rig,camp,start,running=false,previous,time,skip,lock,drag,cancel,modifier
+  let stick=[0,0],overhead=false,ready=true
+  let partner=0,padActive=false
+  const closeEnough=i=>i>0&&actors[i]?.hp&&actors[i].side>0&&
+    Math.hypot(actors[0].x-actors[i].x,actors[0].y-actors[i].y)<2.6
+  const near=()=>closeEnough(partner)
+  const picking=()=>shadow.querySelector('main').classList.contains('stancePick')
+  let destination=null,sprint=false
+  const changeView=()=>{
+    destination=null
+    overhead=!overhead
+    rig.setMode(overhead?'overhead':'follow')
+    field.view(overhead)
+  }
+  function reset(){
+    keys.clear();pulse.clear();drag=modifier=null;stick=[0,0]
+    field.pick(false)
+    previous=0;destination=null;sprint=false
+  }
+  function close(){
+    reset()
+    panel.hidden=true
+    sim.pause('dialogue',false)
+    cancel=null
+    document.activeElement?.blur()
+  }
+  function dialog(name,text,choices,back=close,index=0){
+    reset()
+    sim.pause('dialogue',true)
+    cancel=back
+    panel.hidden=false
+    page.replaceChildren()
+    utterance(make('div',page),name,text,make)
+    answers.replaceChildren()
+    for(const [label,action] of choices){
+      const button=make('button',answers,'choice',label)
+      button.onclick=()=>{close();action?.()}
+    }
+    answers.children[index].focus()
+  }
+  function leave(reason){
+    running=false
+    host.hidden=true
+    sim.play('map')
+    report(reason)
+  }
+  function brief(){
+    if(!near()||!panel.hidden)return
+    if(!camp){
+      const standing=actors.filter(a=>a.side>0&&a.hp).length
+      const foes=actors.filter(a=>a.side<0&&a.hp).length
+      return dialog('近侍','殿下，我方还有 '+standing+' 人能战，眼前的敌兵还剩 '+foes+' 人。'+
+        (actors[partner].hp<=1?'我伤得重，恐怕撑不了多久了。':'我还能守住这里。'),[['继续迎战']])
+    }
+    if(partner===2)return dialog('善照寺砦 · 足轻','殿下，队将在门前候着。东丘路窄，前队过了路口，后队才能跟上。',[['知道了']])
+    dialog('善照寺砦 · 队将','殿下，东丘路狭，先到的人才能展开。现在就动身，还是等后队赶上？',[
+      ['立即进军',()=>leave('lead')],['等候后队',()=>leave('wait')],['再看看']])
+  }
+  function guide(){
+    const resume=()=>menu(2)
+    dialog('操作',camp?
+      '移动　WASD／左摇杆　　冲刺　Z／按左摇杆\n交谈　F／A　　视角　Tab／Y\n选段　长按 E／RB，再按方向键上、左、下':
+      '轻击／重击　左键／Shift＋左键　　RB／RT\n格挡、弹反　右键／LB　　居合　Shift＋右键／LT\n闪避　空格／B　　伤药　R／X　　锁定　Q／按右摇杆\n询问近侍　F／A　　切敌　X／右摇杆　　选段　长按 E／Y ＋ 方向键　　视角　Tab／View',
+      [['返回',resume]],resume)
+  }
+  function menu(index=0){
+    dialog(camp?'善照寺砦外':'东丘前线',camp?'向队将问明军情，决定何时进军。':'击退今川前锋。此刻收队，双方伤员仍计入军阵。',[
+      ['继续'],[overhead?'第三人称':'斜俯视',changeView],['查看操作',guide],
+      camp?['返回沙盘',()=>leave('return')]:['收队',()=>{skip=true}]],close,index)
+  }
+  function finish(r){
+    dialog('东丘前线 · '+r.outcome,'命中 '+r.hits+' 次，格挡 '+r.parries+' 次，其中弹反 '+r.deflects+' 次。织田军负伤 '+r.losses.oda+' 人，今川军负伤 '+r.losses.ima+' 人。'+
+      (r.outcome==='负伤'?'近侍将你救下，本队将在本轮撤离。':'邻队仍在交锋。'),[['返回军阵',()=>leave('return')]],null)
+  }
+  goal.onclick=()=>menu()
+  person.onclick=brief
+  function select(direction=0){
+    if(camp)return
+    const all=actors.filter(a=>a.side<0&&a.hp).map(a=>({id:a.id,position:pos(a)}))
+    lock=rig.select(pos(actors[0]),all,lock,direction)?.id
+  }
+  function navigate(action){
+    const list=[...answers.children],i=list.indexOf(document.activeElement)
+    if(action==='back'||action==='menu')cancel?.()
+    if(action==='ok')(list[i]||list[0]).click()
+    if(['up','down','left','right'].includes(action)){
+      const offset=action==='up'||action==='left'?-1:1
+      list[(i+offset+list.length)%list.length].focus()
+    }
+  }
+  function press(action){
+    if(!panel.hidden)return navigate(action)
+    if(action==='menu'||action==='back'){
+      if(picking()){modifier=null;field.pick(false)}
+      else menu()
+    }
+    else if(action==='guide')guide()
+    else if(action==='view')changeView()
+    else if(action==='ok')brief()
+    else if(action==='modifier')modifier={since:performance.now(),held:false}
+    else if(action==='lock'){if(lock)lock=null;else select()}
+    else if(action==='switch')select(1)
+    else if(action==='sprint')sprint=!sprint
+    else if(['up','down','left','right'].includes(action)){
+      if(modifier){modifier.held=true;field.pick(true)}
+      field.arrow('Arrow'+action[0].toUpperCase()+action.slice(1))
+    }else if(action)pulse.add(action)
+  }
+  function releaseModifier(){
+    if(!modifier)return
+    const tap=!modifier.held&&performance.now()-modifier.since<300
+    modifier=null;field.pick(false)
+    if(tap&&camp&&panel.hidden)brief()
+  }
+  const map=field.inputMap
+  const keyAction=code=>code==='KeyF'?'ok':map.keys[code]||map.battle[code]||({KeyE:'modifier',KeyC:'walk'})[code]
+  function key(e){
+    if(!running||e.altKey||e.ctrlKey||e.metaKey)return
+    const action=keyAction(e.code)
+    if(!action)return
+    e.preventDefault()
+    if(e.repeat||e.code==='KeyF'&&!panel.hidden)return
+    padActive=false
+    if(panel.hidden)keys.add(action)
+    press(action)
+  }
+  window.addEventListener('keyup',e=>{
+    if(!running)return
+    keys.delete(keyAction(e.code))
+    if(e.code==='KeyE')releaseModifier()
+  })
+  window.addEventListener('blur',()=>{if(running)reset()})
+  document.addEventListener('visibilitychange',()=>{if(running)reset()})
+  function pad(dt){
+    const device=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected)
+    const axis=i=>Math.abs(device?.axes[i])>.2?device.axes[i]:0
+    const pressed=i=>!!device?.buttons[i]?.pressed
+    const wasMenu=!panel.hidden
+    const layout=wasMenu?map.menu:camp?{0:'ok',3:'view',5:'modifier',9:'menu',10:'sprint'}:
+      {...map.field,0:'ok',3:'modifier',8:'view'}
+    for(let i=0;i<18;i++){
+      if(pressed(i)===buttons.has(i))continue
+      if(pressed(i)){
+        padActive=true
+        buttons.add(i)
+        if(wasMenu===!panel.hidden)press(map.directions[i]||layout[i])
+      }else{
+        buttons.delete(i)
+        if(i===(camp?5:3))releaseModifier()
+      }
+    }
+    if(!panel.hidden||wasMenu)return
+    stick=[axis(0),-axis(1)]
+    if(stick[0]||stick[1]||axis(2)||axis(3))padActive=true
+    if(lock){
+      if(Math.abs(axis(2))<.4)ready=true
+      if(ready&&Math.abs(axis(2))>.72){select(Math.sign(axis(2)));ready=false}
+    }else rig.look(axis(2)*dt*2.6,axis(3)*dt*1.8)
+  }
+  const ray=new T.Raycaster(),floor=new T.Plane(new T.Vector3(0,1,0),0)
+  function point(e){
+    const mouse=new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight)
+    ray.setFromCamera(mouse,camera)
+    const hit=ray.ray.intersectPlane(floor,new T.Vector3())
+    if(!hit)return
+    const foe=actors.find(a=>a.hp&&a.side<0&&ray.ray.distanceToPoint(new T.Vector3(a.x,.95,-a.y))<.9)
+    destination=foe?{enemy:foe.id}:{x:T.MathUtils.clamp(hit.x,camp?-5:-6,camp?5:6),y:T.MathUtils.clamp(-hit.z,-8,10)}
+  }
+  canvas.oncontextmenu=e=>e.preventDefault()
+  canvas.onwheel=e=>{e.preventDefault();if(panel.hidden)rig.zoom(e.deltaY<0?.82:1.22)}
+  canvas.onpointerdown=e=>{
+    if(!panel.hidden)return
+    padActive=false
+    canvas.setPointerCapture(e.pointerId)
+    if(e.button===1){e.preventDefault();press('lock');return}
+    if(overhead&&!e.button&&!e.shiftKey){drag='point';point(e);return}
+    destination=null
+    drag=true
+    if(!camp&&[0,2].includes(e.button)){
+      const action=e.shiftKey?(e.button?'ability':'heavy'):(e.button?'offhand':'light')
+      keys.add(action);pulse.add(action)
+    }
+  }
+  canvas.onpointermove=e=>{
+    if(!drag||!panel.hidden)return
+    if(drag==='point')point(e)
+    else if(!lock)rig.look(e.movementX*.005,e.movementY*.003)
+  }
+  canvas.onpointerup=canvas.onpointercancel=()=>{
+    drag=false
+    for(const action of ['light','heavy','offhand','ability'])keys.delete(action)
+  }
+  shadow.addEventListener('click',e=>{
+    if(!panel.hidden)return
+    const t=e.target,choice=t.closest('.stancePrompt span')
+    if(choice){
+      field.arrow(['ArrowUp','ArrowLeft','ArrowDown'][[...choice.parentNode.children].indexOf(choice)])
+      field.pick(false)
+    }else if(t.closest('.stanceWheel'))field.pick(!picking())
+    else if(t.closest('.abilityIcon'))press('ability')
+    else if(t.closest('.tile')?.querySelector('b'))press('use')
+  })
+  function step(dt){
+    if(!panel.hidden||!running)return
+    const down=(action,index)=>keys.has(action)||pulse.has(action)||buttons.has(index)
+    let [x,y]=rig.move(+keys.has('east')-keys.has('west')+stick[0],+keys.has('north')-keys.has('south')+stick[1])
+    const player=actors[0],walk=keys.has('walk')
+    if(x||y||pulse.has('roll')||pulse.has('ability'))destination=null
+    let pursue
+    if(destination){
+      const at=destination.enemy?actors.find(b=>b.id===destination.enemy&&b.hp):destination
+      if(!at)destination=null
+      else{
+        const dx=at.x-player.x,dy=at.y-player.y,d=Math.hypot(dx,dy)
+        if(d>(destination.enemy?1.93:.14)){x=dx/d;y=dy/d}
+        else if(destination.enemy)pursue=at.id
+        else destination=null
+      }
+    }
+    if(!(x||y)||player.stamina<1)sprint=false
+    time+=dt
+    if(camp){
+      const a=actors[0],fast=sprint&&(x||y)&&a.stamina>1
+      a.dx=a.dy=0;a.sprinting=!!fast
+      a.stance=field.read()[3]
+      a.walk=walk&&!fast
+      a.stamina=T.MathUtils.clamp(a.stamina+(fast?-19:27)*dt,0,100)
+      if(x||y){
+        a.dir=Math.atan2(x,y)
+        const speed=fast?6.5:walk?1.5:3.6
+        const nx=T.MathUtils.clamp(a.x+x*dt*speed,-5,5),ny=T.MathUtils.clamp(a.y+y*dt*speed,-8,10)
+        if(actors.slice(1).every(b=>Math.hypot(nx-b.x,ny-b.y)>.88)){
+          a.dx=nx-a.x;a.dy=ny-a.y;a.x=nx;a.y=ny
+        }
+      }
+      combat.sample(actors,true)
+      if(Math.floor(time)>sim.time-start)sim.advance(1,{inspect:true})
+    }else{
+      const f=sim.fight({x,y,lock:pursue||lock,walk,sprint,stance:field.read()[3],attack:!!pursue||down('light',5),
+        guard:down('offhand',4),heavy:down('heavy',7),skill:down('ability',6),
+        roll:pulse.has('roll'),use:pulse.has('use'),leave:skip},combat)
+      actors=f.actors
+      if(f.result)finish(f.result)
+    }
+    pulse.clear()
+  }
+  function render(dt){
+    const visible=actors.map((a,i)=>combat.read(i,clock.alpha))
+    const a=actors[0]
+    if(lock&&!actors.some(b=>b.id===lock&&b.hp))select()
+    const target=actors.find(b=>b.id===lock)
+    const {eye,center}=rig.step(dt,pos(visible[0]),target?pos(visible[actors.indexOf(target)]):null)
+    camera.position.set(eye[0],eye[2],-eye[1])
+    camera.lookAt(center[0],center[2],-center[1])
+    camera.updateMatrixWorld()
+    person.hidden=true
+    partner=0
+    let best=Infinity
+    const occupied=[]
+    for(let i=1;i<actors.length;i++){
+      const b=actors[i],v=visible[i]
+      if(!b.hp||b.side<0||(!closeEnough(i)&&(!camp||i!==1)))continue
+      const ndc=new T.Vector3(v.x,1.45,-v.y).project(camera)
+      if(Math.abs(ndc.x)>.99||Math.abs(ndc.y)>1||Math.abs(ndc.z)>1)continue
+      const score=Math.hypot(b.x-a.x,b.y-a.y)+.4*Math.abs(ndc.x)
+      if(score<best){partner=i;best=score}
+    }
+    for(let i=0;i<fig.length;i++){
+      const b=actors[i],label=tags[i]
+      fig[i](b,visible[i],camp)
+      label.hidden=true
+      if(!b?.hp||!panel.hidden||b.side>0&&i!==partner||!i)continue
+      const p=new T.Vector3(visible[i].x,2.16,-visible[i].y).project(camera)
+      if(Math.abs(p.x)>1||Math.abs(p.y)>1||Math.abs(p.z)>1)continue
+      const node=i===partner?person:label
+      node.hidden=false
+      const x=(p.x+1)*innerWidth/2
+      let y=Math.max(28,(1-p.y)*innerHeight/2)
+      while(occupied.some(v=>Math.abs(x-v.x)<145&&Math.abs(y-v.y)<31))y-=31
+      occupied.push({x,y})
+      node.style.left=x+'px';node.style.top=y+'px'
+      if(node===person){
+        person.disabled=!near()
+        const key=padActive?'A':'F'
+        const prompt=!camp?key+'　询问近侍':near()?(i===1?'队将':'足轻')+'　'+key+' 交谈':'队将　靠近后按 '+key+' 交谈'
+        if(person.textContent!==prompt)person.textContent=prompt
+      }else{
+        meters.paint(label.firstChild,b.hp/b.max,1-b.stamina/100,!!b.broken)
+        label.lastChild.hidden=b!==target
+        label.classList.toggle('winding',!!b.wind)
+      }
+    }
+    const objective=camp?(partner===1&&near()?'向队将问明军情':'善照寺砦　寻找队将'):
+      '东丘　击退前锋　'+actors.filter(b=>b.side<0&&!b.hp).length+' / 3　'+Math.max(0,55-Math.floor(time))+' 秒'
+    if(goal.textContent!==objective)goal.textContent=objective
+    field.vitals(a.hp,a.max,Math.ceil(a.stamina),a.medicine)
+    pressure.hidden=camp||!panel.hidden
+    if(!camp)meters.paint(pressure,null,1-a.stamina/100,!!a.broken)
+    renderer.render(scene,camera)
+  }
+  function loop(now){
+    if(!running)return
+    const dt=previous?Math.min(.12,(now-previous)/1000):0
+    previous=now
+    if(!document.hidden){
+      pad(dt)
+      if(!running)return
+      if(modifier&&!modifier.held&&now-modifier.since>=300){modifier.held=true;field.pick(true)}
+      if(panel.hidden)clock.advance(dt,1,step)
+      render(dt)
+    }
+    requestAnimationFrame(loop)
+  }
+  return {key,run(game,front,done){
+    sim=game;report=done;camp=!front
+    actors=front?.actors||[fighter('oda',1,0,-5,8),fighter('zen',1,0,2,4),fighter('guard',1,3,3,4)]
+    if(camp){
+      actors[1].dir=actors[2].dir=Math.PI
+      sim.play('field')
+      overhead=false
+      field.equip([0,0,0,2000])
+    }
+    combat.reset(actors,camp)
+    for(const obj of fort)obj.visible=camp
+    for(const obj of forest)obj.visible=!camp
+    scene.fog.density=camp?.023:.038
+    sun.position.set(camp?-19:14,24,10)
+    rig=createViewRig({distance:4.8,pitch:.29,height:1.36,shoulder:.65,overheadDistance:13.4})
+    rig.setMode(overhead?'overhead':'follow')
+    field.view(overhead)
+    start=sim.time;time=0;skip=false;lock=null
+    host.hidden=false
+    panel.hidden=true
+    document.activeElement?.blur()
+    running=true
+    resize();clock.reset();reset()
+    requestAnimationFrame(loop)
+  }}
+}

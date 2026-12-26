@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:browser": "python -B verify.py --duel && python -B verify.py --battle",
     "build": "node build.mjs",
     "check": "node build.mjs --verify && node --test test.mjs arena.test.mjs duel.test.mjs dojo-save.test.mjs"
   },

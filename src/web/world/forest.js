@@ -304,7 +304,7 @@ function woodland(gl,surface,table,mainRoads){
     patches.set(key,items)
     return items
   }
-  function prepare({cx,cy,dist,pitch,aspect,gain,camera,amount,wind}){
+  function prepare({cx,cy,dist,pitch,aspect,gain,camera,amount,wind,canopy}){
     const key=surface.window.join(',')
     if(key!==page){page=key;patches.clear()}
     view=camera
@@ -343,7 +343,8 @@ function woodland(gl,surface,table,mainRoads){
         if(Math.abs(x*vp[0]+(280-y)*vp[4]+vp[12])>1+.92/dist||
            Math.abs(x*vp[1]+(280-y)*vp[5]+z*gain*vp[9]+vp[13])>1+1.3*aspect/dist||table.clear(x,y))continue
         const base=table.ground(x,y,gain)
-        const height=size*fade*transition*(2-transition)
+        const height=size*fade*transition*(2-transition)*(canopy?canopy(x,y):1)
+        if(height<.004&&canopy)continue
         const visibility=table.daylight(x,y,base+.57*height)
         groups[k].push(x,y,height,angle,r,g,b,visibility,base-(k===2?.173*height:0))
       }

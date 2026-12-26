@@ -11,6 +11,7 @@ modes=parser.add_mutually_exclusive_group()
 modes.add_argument('--candidate',action='store_true')
 modes.add_argument('--check',action='store_true')
 modes.add_argument('--world',action='store_true',help='Standalone development terrain viewer only')
+modes.add_argument('--owari',action='store_true',help='Open the local world build at the Owari campaign')
 modes.add_argument('--world-visit',action='store_true',help='Local settlement and street UI review only')
 modes.add_argument('--kiyosu-demo',action='store_true',help='Local interactive cloth order, map and street')
 modes.add_argument('--career',action='store_true',help='Local controller and Kiyosu career review')
@@ -35,9 +36,9 @@ if args.sho_town:
  from sho_town_preview import build_study
  build_study(root,args.sho_town)
  sys.exit(0)
-if args.world or args.world_split:
+if args.world or args.world_split or args.owari:
  from world_preview import build_world
- build_world(root,split=args.world_split)
+ build_world(root,split=args.world_split,owari=args.owari)
  sys.exit(0)
 scene=root/'src/scene'
 web=root/'src/web'

@@ -28,6 +28,18 @@ function groundPoint(m,sx,sy,ground,maxHeight){
 
 function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
   const routes=travelRoutes(terrain,flags,desk.roster,mainRoads)
+  if(owari){
+    const drawMember=travellerModel(gl,cast)
+    function drawCompany(actors,{matrix,sun,light}){
+      gl.enable(gl.DEPTH_TEST)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+      for(const actor of actors){
+        drawMember(actor,matrix,actor.z,actor.scale,sun,Math.max(.64,light(actor.x,actor.y,actor.z+actor.scale)))
+      }
+      gl.disable(gl.DEPTH_TEST)
+    }
+    return campaignDesk({drawCompany,standardCloth,routes,roster:desk.roster,hash:meta.owariHash,play:meta.owariPlay,refresh,center,pen,standard})
+  }
   const trip=journey(routes.landing(desk.roster[80]),routes.afloat),p=trip.actor
   const draw=travellerModel(gl,cast)
   let previous=null,multiplier=1,message='',until=0,following=false

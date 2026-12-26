@@ -3,7 +3,12 @@ import {createPoseWriter,samplePose,createLimbIK} from '@astra/engine/animation'
 
 async function mapCast(gl,needPortrait){
   const pack=__LOCALCAST__
-  if(!pack)return null
+  if(!pack){
+    if(meta.owariPlay)throw Error('缺少本机骑乘和步行动作，无法绘制尾张部队')
+    return null
+  }
+  const company=owari&&$('map-company')?JSON.parse($('map-company').textContent):null
+  if(meta.owariPlay&&!company)throw Error('尾张部队模型未装配')
   const decode=(s,C=Float32Array)=>new C((Uint8Array.fromBase64?Uint8Array.fromBase64(s):
     Uint8Array.from(atob(s),c=>c.charCodeAt(0))).buffer)
   // Array layers keep the four horse sheets independent across mip levels.
@@ -58,7 +63,8 @@ async function mapCast(gl,needPortrait){
     uniform vec2 forward;
     uniform float unit,lift;
     uniform bool riding,projected;
-    out vec3 N,T,coord;
+    out vec3 N,T,coord,paint;
+    out float garment;
     out float handed;
     mat4 bone(float id){
       int i=4*int(id);
@@ -70,6 +76,8 @@ async function mapCast(gl,needPortrait){
              bone(joints.z)*weights.z+bone(joints.w)*weights.w;
       vec3 p=(b*vec4(position,1.)).xyz;
       bool rider=sheet<15.;
+      paint=tangent.xyz;
+      garment=smoothstep(.3,.65,position.y)*(1.-smoothstep(1.43,1.64,position.y));
       if(riding&&rider)p.y+=lift;
       mat3 basis=mat3(vec3(-forward.y,forward.x,0.),vec3(0.,0.,1.),vec3(forward,0.));
       vec3 delta=basis*p;
@@ -80,18 +88,22 @@ async function mapCast(gl,needPortrait){
       N=basis*mat3(b)*normal;
       T=basis*mat3(b)*tangent.xyz;
       handed=tangent.w;
-      coord=vec3(uv,rider?(sheet==1.?10.:0.):sheet-15.);
+      coord=vec3(uv,rider?(sheet==2.?-1.:sheet==1.?10.:0.):sheet-15.);
       gl_Position=vp*vec4(anchor+delta*unit,1.);
     }`,`
     uniform highp sampler2DArray fabric;
     uniform vec3 sun,eye;
     uniform float visibility;
     uniform bool projected;
-    in vec3 N,T,coord;
+    in vec3 N,T,coord,paint;
+    in float garment;
+    uniform vec3 livery;
+    uniform bool report;
     in float handed;
     out vec4 color;
     void main(){
-      vec4 base=texture(fabric,coord);
+      bool army=coord.z<0.;
+      vec4 base=army?vec4(paint,1.):texture(fabric,coord);
       if(base.a<.45)discard;
       if(projected){
         gl_FragDepth=.999;
@@ -99,7 +111,19 @@ async function mapCast(gl,needPortrait){
         return;
       }
       gl_FragDepth=gl_FragCoord.z;
-      vec3 n=normalize(N);
+      vec3 n=normalize(N+vec3(0.,0.,.00001));
+      if(army){
+        if(dot(n,eye)<0.)n=-n;
+        float y=dot(base.rgb,vec3(.25,.6,.15));
+        vec3 coat=pow(max(base.rgb,vec3(.012)),vec3(.72))*1.18;
+        coat=mix(coat,livery*(.49+y),.43*garment);
+        float edge=pow(1.-abs(dot(n,normalize(eye))),3.);
+        coat+=vec3(.2,.166,.12)*edge;
+        coat*=.89+.8*max(dot(n,sun),0.)*visibility+.13*n.z;
+        if(report)coat=mix(coat,vec3(dot(coat,vec3(.34,.44,.22)))*vec3(1.,.93,.78),.57);
+        color=vec4(coat,1.);
+        return;
+      }
       vec3 t=T-dot(T,n)*n;
       vec2 rg=coord.z>9.?vec2(0.):(texture(fabric,coord+vec3(0.,0.,5.)).rg*2.-1.)*vec2(.68,-.68);
       if(dot(t,t)>.0001){
@@ -135,6 +159,7 @@ async function mapCast(gl,needPortrait){
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW)
     return {vao,count:indices.length}
   }
+  const oda=company&&mesh(company.oda),foot=company&&mesh(company.foot)
   const regular=mesh(player.mesh),mount=mesh(horse),tokichiro=pack.tokichiro&&mesh(pack.tokichiro.mesh)
   gl.bindVertexArray(null)
   const frames=gl.createTexture()
@@ -154,7 +179,7 @@ async function mapCast(gl,needPortrait){
     gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_SHORT,0)
   }
   function draw(actor,vp,z,scale,sun,visibility,portrait=false){
-    const body=tokichiro&&document.body.dataset.traveller==='a01_1996'?tokichiro:regular
+    const body=company&&actor.company?(actor.commander==='oda'?oda:foot):tokichiro&&document.body.dataset.traveller==='a01_1996'?tokichiro:regular
     const riding=actor.mounted,moving=!!actor.goal
     const walk=!riding&&moving, clip=clips[walk?30:0]
     const frame=walk?actor.phase*clip.n/(2*Math.PI):0
@@ -185,6 +210,8 @@ async function mapCast(gl,needPortrait){
     gl.uniform1f(loc('unit'),scale)
     gl.uniform1f(loc('visibility'),visibility)
     gl.uniform1i(loc('riding'),+riding)
+    gl.uniform3fv(loc('livery'),actor.commander==='oda'?[.12,.21,.32]:actor.side==='oda'?[.82,.17,.055]:[.075,.33,.63])
+    gl.uniform1i(loc('report'),actor.report?1:0)
     gl.uniform1f(loc('lift'),lift)
     // Reuse the water unit after the composite. waterPass binds it again on draw.
     gl.activeTexture(gl.TEXTURE11)

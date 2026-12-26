@@ -1,5 +1,11 @@
 # 太阁世界 · Taikou3d
 
+**[当前进度](docs/PROGRESS.md) · [个人战斗审计](docs/COMBAT-AUDIT.md)**　尾张尚未通过战斗接入验收。移动中格挡会导致现场停帧。已知问题与验证范围见审计表。
+
+**[尾张一日 · 第一阶段本机原型](docs/design/OWARI-OPENING.md)**　`npm run build -- --owari` 后双击 `dist/太阁世界.html`，选「亲自出阵」扮演信长，也可在沙盘接管信长或义元。沙盘 F8 展开同局调试。地址末尾加 `?owari=1&inspect=1&auto=1` 可无人推演。`node tools/owari-review.mjs` 生成交锋和召回在途存档。本机主工程锁定 Astra 0.18.0，未发布。
+
+[工程结构和现有例外](docs/ARCHITECTURE.md) · **[个人战斗模块](src/combat/README.md)**　道馆和尾张共用部分近战模块。`npm run test:combat` 检查既有用例，`node tools/audit-combat.mjs` 复核目标包与未关闭项。
+
 **新会话必读**　[工程约定](AGENTS.md) · [顶层设计与文档规则](docs/design/README.md) · [世界仿真技术约定](docs/design/SIMULATION.md) · [项目进度](docs/PROGRESS.md)。[历史引导与开发计划](docs/design/HISTORY-PLAN.md)从 1560 年尾张开始。设计文档不代表实装进度。
 
 **[核心玩法讨论 · 桶狭间与本能寺](docs/design/TWO-BATTLES.md)**　两场示范事件已选定。人物路线、规则、数据和制作次序均待讨论。

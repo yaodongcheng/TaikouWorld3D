@@ -8,6 +8,7 @@ import {orbitCamera, sunDirection, frameLoop} from '@astra/engine/core'
 import {createProgram,noiseTexture,waterPass,shadowMap} from '@astra/engine/webgl'
 
 const meta = __META__
+const owari=!!meta.owariHash&&(meta.owariPlay||new URLSearchParams(location.search).get('owari')==='1')
 const $ = id => document.getElementById(id)
 const canvas = $('map'), overlay = $('marks'), pen = overlay.getContext('2d')
 const gl = canvas.getContext('webgl2', {alpha:false,antialias:false})
@@ -24,7 +25,10 @@ const clamp = (v,min,max)=>Math.max(min,Math.min(max,v))
 async function start(){
   if(!gl) throw Error('浏览器不支持 WebGL 2')
   $('debugPath').checked=new URLSearchParams(location.search).get('debug')==='1'
-  mapHud=await loadMapHud()
+  if(owari){
+    document.body.classList.add('owari')
+    meta.atlas=meta.atlas.map(s=>s.id===82?{...s,owner:'今川家'}:s)
+  }else mapHud=await loadMapHud()
   const program=createProgram(gl,vertex,fragment)
   gl.useProgram(program)
   const loc=k=>gl.getUniformLocation(program,k)
@@ -138,7 +142,7 @@ async function start(){
     if(routeView)$('location').textContent='尾张 · 三河'
     loop.request()
   }
-  const cast=await mapCast(gl,!mapHud)
+  const cast=await mapCast(gl,!mapHud&&!owari)
   const table=sandTable(gl,desk.roster,updateSurface,!!cast)
   const chart=await southSeas(gl)
   const trees=woodland(gl,updateSurface,table,mainRoads)
@@ -155,7 +159,11 @@ async function start(){
     // A new order recentres the view without undoing the player's orbit.
     // At atlas scales return to a distance at which the route is legible.
     if(close||radius>30){
-      radius=Math.min(radius,close?3.7:9.5)
+      if(owari&&close==='sortie'){
+        radius=2.85
+        pitch=38
+        yaw=-78
+      }else radius=Math.min(radius,close?(owari?2.35:3.7):9.5)
       if(preset!==11){
         preset=11
         $('location').textContent='旅人'
@@ -176,7 +184,7 @@ async function start(){
     water.draw({...waterView,time:active?elapsed:0})
     labels(true)
     lastDraw=now
-    if(spinning||keys.size||travel.focus&&travel.moving&&playable())loop.request()
+    if(spinning||keys.size||owari&&travel.moving||travel.focus&&travel.moving&&playable())loop.request()
     else if(active||travel.moving&&playable())motion.request()
   }
   const motion=frameLoop(now=>{
@@ -187,7 +195,7 @@ async function start(){
       return
     }
     // Detached travel can reuse the cached landscape between water frames.
-    if(travel.moving&&playable())travel.tick(now)
+    if(!owari&&travel.moving&&playable())travel.tick(now)
     present(now)
   })
   document.addEventListener('visibilitychange',()=>{releaseKeys();travel.stopClock();if(!document.hidden)loop.request()})
@@ -274,7 +282,7 @@ async function start(){
     overlay.dataset.flags=''
     overlay.dataset.markers='0'
     $('count').textContent=overseas?'海外四町 · 南海图':(radius<115?'局部精度　36 像素 / 格':'全图精度　9 像素 / 格')
-    if(!$('sites').checked||nativeView||$('art').checked||clean)return
+    if(owari||!$('sites').checked||nativeView||$('art').checked||clean)return
     const layer=preset===9?[desk.selected]:desk.roster.filter(s=>!!s.chart===overseas)
     const zAt=s=>overseas||s.type===5?0:Math.max(0,read(s.x,s.y)-meta.water)*gain
     pickFlag=nameFlags(layer,project,zAt,distance(),preset===9?desk.selected:null,hover,actor)
@@ -324,7 +332,7 @@ async function start(){
     if(preset===9)$('planSite').querySelector('span').textContent=pitch>89?'恢复斜视':'俯瞰全景'
     if(keys.size)moveView(now)
     // Update the journey once, before tile selection, projection and labels.
-    if(playable()&&!document.hidden)travel.tick(now)
+    if((owari||playable())&&!document.hidden)travel.tick(now)
     else travel.stopClock()
     const focus=playable()&&travel.focus
     if(focus){cx=focus.x;cy=focus.y}
@@ -362,6 +370,7 @@ async function start(){
     const growth=$('woods').checked?amount*(1-smooth(11,38,radius))*Math.min(1,14/radius):0
     const wooded=!overseas&&growth>.001&&updateSurface.window[3]
     const count=wooded?trees.prepare({cx,cy,dist,pitch,aspect,gain,camera,sun,amount:growth,
+      canopy:owari&&playable()?travel.canopy(camera.matrix,dist):null,
       wind:$('flow').checked?elapsed:0}):0
     table.cast(count?trees.cast:null)
     const waterTime=$('flow').checked?elapsed:0
@@ -480,6 +489,7 @@ async function start(){
       travel.fastForward(prior.order)
       return
     }
+    if(owari&&travel.pick(e.clientX,e.clientY))return
     const flag=pickFlag(e.clientX,e.clientY)
     const site=flag||table.pick(e.clientX,e.clientY)
     if(preset===9){
@@ -488,7 +498,10 @@ async function start(){
       return
     }
     // In career play the name flag and the terrain share a single travel action.
-    if(site&&drag.button===0&&document.body.classList.contains('campaignHud')){
+    if(owari&&site&&drag.button===0){
+      travel.site(site)
+      return
+    }else if(site&&drag.button===0&&document.body.classList.contains('campaignHud')){
       if(travel.arrived===site.id){reset(9,site);return}
     }else if(site&&drag.button===0){
       if(flag){
@@ -542,6 +555,7 @@ async function start(){
 
   window.onkeydown=e=>{
     lastOrder=null
+    if(owari&&travel.key(e))return
     if(!$('interior').hidden){
       if(e.key==='Escape')$('leave').click()
       return
@@ -566,6 +580,7 @@ async function start(){
       }
       return
     }
+    if(owari)return
     travel.key(e)
     if(e.key.toLowerCase()==='g')$('directory').open=!$('directory').open
     if(e.key.toLowerCase()==='t')$('top').click()
@@ -573,6 +588,16 @@ async function start(){
   }
   $('panel').open=false
   reset(location.hash==='#kiyosu'?12:11)
+  if(owari){
+    cx=245.25;cy=188.94;pitch=55;yaw=-90;radius=10.1
+    $('ways').checked=false
+    $('place').onchange=()=>travel.site(desk.roster[+$('place').value-1])
+    $('find').onkeydown=e=>{
+      e.stopPropagation()
+      if(e.key==='Escape')$('directory').open=false
+      if(e.key==='Enter'&&$('place').options.length)travel.site(desk.roster[+$('place').options[0].value-1])
+    }
+  }
   const openStreet=['#street','#cloth'].includes(location.hash)
   if(typeof installVisitReview==='function')installVisitReview({desk,travel,reset,releaseKeys,
     view:()=>({cx,cy,yaw,pitch,radius}),

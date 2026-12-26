@@ -25,4 +25,11 @@ for(const [key,n] of rows){
   cursor=stop
 }
 assert.equal(cursor,data.length)
+if(process.argv.includes('--field')){
+  const key='animation/dojo/katana'
+  const selection=index.select(lock,['dojo/3664/5003'])
+  const data=repo.get(selection.lock,key)
+  assert.equal(data.length,61*56*7*4)
+  clips[5003]={n:61,data:data.toString('base64')}
+}
 process.stdout.write(JSON.stringify(clips))

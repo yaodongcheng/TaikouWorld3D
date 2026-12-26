@@ -1,19 +1,21 @@
+import {register} from 'node:module'
+register('../../tools/combat-loader.mjs',{parentURL:import.meta.url,data:{lab:true}})
 import {createHash} from 'node:crypto'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3,Group,PerspectiveCamera} from 'three'
 import {createDuelEffects} from './dojo-fx.js'
 import {assignRival,chooseCut,readWindup} from './duel-tactics.js'
-import {makeKit,unpack,order,shape,nextCut} from './armory.js'
+const {makeKit,unpack,order,shape,nextCut}=await import('../../src/combat/armory.mjs')
 import {fieldWeapons} from './field-weapons.mjs'
 import {dojoSound,impactCue} from './dojo-sound.js'
 import {createDojoView} from './dojo-view.js'
-import {locomotion,strideSpeed} from './locomotion.js'
-import {createKamaRig,previewKama} from './kama.js'
+const {locomotion,strideSpeed}=await import('../../src/combat/locomotion.mjs')
+const {createKamaRig,previewKama}=await import('../../src/combat/kama.mjs')
 import {inflateSync} from 'node:zlib'
-import {createArena} from './arena.js'
+const {createArena}=await import('./arena.js')
 import {makeWorld} from './world.js'
-import {createDuel,sweepBlade,sweepChain,duelClips} from './duel.js'
+const {createDuel,sweepBlade,sweepChain,duelClips}=await import('../../src/combat/duel.mjs')
 import {readFileSync,existsSync} from 'node:fs'
 const local=existsSync('../front/assets.json')&&existsSync('../emberfall/cast.json')
 const practice=local?test:test.skip

@@ -70,7 +70,7 @@ def dojo_field(root):
     return {'dojo-field': adapter.replace('/* RAID_COMPONENTS */', components)
                                 .replace('null /* RAID_STYLE */', json.dumps(style)),
             'stance-wheel': (lab/'stance-wheel.js').read_text('utf8'),
-            'dojo-armory': (lab/'armory.js').read_text('utf8')}
+            '@combat/armory': (root/'src/combat/armory.mjs').read_text('utf8')}
 
 
 def build_visit(root, *, market=False, journey=False, career=False):
@@ -114,6 +114,7 @@ def build_visit(root, *, market=False, journey=False, career=False):
                 css += edition + (feature.parent/'career/style.css').read_text('utf8')
                 css += '\n'+(feature.parent/'career/washi.css').read_text('utf8')
                 js += '\n'+(feature.parent/'career/road-ink.js').read_text('utf8')
+                js += '\n'+(feature.parent/'career/utterance.js').read_text('utf8')
                 js += career_book(root)
                 js += '\nconst careerText = ' + json.dumps(career_copy(root), ensure_ascii=False).replace('</', r'<\/') + ';\n'
             js += '\n'+(feature.parent/'career/traveller.js').read_text('utf8')

@@ -225,8 +225,17 @@ function travellerModel(gl,cast){
     for(let i=0;i<shadow.length;i++)tri([0,0,.003],shadow[i],shadow[(i+1)%shadow.length],0x211812)
     const shadowCount=cursor/6
     const line=Math.max(.014,Math.min(.08,2.3/(Math.hypot(matrix[0],matrix[4])*innerWidth*scale)))
-    if(!document.body.classList.contains('clean'))
+    if((!actor.company||actor.selected)&&!document.body.classList.contains('clean'))
       band(circle(0,0,.011,r,r,64),circle(0,0,.011,r-line,r-line,64),0xe2b762)
+    if(actor.company&&!actor.mounted){
+      // Spears are held upright in column and lowered at contact.
+      const hand=[.06+.15*go*Math.sin(t),-.38,.96]
+      const axis=actor.fighting?[.94,0,.31]:[.18,0,.99]
+      const at=d=>hand.map((v,i)=>v+axis[i]*d)
+      rod(at(-.89),at(1.61),.033,.028,0x542d17)
+      rod(at(1.54),at(1.67),.054,.052,actor.side==='oda'?0xc7451c:0x2b62a3)
+      rod(at(1.67),at(1.99),.067,.005,0xf8eedb)
+    }
     if(actor.sailing)boat(t,go)
     else if(!skinned){
       const hip=actor.mounted?horse(t,go):.87+.037*go*Math.cos(t*2)
@@ -242,7 +251,7 @@ function travellerModel(gl,cast){
     gl.uniform3fv(loc('light'),sun)
     gl.uniform1f(loc('visibility'),visibility)
     gl.uniform1f(loc('unit'),scale)
-    gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT)
+    if(!actor.company){gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT)}
     gl.enable(gl.BLEND)
     gl.blendColor(0,0,0,.39)
     gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA)
@@ -250,6 +259,6 @@ function travellerModel(gl,cast){
     gl.disable(gl.BLEND)
     gl.drawArrays(gl.TRIANGLES,shadowCount,cursor/6-shadowCount)
     if(skinned)cast(actor,matrix,z,scale,sun,visibility)
-    gl.disable(gl.DEPTH_TEST)
+    if(!actor.company)gl.disable(gl.DEPTH_TEST)
   }
 }

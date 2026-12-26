@@ -38,28 +38,6 @@ export function unpack(rows,data){
   if(data.length!==cursor||result.size!==rows.length)throw Error('动作索引与数据不一致')
   return result
 }
-const cached=new Map()
-export function loadPack(catalog,key){
-  if(cached.has(key))return cached.get(key)
-  const job=new Promise((ok,fail)=>{
-    const s=document.createElement('script')
-    s.src='arsenal/'+key+'.js'
-    s.onerror=()=>{s.remove();fail(Error('动作包缺失，请重新构建'))}
-    s.onload=async()=>{
-      s.remove()
-      try{
-        const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(s.bank):Uint8Array.from(atob(s.bank),v=>v.charCodeAt(0))
-        const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))
-        ok(unpack(catalog.groups[key],new Float32Array(await new Response(stream).arrayBuffer())))
-      }catch(e){fail(e)}
-    }
-    document.head.append(s)
-  })
-  cached.set(key,job)
-  if(cached.size>3)cached.delete(cached.keys().next().value)
-  job.catch(()=>cached.delete(key))
-  return job
-}
 export function makeKit(catalog,key,pack,stance,id,passive){
   const special=pack.get(id),table=catalog.matrix[special.row[2]]
   if(!table||!shape[key])throw Error('该组只供试播')

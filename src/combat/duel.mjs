@@ -1,9 +1,10 @@
+import {canGuard} from './exchange.mjs'
 import {closestSegments} from '@astra/engine/geometry'
 import {crossed,overlapsWindow} from '@astra/engine/timeline'
 import {samplePose as sampleClip,rootDelta} from '@astra/engine/animation'
 import {rotatePlanar} from '@astra/engine/motion'
-import {readyMotion,strikeTiming} from './armory.js'
-import {createKamaRig,kamaChain} from './kama.js'
+import {readyMotion,strikeTiming} from './armory.mjs'
+import {createKamaRig,kamaChain} from './kama.mjs'
 import {Matrix4,Vector3,Quaternion} from 'three'
 import {mixPose,createLimbIK} from '@astra/engine/animation'
 
@@ -415,9 +416,11 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
     if(f>=act.end)a.action=null
     return true
   }
-  function contacts(p,e,guard,line,resolve,emit){
+  // Multi-combatant scenes bake each body once, then compare pairs against
+  // the same two snapshots. Rebaking per pair destroys the swept interval.
+  function contacts(p,e,guard,line,resolve,emit,poses=null){
     if(!p.hp||!e.hp)return
-    const A=bake(p),B=bake(e)
+    const A=poses?poses.get(p):bake(p),B=poses?poses.get(e):bake(e)
     // FX marks are independent of sound and collision. Contacts keep their
     // complete swept interval even when the short blade highlight has faded.
     function trail(a,state){
@@ -433,7 +436,7 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
     const check=(a,b,src,dst,defend)=>{
       const act=a.action
       if(!act?.attack||!act.open||act.spent||b.action?.safe||dist(a,b)>(a.kit?.key==='kama'?12:a.kit?4.8:3.4)||!line(a,b))return
-      const guardFacing=defend&&Math.abs(wrap(angle(b,a)-b.yaw))<1.43
+      const guardFacing=canGuard(defend,angle(b,a)-b.yaw)
       let hit=sweepBlade(src.last,src.current,dst.last,dst.current,guardFacing)
       if(a.kit?.shaft||a.kit?.paired||a.gripMode==='dual'&&a.leftBlade&&!act.leftHand&&clips['kk_dual_'+act.name]){
         const other=sweepBlade(src.last.off,src.current.off,dst.last,dst.current,guardFacing)

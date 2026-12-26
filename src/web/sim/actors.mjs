@@ -1,0 +1,98 @@
+import * as T from 'three'
+import {fieldCombat} from '@combat/pose'
+import {createPoseWriter} from '@astra/engine/animation'
+import {weapon} from '@owari/gear'
+
+const decode=(s,Type=Float32Array)=>new Type((Uint8Array.fromBase64?Uint8Array.fromBase64(s):
+  Uint8Array.from(atob(s),c=>c.charCodeAt(0))).buffer)
+function attribute(geometry,data,name,size,start){
+  geometry.setAttribute(name,new T.InterleavedBufferAttribute(data,size,start))
+}
+function katana(){
+  const [vertices,indices]=weapon(0)
+  const g=new T.BufferGeometry(),data=new T.InterleavedBuffer(vertices,24)
+  attribute(g,data,'position',3,0)
+  attribute(g,data,'normal',3,3)
+  attribute(g,data,'color',3,17)
+  g.setIndex(new T.BufferAttribute(indices,1))
+  return new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.25,roughness:.34}))
+}
+async function model(source,tex){
+  const geom=new T.BufferGeometry(),buffer=new T.InterleavedBuffer(decode(source.vertices),16)
+  for(const args of [['position',3,0],['normal',3,3],['uv',2,6],['skinIndex',4,8],['skinWeight',4,12]])
+    attribute(geom,buffer,...args)
+  const lists=source.groups.map(g=>decode(g.indices,Uint32Array))
+  const indices=new Uint32Array(lists.reduce((n,x)=>n+x.length,0))
+  let offset=0
+  for(const [i,a] of lists.entries()){
+    indices.set(a,offset)
+    geom.addGroup(offset,a.length,i)
+    offset+=a.length
+  }
+  geom.setIndex(new T.BufferAttribute(indices,1))
+  const materials=await Promise.all(source.groups.map(async g=>{
+    const map=await tex(g.map)
+    map.flipY=false
+    return new T.MeshStandardMaterial({map,roughness:.84,side:T.DoubleSide,alphaTest:source.name==='a01_1936'?.36:0})
+  }))
+  const soles=[]
+  for(let j=0;j<buffer.array.length;j+=16)if(buffer.array[j+1]<.07)soles.push(j)
+  // Project the bind-pose boot soles through the same palette as the GPU.
+  function floor(matrices){
+    let min=Infinity
+    const v=buffer.array
+    for(const j of soles){
+      let y=0
+      for(let k=0;k<4;k++){
+        const w=v[j+12+k]
+        if(!w)continue
+        const b=v[j+8+k]*16
+        y+=w*(matrices[b+1]*v[j]+matrices[b+5]*v[j+1]+matrices[b+9]*v[j+2]+matrices[b+13])
+      }
+      min=Math.min(min,y)
+    }
+    return Math.max(-.04,Math.min(.18,.005-min))
+  }
+  return {geom,materials,floor}
+}
+export async function fieldFigures(scene,pack,tex){
+  const [oda,foot]=await Promise.all([model(pack.oda,tex),model(pack.foot,tex)])
+  const bind=decode(pack.bind)
+  for(const clip of Object.values(pack.clips))clip.data=decode(clip.data)
+  const combat=fieldCombat(pack.clips,pack.parents)
+  const sword=katana()
+  const opposing=foot.materials.map((m,i)=>{
+    const mat=m.clone()
+    if(i>=6)mat.color.setRGB(1.95,.75,.61)
+    return mat
+  })
+  for(const m of foot.materials.slice(6))m.color.setRGB(.82,1.25,1.95)
+  const fig=Array.from({length:6},(_,i)=>{
+    const {geom,materials,floor}=i?foot:oda
+    const root=new T.Group()
+    scene.add(root)
+    const mesh=new T.SkinnedMesh(geom,i>2?opposing:materials)
+    const rig=new T.Skeleton(pack.parents.map(()=>new T.Bone()))
+    mesh.bind(rig,new T.Matrix4())
+    mesh.bindMode=T.DetachedBindMode
+    mesh.frustumCulled=false
+    mesh.castShadow=mesh.receiveShadow=true
+    const hand=sword.clone()
+    hand.matrixAutoUpdate=false
+    root.add(mesh,hand)
+    const writer=createPoseWriter(pack.parents,bind)
+    rig.update=()=>{if(rig.boneTexture)rig.boneTexture.needsUpdate=true}
+    return (a,display,camp)=>{
+      root.visible=!!a
+      if(!a)return
+      root.position.set(display.x,0,-display.y)
+      root.rotation.y=display.yaw
+      writer.write(rig.boneMatrices,0,display.pose)
+      if(a.hp)root.position.y=floor(rig.boneMatrices)
+      hand.visible=!!a.hp&&(!camp||i===0)
+      hand.matrix.fromArray(writer.matrices[21])
+      hand.matrixWorldNeedsUpdate=true
+    }
+  })
+  return {fig,combat}
+}

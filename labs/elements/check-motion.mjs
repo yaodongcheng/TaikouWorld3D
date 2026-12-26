@@ -1,3 +1,5 @@
+import {register} from 'node:module'
+register('../../tools/combat-loader.mjs',{parentURL:import.meta.url,data:{lab:true}})
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
@@ -8,8 +10,8 @@ import {skeleton,splitTracks,previewFrame} from '@astra/resource-kit/motion'
 import {samplePose,rootDelta} from '@astra/engine/animation'
 import {motionSource} from './resource-bridge.mjs'
 import {actorRig} from '../../tools/dojo-groups.mjs'
-import {unpack} from './armory.js'
-import {createKamaRig,previewKama} from './kama.js'
+const {unpack}=await import('../../src/combat/armory.mjs')
+const {createKamaRig,previewKama}=await import('../../src/combat/kama.mjs')
 
 const {bank,catalog,index}=motionSource()
 if(process.argv[2]==='search'){

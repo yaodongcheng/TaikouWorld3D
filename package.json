@@ -10,7 +10,10 @@
   },
   "scripts": {
     "test:town": "node --test tests/town-kit.test.mjs tests/town-water.test.mjs tests/sortie.test.mjs tests/lane.test.mjs",
-    "test:core": "node --conditions=astra-test --test tests/town-kit.test.mjs tests/town-water.test.mjs tests/sortie.test.mjs tests/lane.test.mjs tests/career-volume.test.cjs",
+    "test:core": "node --conditions=astra-test --test tests/town-kit.test.mjs tests/town-water.test.mjs tests/sortie.test.mjs tests/lane.test.mjs tests/career-volume.test.cjs tests/owari.test.mjs tests/owari-interaction.test.mjs tests/owari-companies.test.mjs",
+    "test:owari": "node --test tests/owari.test.mjs tests/owari-map.test.mjs tests/owari-interaction.test.mjs tests/owari-companies.test.mjs",
+    "test:combat": "npm run test:core && npm --prefix labs/elements run build && npm --prefix labs/elements run check && npm --prefix labs/elements run test:browser && npm run test:owari && npm run test:owari:play",
+    "test:owari:play": "npm run build -- --owari && node --test tests/owari-dojo.test.mjs && node tools/owari-review.mjs && python -I -B tests/owari-browser.py --field",
     "build": "python -B tools/build.py",
     "candidate": "python -B tools/build.py --candidate",
     "qc": "python -I -B D:/AstraQC/Taikou3d/gate.py",
@@ -19,7 +22,7 @@
     "test": "python -I -B tests/preview.py --candidate"
   },
   "dependencies": {
-    "@astra/engine": "file:vendor/astra-engine-0.17.1.tgz"
+    "@astra/engine": "file:vendor/astra-engine-0.18.0.tgz"
   },
   "devDependencies": {
     "@astra/resource-kit": "file:vendor/astra-resource-kit-1.1.0.tgz"
