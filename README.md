@@ -1,6 +1,10 @@
 # 太阁世界 · Taikou3d
 
-**[GitHub 源码基线与恢复说明](docs/GIT-MAINTENANCE.md)**　新检出可用 Node.js 22.14+ 和 npm 运行下列核心测试，覆盖清洲急递、城镇通路、水岸和书页几何。引擎及资源工具的离线代码包随锁文件提供。
+**新会话必读**　[工程约定](AGENTS.md) · [顶层设计与文档规则](docs/design/README.md) · [世界仿真技术约定](docs/design/SIMULATION.md) · [项目进度](docs/PROGRESS.md)。[历史引导与开发计划](docs/design/HISTORY-PLAN.md)从 1560 年尾张开始。设计文档不代表实装进度。
+
+**[核心玩法讨论 · 桶狭间与本能寺](docs/design/TWO-BATTLES.md)**　两场示范事件已选定。人物路线、规则、数据和制作次序均待讨论。
+
+**[GitHub 源码基线与恢复说明](docs/GIT-MAINTENANCE.md)**　新检出可用 Node.js 22.14+ 和 npm 运行下列核心测试，覆盖战斗规则、城镇通路、水岸和书页几何。引擎及资源工具的离线代码包随锁文件提供。
 
 ```sh
 npm ci --offline --ignore-scripts --no-fund --no-audit
@@ -9,13 +13,12 @@ npm run test:core
 
 下方演示、截图与部分评审链接仅在有本机资料的工作区可用。完整预览另需恢复图录、地图、文本、材质和动作等输入。GitHub 不含游戏成品。新会话先读 [AGENTS.md](AGENTS.md) 和[当前进度](docs/PROGRESS.md)。
 
-**[城镇生成交接 · Astra](docs/design/ASTRA-TOWN-HANDOFF.md)**　建筑与街区生成已登记为引擎待办。游戏侧聚焦[沙盘入场与多身份战斗](docs/design/PLAYABLE-EVENTS.md)。以下场景保留作实走与对照。
+**[城镇生成交接 · Astra](docs/design/ASTRA-TOWN-HANDOFF.md)**　建筑与街区生成已登记为引擎待办。以下场景保留作实走与对照。
 
 **[清洲堀桥与谷地 · 拖动对照](docs/art/kiyosu-1560/kit-02/index.html)**　[实机路线、史料与四人战报](docs/art/kiyosu-1560/kit-02/README.md) · [清洲步行](dist/sortie.html?walk=kiyosu) · [谷地步行](dist/sortie.html?walk=valley)。城门、水岸与三段缓坡已能实走，仍在向洛东品质迭代。
 
-**[清洲与谷地 · 建筑拼装第一次实走](docs/art/kiyosu-1560/kit-01/README.md)**　打开[可玩预览](dist/sortie.html)，在人物下方选「步行 · 清洲城町」或「步行 · 谷地街区」。V 切换人眼和跟随，T 俯视。清洲试战使用同一批町屋。构建命令同下。
+**[清洲与谷地 · 建筑拼装第一次实走](docs/art/kiyosu-1560/kit-01/README.md)**　打开[可玩预览](dist/sortie.html)，在人物下方选「步行 · 清洲城町」或「步行 · 谷地街区」。V 切换人眼和跟随，T 俯视。街区预览构建用 `npm run build -- --sortie`。
 
-**[清洲急递 · 多视角战斗试验](docs/design/PLAYABLE-EVENTS.md)**　用 `npm run build -- --sortie` 构建 [从沙盘出发](dist/sortie-world.html) 和 [直接试战](dist/sortie.html)。沙盘右侧选人，抵达后入场。WASD 移动，Shift 跑，J 攻击，K 格挡，守门人和主将按 E 开门或发令。本机演义预览，未纳入发行包。
 
 **[游戏顶层设计《太阁世界》](docs/design/README.md)** · [项目进度、验收状态与 Astra 能力分工](docs/PROGRESS.md) · [道馆战斗改动与逐帧回放](labs/elements/COMBAT-PASS.md)
 
@@ -35,7 +38,7 @@ npm run test:core
 
 ## 大地图开发预览
 
-**清洲町 206 · 可步行街区**　[随大地图直达布店](dist/world.html#cloth) · [单独试走布店](dist/kiyosu.html#cloth) · [从南口进入](dist/kiyosu.html)。普通大地图点清洲町再点「进入清洲町」。布店直达视角按 W 约 3 秒穿过靛帘，按 S 退回，拖动转向，Shift 快走，T 俯视，R 回南口，Esc 回大地图。仅 206 切换到街区，其他据点沿用图录。构建世界预览需要 labs/elements 的 Three r188 离线安装，同目录保留 kiyosu.html。详见[布店与街区实测](docs/art/kiyosu-1560/town/WALK.md)。
+**清洲町 206 · 可步行街区**　[从南口进入](dist/kiyosu.html)。普通大地图点清洲町再点「进入清洲町」。拖动转向，Shift 快走，T 俯视，R 回南口，Esc 回大地图。仅 206 切换到街区，其他据点沿用图录。构建世界预览需要 labs/elements 的 Three r188 离线安装，同目录保留 kiyosu.html。详见[街区实测](docs/art/kiyosu-1560/town/WALK.md)。
 
 **V18 · [清洲城町同览](dist/world.html#kiyosu)**　也可从舆图选「清洲城町」。上坡看旗门、土垒和主院，下坡看柳井、板屋、田畦和市摊。点模型分别看城或町，按 H 隐藏界面，右拖绕看。按 F 回焦，按 M 骑马。清洲城仍接 Town 图录，清洲町进入步行街区。主角和马沿用本机研究包。缺少 `labs/elements/ninja.local.json` 时沿用简化旅人和程序材质。详见[大地图实测记录](docs/worldmap/ACCEPTANCE.md)。
 

@@ -1,8 +1,17 @@
-Read README.md. Only a successful gated release/ goes to players. The legacy release predates QC.
+## 太阁世界顶层设计 · 每次开工先读
+
+1. 先读 [README.md](README.md)、[顶层设计与文档规则](docs/design/README.md)、[世界仿真技术约定](docs/design/SIMULATION.md)、[当前进度](docs/PROGRESS.md)。这些入口在仓库内，不能依赖聊天记录或本机记忆。用户最新明确要求优先。
+2. 开展玩法、历史、AI、沙盘、关卡、战斗与调试工作前，再读 [同局接管](docs/design/LIVING-HISTORY.md)、[历史引导与开发顺序](docs/design/HISTORY-PLAN.md)、[事件数据](docs/design/BATTLE-RULES.md)、[实玩推演](docs/design/TWO-BATTLES.md)及[史料与现状](docs/design/BATTLE-EVIDENCE.md)。旧总案和原型只供追溯。清洲急递、买布已废弃，禁止继续扩展。
+3. 区分用户已定规则、待验证提案和代码实况。新增或改变顶层规则时，同步更新设计索引、受影响的技术正文和进度，核对相对链接。不得把提案或纸面推演写成已实现功能。
+4. 主游戏维护一个发行包，内置仿真调试界面，正常游玩默认隐藏。开发者可在同一世界切换全知与人物所知。全局历史规划与人物规划按双层 GOAP 思路设计，历史引导只促成机会，不改写玩家决定与真实结果。
+
+## 构建与发行
+
+Only a successful gated release/ goes to players. The legacy release predates QC.
 Edit src/scene, src/web, assets or tools as appropriate. Keep game-specific code here.
 Check the pinned node_modules/@astra/engine README and exports before adding a subsystem.
 Do not edit installed modules, packed versions or generated HTML. Use OS temp for probes.
-Use npm run build for previews, npm run candidate and npm run check for validation, npm run release for gated promotion. Inspect the independent report and fix each failing scene. Never write release/ directly, edit the referee or lower thresholds. Never put diagnostics into release/.
+Use npm run build for previews, npm run candidate and npm run check for validation, npm run release for gated promotion. Inspect the independent report and fix each failing scene. Never write release/ directly, edit the referee or lower thresholds. The built-in simulation inspector ships hidden in the same game package. Keep standalone probes, test harnesses, dumps and local logs outside release/.
 
 ## Git 与本机资料
 
