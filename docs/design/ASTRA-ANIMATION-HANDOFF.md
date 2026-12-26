@@ -6,7 +6,7 @@
 
 主工程和 labs/elements 已锁 @astra/resource-kit 1.1.0，运行时继续用各自的 @astra/engine/animation。新工具包 8366 字节，保留 1.0.0。来源与权限见下方接收前记录。现走 tools/dojo-groups.mjs 与 tools/world-motion.mjs，原件只读，无新增动作实体。
 
-在 labs/elements 跑 `node check-motion.mjs` 或 `node check-motion.mjs search 5211`。20 组 2524 条与研习 CSV 核对包号、帧数和 60 Hz。20 条有超长事件，保留源记录并单列警告。3661 的 0 / 30 共 268128 字节，100 / 71 帧，56 骨姿态、根轨迹和接缝与旧读法一致。首尾原始分量最大差各约 0.023、0.032，未强行抹平。
+原目录 TMG 编号加一才是转换包号，同时与文件目录名交叉校验。原始输入可在游戏根用 `python -B tools/check-motion-source.py 本机研究库的export目录` 只读复核。再从游戏根执行 `node labs/elements/check-motion.mjs`，或在 labs/elements 跑 `node check-motion.mjs` 或 `node check-motion.mjs search 5211`。20 组 2524 条与研习 CSV 核对包号、帧数和 60 Hz。20 条有超长事件，保留源记录并单列警告。3661 的 0 / 30 共 268128 字节，100 / 71 帧，56 骨姿态、根轨迹和接缝与旧读法一致。首尾原始分量最大差各约 0.023、0.032，未强行抹平。
 
 198 对锁镰源指纹一致，15617 帧身体与 33 骨兵器逐帧比对。2000、5211 右手最大偏差约 2 mm，最低球高约 0.412、0.381 米。道馆 49 条战斗回归和完整 92 条检查通过，阵前、烬关各 72 条轨迹及手柄逻辑通过。七兵器浏览器检查与研习按需和断网两条路径通过。沙盘同版源码两种读法生成 world.html 一致，147361146 字节，比原有旧预览增 6394 字节。离线 Chrome 9 视角和 6 次进町返回通过。仍须真人确认手感。重定向只覆盖同轴同单位、显式骨映射的局部旋转，不自动猜骨架。
 

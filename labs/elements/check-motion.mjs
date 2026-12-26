@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {inflateSync} from 'node:zlib'
 import {fileURLToPath} from 'node:url'
-import {library,sha256} from '@astra/resource-kit'
+import {library,libraryRoot,sha256} from '@astra/resource-kit'
 import {skeleton,splitTracks,previewFrame} from '@astra/resource-kit/motion'
 import {samplePose,rootDelta} from '@astra/engine/animation'
 import {motionSource} from './resource-bridge.mjs'
@@ -18,8 +18,9 @@ if(process.argv[2]==='search'){
   console.table(hits.slice(0,50).map(({key,label,frames,fps,loop,pair})=>({key,label,frames,fps,loop,weapon:pair?.id})))
   process.exit(0)
 }
-const lock=JSON.parse(readFileSync('../../resources.lock.json'))
-const repo=library(),load=id=>JSON.parse(repo.get(lock,id))
+const local=path=>readFileSync(new URL(path,import.meta.url))
+const lock=JSON.parse(local('../../resources.lock.json'))
+const repo=library(libraryRoot(fileURLToPath(new URL('../../',import.meta.url)))),load=id=>JSON.parse(repo.get(lock,id))
 const front=load('animation/front/mixed'),ember=load('animation/emberfall/mixed')
 function floats(b){return new Float32Array(Uint8Array.from(b).buffer)}
 for(const actor of [front,ember]){
@@ -38,10 +39,10 @@ const clips=index.search()
 assert.equal(clips.length,2524)
 const outside=clips.filter(c=>c.outside.length)
 console.log('Clips',clips.length,'source marker warnings',outside.length,'KayKit',Object.keys(converted.clips).length)
-const sound=JSON.parse(readFileSync('dojo-local/nioh/manifest.json'))
+const sound=JSON.parse(local('dojo-local/nioh/manifest.json'))
 assert.equal(sound.catalogSHA256,sha256(repo.get(lock,'animation/dojo/catalog')))
 function legacy(key){
-  const bytes=readFileSync('dojo-local/arsenal/'+key+'.js')
+  const bytes=local('dojo-local/arsenal/'+key+'.js')
   return inflateSync(Buffer.from(bytes.toString().split('"')[1],'base64'))
 }
 const world=JSON.parse(execFileSync(process.execPath,[fileURLToPath(new URL('../../tools/world-motion.mjs',import.meta.url))]))
