@@ -3,10 +3,10 @@ import {createSlots,followVelocity} from '@astra/engine/motion'
 import {createEventTrace} from '@astra/engine/simulation'
 import {drain,recover} from '../../src/combat/exchange.mjs'
 import {beginCut,queueCut,advanceCut,cutIntent} from '../../src/combat/swordplay.mjs'
-import {assignRival,partner,observe,rivals} from './duel-tactics.js'
+import {assignRival,partner,observe,rivals,coordinateAttackers} from '../../src/ai/training.mjs'
 import {locomotion} from '../../src/combat/locomotion.mjs'
 import {createViewRig} from '@astra/engine/controls'
-import {distance,bearing,wrap,direction,towards,advance,pose} from '../../src/combat/spatial.mjs'
+import {distance,bearing,wrap,direction,towards,advance,pose,selectOpponent,fieldSight,viewClearance} from '../../src/combat/spatial.mjs'
 import {createElementCombat} from '../../src/combat/elemental.mjs'
 import {createSparring} from '../../src/combat/sparring.mjs'
 import {arts,dt,dojoExtent} from './world.js'
@@ -77,7 +77,7 @@ export function createArena(w,deliver=()=>{},duel=null,rank=1){
   const elements=createElementCombat({...reactions,dt,arts,live:()=>live(),spend,
     freeze:t=>{hitStop=Math.max(hitStop,t)}})
   const {start,damage}=elements
-  const sparring=duel&&createSparring({...reactions,observe,now:()=>age,
+  const sparring=duel&&createSparring({...reactions,observe,trace,now:()=>age,
     freeze:t=>{hitStop=t},clearOrder:()=>orders.clear(),
     stopGuard(){orders.clear();guard=false;guardTime=0}})
   const controller={duel:!!duel,damage,impact,sweep,release:name=>emit('release',p,name)}
@@ -90,28 +90,16 @@ export function createArena(w,deliver=()=>{},duel=null,rank=1){
   }
   const limitX=duel?dojoExtent.x:8.72,minZ=duel?-dojoExtent.z:-4.7,maxZ=duel?dojoExtent.z:4.74
   const cameraWalls=duel?[[0,-limitX-1.09,limitX+1.09],[1,-maxZ-1.09,-minZ+1.09]]:[[0,-12,12],[1,-9.1,5.98]]
-  const rig=createViewRig({distance:duel?4.88:4.32,pitch:duel?.216:.29,overheadDistance:12.7,overheadPitch:duel?34*Math.PI/180:1.04,obstruction:(o,d,max)=>{
-    for(const [i,min,high] of cameraWalls){
-      if(Math.abs(d[i])>.0001)max=Math.min(max,((d[i]>0?high:min)-o[i])/d[i])
-    }
-    for(let t=.05;t<max;t+=.08){
-      const x=o[0]+t*d[0],z=-o[1]-t*d[1]
-      if(blocked(x,z,.28)||!duel&&z< -4.86&&[5.6,8.1].some(v=>Math.abs(Math.abs(x)-v)<.54))return t
-    }
-    return Math.max(.04,max)
-  }})
+  const rig=createViewRig({distance:duel?4.88:4.32,pitch:duel?.216:.29,overheadDistance:12.7,overheadPitch:duel?34*Math.PI/180:1.04,
+    obstruction:viewClearance((x,z,r)=>blocked(x,z,r)||!duel&&z< -4.86&&[5.6,8.1].some(v=>Math.abs(Math.abs(x)-v)<.54),cameraWalls)})
   function blocked(x,z,r=.28){
     return walls.some(b=>{
       const dx=x-b.x,dz=z-b.z
       return Math.abs(dx*b.c-dz*b.s)<1.55+r&&Math.abs(dx*b.s+dz*b.c)<.24+r
     })
   }
-  function line(a,b){
-    if(!walls.length)return true
-    const n=Math.ceil(distance(a,b)*6)
-    for(let i=1;i<n;i++)if(blocked(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,.05))return false
-    return true
-  }
+  const sight=fieldSight(blocked)
+  function line(a,b){return !walls.length||sight(a,b)}
   function constrain(a){
     a.x=clamp(a.x,-limitX,limitX);a.z=clamp(a.z,minZ,maxZ)
     for(const b of walls)if(blocked(a.x,a.z)){
@@ -236,7 +224,10 @@ export function createArena(w,deliver=()=>{},duel=null,rank=1){
     }
     if(!focus&&!target){
       p.yaw=rig.yaw+Math.PI/2
-      const near=live().filter(a=>distance(p,a)<2.32&&Math.abs(wrap(bearing(p,a)-p.yaw))<1.14).sort((a,b)=>distance(p,a)-distance(p,b))[0]
+      const near=selectOpponent(p,live(),(u,a)=>{
+        const d=distance(u,a)
+        return d<2.32&&Math.abs(wrap(bearing(u,a)-u.yaw))<1.14?d:Infinity
+      })
       if(near)p.yaw=bearing(p,near)
     }else p.yaw=bearing(p,chosen)
     elements.attack(type,skill,heavy,age)
@@ -303,35 +294,7 @@ export function createArena(w,deliver=()=>{},duel=null,rank=1){
     pose(p,clip,p.stride)
   }
   function enemies(){
-    attackers.clear()
-    for(const a of foes)if(a.action?.name==='enemyCut')attackers.reserve(a.id)
-    const ranked=live().sort((a,b)=>distance(a,p)-distance(b,p))
-    for(const [rank,a] of ranked.entries()){
-      if(!a.status.allows('attack')){a.action=null;pose(a,'hurt',9);continue}
-      if(actionStep(a))continue
-      let d=distance(p,a),yaw=bearing(a,p)
-      a.yaw=towards(a.yaw,yaw,.24)
-      if(a.delay>0)a.delay--
-      a.role=rank===0?'lead':rank<3?'flank':'reserve'
-      if(d<1.82&&rank<3&&attackers.available&&!a.delay&&line(a,p)&&p.hp&&
-          (!attackers.used||p.stamina<18||age-(p.lastThreat??0)>=18)){
-        p.lastThreat=age
-        start(a,'enemyCut');a.delay=48+a.slot*3;attackers.reserve(a.id);emit('warn',a);continue
-      }
-      const limit=rank<3?1.39:2.6+rank*.22
-      const sign=a.slot%2?1:-1
-      const step=rank<3?1.96:1.35
-      let motion=d>limit+.16?1:d<limit-.24?-.73:0
-      if(motion&&age>20+a.slot*4){
-        if(!line(a,p))yaw+=sign*1.2
-        else if(rank>=1&&d>2.01)yaw+=sign*(rank<3?.56:.35)
-        advance(a,yaw,step*motion*dt)
-        pose(a,motion>0?'walk':'back',age+a.slot*9)
-      }else{
-        if(rank>=2)advance(a,yaw+sign*Math.PI/2,.009)
-        pose(a,'ready',age+13*a.slot)
-      }
-    }
+    coordinateAttackers(foes,p,live(),{attackers,actionStep,age,line,start,emit,dt})
   }
   function separate(){
     const bodies=[p,...live()]

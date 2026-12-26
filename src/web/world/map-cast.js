@@ -1,4 +1,5 @@
 // Offline preview. The dojo actor and cavalry keep their own rigs and poses.
+import {decodeSheet} from '@shared/character-render'
 import {createPoseWriter,samplePose,createLimbIK} from '@astra/engine/animation'
 
 async function mapCast(gl,needPortrait){
@@ -9,8 +10,7 @@ async function mapCast(gl,needPortrait){
   }
   const company=owari&&$('map-company')?JSON.parse($('map-company').textContent):null
   if(meta.owariPlay&&!company)throw Error('尾张部队模型未装配')
-  const decode=(s,C=Float32Array)=>new C((Uint8Array.fromBase64?Uint8Array.fromBase64(s):
-    Uint8Array.from(atob(s),c=>c.charCodeAt(0))).buffer)
+  const decode=decodeSheet
   // Array layers keep the four horse sheets independent across mip levels.
   async function sheets(sources,size,unit){
     const images=await Promise.all(sources.map(async src=>{

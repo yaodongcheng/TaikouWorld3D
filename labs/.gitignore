@@ -6,6 +6,7 @@
 !/index.html
 !/restore.py
 !/three.mjs
+!/army_build.py
 !/inputs.json
 !/front/
 !/emberfall/
@@ -27,6 +28,9 @@
 !/front/vendor/astra-engine-0.11.1.tgz
 !/emberfall/vendor/astra-engine-0.11.1.tgz
 !/elements/vendor/astra-engine-0.11.1.tgz
+!/front/vendor/astra-engine-0.19.0.tgz
+!/emberfall/vendor/astra-engine-0.19.0.tgz
+!/elements/vendor/astra-engine-0.19.0.tgz
 !/elements/atlases/
 !/elements/atlases/*.json
 !/elements/spell-bank.json

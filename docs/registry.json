@@ -1,0 +1,557 @@
+{
+  "资源": {
+    "地表": ["tools/world_preview.py","assets/world/{world.json,settlements-1560.json,fields.gz,main-roads.gz,surface/manifest.json,surface/far.gz,current.gz} 与其余地表页、海图，见 tests/world-grid.cjs","本机"],
+    "人物": ["tools/owari_cast.py","TAIKOU_NOBUNAGA 或 1936.glb、labs/front/assets.json、tools/world-motion.mjs 取 3661/0、3664/5003，核对选段与挂点","本机"],
+    "动作": ["resources.lock.json","animation/dojo、animation/front、animation/emberfall 等登记指纹，按 tools/dojo-groups.mjs 和 labs/elements/build.mjs 选取，原库与 dojo-local 另备","本机"],
+    "音画": ["labs/elements/SOUND.md","labs/elements/dojo-local/nioh/manifest.json、atlases、prepare-sound.py、Astra audio，按事件核听与核画","本机"],
+    "交互": ["assets/career/washi.json","washi.webp、docs/ui/night-raid/art、labs/elements/dojo-local/hud.rgb，tools/visit_preview.py 装配控件","本机"],
+    "生涯": ["tools/career_art.py","TAIKOU_CAREER_ART、src/web/career/text.json 与 book-ja.json，按 docs/GIT-MAINTENANCE.md 恢复","本机"],
+    "街区": ["architecture.lock.json","architecture/jp-sengoku/machiya、materials/jp-sengoku/finishes，src/web/towns/style.mjs 装入；另需 Three 与 labs/front/mats.json","本机"],
+    "街测": ["tools/sho_town_preview.py","外部测试町 GLB、Three 加载器，详见 docs/art/SHO-TOWN-A-HANDOFF.md","本机"],
+    "图录": ["assets/town/material-grades.json","assets/town/catalog.json、缩览、assets/materials、独立裁判与 DDS 原件","本机"],
+    "试验": ["labs/inputs.json","按 front 和 emberfall 分开核对模型、mats、original 或 local-audio，恢复用 labs/restore.py，Three 另按各自锁安装","本机"]
+  },
+  "入口": {
+    "owari": ["--owari","tools/world_preview.py","dist/太阁世界.html","地表 人物 动作 交互"],
+    "world": ["--world --world-split","tools/world_preview.py","dist/world.html 和 world-split.html","地表 动作 试验"],
+    "career": ["--career","tools/visit_preview.py","dist/career.html 与 career-street.html","地表 生涯 动作 交互"],
+    "visit": ["--world-visit --kiyosu-demo --journey","tools/visit_preview.py","dist/visit.html、kiyosu-demo.html、journey.html 与对应街区（历史）","地表 交互 动作"],
+    "sortie": ["--sortie","tools/sortie_preview.py","dist/sortie.html 与街区预览","地表 街区"],
+    "sho": ["--sho-town","tools/sho_town_preview.py","测试町 GLB 独立预览","街测"],
+    "town": ["--candidate --check","tools/build.py","默认 dist/index.html，候选 candidate/index.html","图录"],
+    "elements": ["labs/elements","labs/elements/build.mjs","candidate/index.html、kenjutsu.html 及研习分支","动作 音画 试验"],
+    "front": ["labs/front","labs/front/build.py","candidate/index.html","试验"],
+    "emberfall": ["labs/emberfall","labs/emberfall/build.py","candidate/index.html","试验"]
+  },
+  "界面范例": [
+    ["开场","book","src/web/career/map.js#case 'title'","剧本选择、读档、卡册、操作和设定","焦点换图，确认进入，取消回原项"],
+    ["剧本选择","book","src/web/career/map.js#case 'chapter'","和纸卷页、章名、年代","翻页、选择和返回，减少动态时可读"],
+    ["剧本描述","book","src/web/career/map.js#case 'history'","完整正文与书内插图","阅读、决定、反向翻页"],
+    ["选择角色","book","src/web/career/map.js#case 'new'","B 版五人横札、人物与差异","悬停或手柄移焦抬札露签，确认前可查看列传"],
+    ["基本信息","book","src/web/career/map.js#function abilities","身份履历、能力、技能、缺文与零值","从名册进入，返回原人，核对大字"],
+    ["环境设定","book","src/web/journey/map.js#id==='settings'","字号、过渡、追踪","切换反馈、返回原页，检查设置保留"],
+    ["据点内对话","audience","src/web/shared/utterance.js#function utterance","说话人题签、正文、续读或选择","共用对白，确认推进，回答前可辨后果"],
+    ["主君召见","audience","src/web/career/map.js#case 'policy'","越肩看上段主位、人物与台词","保留座次，沿用对白与人物一览"],
+    ["据点内旁白","audience","src/web/career/map.js#case 'brief'","城门场面、无说话人的叙述","分段续读，进入传话或返回"],
+    ["人物一览","audience","src/web/career/map.js#case 'retainers'","家臣名册、所属与可比列","按行浏览，查能力技能，返回原行"],
+    ["进入建筑","controls","src/web/journey/walk.js#function connectStreet","街道、柜台与当前对象","进出保留位置和装备，区分移动与柜台焦点"],
+    ["拜访","audience","src/web/career/map.js#case 'visit'","人物情报、问候和可选行动","确认对象再选行动，返回保留焦点"],
+    ["评议方针","audience","src/web/career/map.js#case 'orders'","座次、方针和意见","发言或沉默，浏览不替玩家表态"],
+    ["主命","audience","src/web/career/map.js#case 'propose'","任务、条件、期限与成本","提案、查看、取消或确认，示例差事不继承"],
+    ["分派主命","audience","src/web/career/map.js#case 'commission'","主位、受命者、当前分派内容","先听取，确认后才写入，避免重复头像"],
+    ["暂停与存档","book","src/web/journey/map.js#id==='pause'","保存、载入、设定、结束与关闭","覆盖前确认，取消不写入，返回恢复焦点"],
+    ["天下行旅","travel","src/web/career/map.js#function roadHud","地名分级、左下七项、中下时间倍率、右下身份财力、右上激活任务","地形中央可见，点选去向，查看和前进分开"],
+    ["行旅与装备","travel","src/web/career/map.js#case 'horse'","背包、装备、坐骑、当前位置","更换装备不丢路线，关闭回行旅"],
+    ["据点一览","travel","src/web/career/map.js#function atlas","地名、国名、所属和匹配结果","搜索、选中、定位，取消回原行"],
+    ["据点简报","travel","src/web/journey/map.js#id==='destination'","当前据点名称、位置、所属与行动","左侧查看，保留沙盘，确认后执行"],
+    ["收条与局部舆图","travel","src/web/career/map.js#function toggleMap","消息、收条、任务实际进度和期限","预览、阅读、回看，收展局部图"],
+    ["场景常驻战斗 HUD","controls","src/web/shared/visit-field.js#function mountField","左上生命气力、左下武技装备道具、右下架势、锁定敌方计量","进町保留，交谈用通用对白，切视角和架势不丢状态"],
+    ["买进交易品","audience","src/web/world/merchant.js#tradeCarry","名称、库存、数量、费用、条件","只借鉴信息和选择路径，成交前可取消，不恢复旧买布"],
+    ["交付与复命","audience","src/web/journey/map.js#id==='deliver'","交付条件、结果、功勋与获得物","只借鉴确认和回写反馈，防重复结算"],
+    ["卡一览","book","src/web/career/map.js#case 'cards'","已获绘札、出处与未得线索","查看详情、关闭回原札，未得内容不提前揭示"],
+    ["剑术道馆","duel","labs/elements/raid.js#function createRaid","实战读数、架势、锁定、冷却与数量","复用道馆控件，俯视切底栏，保留取消与重试"]
+  ],
+  "界面与3C入口": [
+    ["清洲生涯","1 2 3 4 5 6 7 8 9 10 12 13 14 15 17 18 19 20 21 25","src/web/career","map.js style.css travel.css washi.css volume.js road-ink.js","书页、绘札、名册、对白、旅途控件。验证焦点、确认与返回"],
+    ["清洲街道","11 22 26","src/web/career","field.css walk.js lane.js","常驻读数与对白。过场镜头只服务演出"],
+    ["行旅原型","6 11 16 18 20 21 22 24 25","src/web/journey","map.js walk.js dojo.js journey.css","旧流程只供查阅，保留位置、存档和返回协议"],
+    ["清洲步行","7 11 22","src/web/kiyosu","street.html street.js play.js visit.css visit.js merchant.css merchant.js","Astra 跟随、俯视与遮挡，进门近景另验"],
+    ["公共组件","7 22 26","src/web/shared","character-control.mjs character-render.mjs visit-field.js dojo-hud.js stance-wheel.js utterance.js","按需复用，不复制进场景"],
+    ["尾张沙盘","1 10 13 16 17 19 20 21","src/web/sim","desk.css desk.mjs","参考开卷、名册与命令。军令状态和调试界面独立，未验视觉对齐"],
+    ["尾张个人现场","7 11 22 26","src/web/sim","field.css interaction.mjs actors.mjs field.js","町内与道馆控件共用，锁定、行动和战报分验"],
+    ["大地图与聚落","17 18 19 20 21 23","src/web/world","hud-library.html hud.css hud.js merchant.css merchant.js settlements.js visit.css visit.js world.css world.html world.js map-cast.js","战略镜头与角色跟随分开。旧交易仅供对照"],
+    ["道馆与十人战","22 26","labs/elements","battle.js page.html play.js rack.js raid.css raid.js arena.js dojo-view.js","同一套输入与战斗读数。切视角、失焦、换装回归"],
+    ["特效和动作研习","5 22 26","labs/elements","workshop.js combat-study.html.in gear-study.js optics.js","独立研习及渲染用镜头，不作为正式游戏模板"],
+    ["阵前","22 26","labs/front","actors.js camera.js compare.html front.js grade.js main.js pad.js page.html controls.js rules.js army.js","精英锁定、城门限距和军团指挥镜头是专项适配，保留手感基线"],
+    ["烬关","22 26","labs/emberfall","cast.js director.js grade.js main.js page.html weather.js weather/index.html weather/steps.html company.js","攻城演示与齐射导演机位，不能替代玩家跟随"],
+    ["旧出阵","17 22","src/web/sortie","map.js page.html view.mjs","仅回归，禁止恢复旧任务"],
+    ["城镇图录","19 20","src/web","atlas.css atlas.js view.html","图录浏览与检验专用"]
+  ],
+  "公共调用": {
+    "labs/elements/arena.js":"coordinateAttackers@enemies partner@step createSparring@createArena assignRival@createArena assignRival@cycleRival viewClearance@createArena fieldSight@createArena queueCut@order selectOpponent@castOrAttack createViewRig@createArena createCommandBuffer@createArena",
+    "labs/elements/battle.js":"createGamepadReader createDojoMeters createDuel@begin createDuelEffects registerCues@audio dojoSound@begin placeCharacterCamera@view",
+    "labs/elements/check-motion.mjs":"samplePose rootDelta",
+    "labs/elements/dojo-view.js":"mixPose@present",
+    "labs/elements/ninja.js":"createLimbIK",
+    "labs/elements/raid.js":"createGamepadReader@createRaid createStanceWheel@createRaid",
+    "labs/elements/spells.js":"range@compile range@set vector@compile vector@set",
+    "labs/emberfall/cast.js":"decodeSheet makeAtlas@sheet poseTexture@tex characterBatch@batch bindInfantry bakeInfantry",
+    "labs/emberfall/company.js":"applyDamage@hurt landProjectile@archery fightLane@advanceBattle orderVolley@archery advanceReserve@advanceBattle escortGuard@advanceBattle animationLOD@company",
+    "labs/emberfall/earth.js":"prepareMaterials",
+    "labs/emberfall/footsteps.js":"createLimbIK",
+    "labs/emberfall/winch.js":"createLimbIK",
+    "labs/front/actors.js":"decodeSheet makeAtlas@sheet poseTexture@tex characterBatch@batch bindInfantry samplePose@sample",
+    "labs/front/army.js":"consumeStrike@queueStrike formationStep@simulate chooseThreat@focusThreat recordExchange@strike applyDamage@strike landProjectile sweepBlade@swept sweepEdges@cleave animationLOD@draw characterBatch@batch createPoseWriter@createArmy bakeInfantry@createArmy samplePose@sampleBody mixPose@sampleBody animationGraph@createArmy",
+    "labs/front/combat.js":"sweepEdges@contact eliteDecision@brain",
+    "labs/front/controls.js":"triggerPressed@poll radialStick@poll",
+    "labs/front/habitat.js":"prepareMaterials",
+    "labs/front/pad.js":"createGamepadReader",
+    "labs/front/rules.js":"animationGraph createCommandBuffer@fighter rootDelta@update mixPose@pose",
+    "src/ai/army.mjs":"searchDue@wallAction searchDue@soldier selectOpponent@seek fieldAction@soldier siegeAction@soldier",
+    "src/ai/elite.mjs":"defenseIntent@eliteDecision regrouping@eliteDecision",
+    "src/ai/encounter.mjs":"readWindup@stepOpponents regrouping@stepOpponents",
+    "src/ai/training.mjs":"readWindup@partner regrouping@partner",
+    "src/combat/duel.mjs":"consumeStrike@commit sweepBlade@check sweepSegment@sweepChain chargeStep@step evadeDirection@roll createLimbIK samplePose@samplePose mixPose@bake mixPose@balanceArm mixPose@samplePose rootDelta@step",
+    "src/combat/elemental.mjs":"animationGraph",
+    "src/combat/kama.mjs":"samplePose@samplePose mixPose@samplePose",
+    "src/combat/melee.mjs":"queueCut@melee chargeStep@melee stepOpponents@melee evadeDirection@evade resolveContact@contact recordExchange@contact selectOpponent@nearest",
+    "src/combat/pose.mjs":"createDuel@reset mixPose@read",
+    "src/combat/sparring.mjs":"resolveContact@contact recordExchange@contact",
+    "src/web/career/map.js":"createGamepadReader@careerEdition utterance@line menuButton@gamepad radialStick@gamepad",
+    "src/web/kiyosu/play.js":"createViewRig@startAt placeCharacterCamera@tick createPoseWriter@traveller samplePose@pose rig.move@tick rig.step@tick",
+    "src/web/kiyosu/visit.js":"mountField@streetReview",
+    "src/web/shared/character-render.mjs":"createPoseWriter@bindInfantry",
+    "src/web/shared/visit-field.js":"createStanceWheel@mountField",
+    "src/web/sim/actors.mjs":"decodeSheet@model decodeSheet@fieldFigures createPoseWriter",
+    "src/web/sim/desk.mjs":"createGamepadReader@campaignDesk game.act@back game.act@begin game.act@issue game.act@onclick game.view@draw menuButton@bookPad",
+    "src/web/sim/field.js":"fieldSight@theater viewClearance@theater",
+    "src/web/sim/interaction.mjs":"createGamepadReader@bindField mountField@bindField createDojoMeters@bindField utterance@dialog registerCues@unlock dojoSound@bindSound createDuelEffects@bindField effects.feedback@emit effects.feedback@contact createViewRig@run placeCharacterCamera@render rig.move@step rig.step@render rig.look@pad",
+    "src/web/sim/personal.mjs":"melee@stepFront commitWounds@settle",
+    "src/web/sim/world.mjs":"history@evaluate decide@choose staffOrder@request staffView@project stepFront@fight signals@world mail.sign@wake mail.sign@request mail.deliver@commit mail.receipt@receive",
+    "src/web/sortie/rules.mjs":"dispatchGoal@plan",
+    "src/web/sortie/view.mjs":"createViewRig@init rig.move@tick rig.step@frame",
+    "src/web/world/map-cast.js":"decodeSheet@mapCast decodeSheet@mesh createPoseWriter@mapCast createLimbIK samplePose@draw"
+  },
+  "技术复核": {
+    "makeAtlas":"太阁角色图集、骨骼贴图、实例批次与 ARMH 材质共用 character-render。道馆第 11 张用 PNG。",
+    "decodeSheet":"角色网格、骨架和动作解码，按入口分别核对类型和真实构建。",
+    "createGamepadReader":"手柄选择、断连、切换和焦点。Astra 输入读取器取代正式入口各自的 getGamepads 选取。运行 node tools/audit-input.mjs。",
+    "playEffect":"手柄震动。阵前已有触发与无设备回退，按事件需要适配，模拟请求与实体反馈分验。",
+    "createCommandBuffer":"指令缓存。道馆与阵前已用同一接口，容量、优先级和过期规则分别验证，防止换场后重放。",
+    "createViewRig":"镜头遮挡。道馆与尾张使用同一视线和镜头距离查询，场景提供碰撞范围。清洲与旧出阵另有场景适配。",
+    "createEventTrace":"事件轨迹。道馆 arenaTrace、阵前 frontTrace、尾张 owariTrace 按 exchange 的时间和动作实例对照。快照不能单独重放。",
+    "animationLOD":"显示分级。阵前与烬关已用 Astra，仿真精度另查 layers。",
+    "searchDue":"阵前野战与墙上选敌按人物距离分频。动作和弹道保留原时钟，不能以显示换模决定伤害。",
+    "consumeStrike":"道馆、东丘与阵前普通兵按动作段消费一次。精英横扫的多目标集合另核。",
+    "applyDamage":"个人生命提交，保留非致死下限。结构耐久和沙盘战线另核。",
+    "registerCues":"本机声效注册。道馆和尾张沿用同一选段校验、触发与空间混音。",
+    "createResourcePool":"资源分页。先查大地图地表和本机屋面试验。保留旧页至新页齐备，测取消、重试、释放、显存和切换停顿。",
+    "createWaveField":"水面。地图与城镇复用波场，倒影、岸线和暂停恢复另验。",
+    "weatherTypes":"天气、降水与积雪。烬关与本机寺前町 v10、v11 有同源参数，复核坐标系和时间输入。v09 是瓦面、积水和车辙对照。",
+    "createAudioMixer":"空间音频。沿用混音器，按事件核实每种命中只播放一次、遮挡和退出清音。保留各场景的资源许可边界。"
+  },
+  "整合": {
+    "world": {
+      "范围":"同局、身份、时钟、历史与存读","前置":"","对照":"clock history save corps",
+      "处理":"world、scenario、corps 管身份名册、时间、任命与世界存档。场景只请求接管、暂停和提交结果。固定世界 ID、人物 ID、行动版本及重放检查点，禁止各页重建人物。",
+      "验收":"切人、对话暂停、改令、在途重读和中断返回。同一事实只提交一次，未获报者不能提前知情。",
+      "补充":{
+        "docs/design": "BATTLE-EVIDENCE.md HISTORY-PLAN.md OWARI-HANDOFF.md OWARI-OPENING.md PLAYABLE-EVENTS.md SIMULATION.md TAIKOU-WORLD-v1.md TAIKOU-WORLD.md TWO-BATTLES.md",
+        "tools": "owari-review.mjs",
+        "src/web/sim": "desk.css"
+      }
+    },
+    "assets": {
+      "范围":"人物、武器、动作、骨骼与资源选择","前置":"","对照":"dojo interaction army siege intel",
+      "处理":"沿用内容锁、选段器、角色装配和 Astra 动画。兵器网格走 weapon-mesh 的显式接口，区分精英、整军与动态弓弦。核对原始编号、挂点、变体、根位移及用途。",
+      "验收":"同角色跨地图、现场和战斗逐一比对持物、骨架、选段和缺件报错。只读原库，受限素材不得出包发布。",
+      "补充":{
+        "docs/design": "ASTRA-ANIMATION-HANDOFF.md",
+        "tools": "check-motion-source.py combat-loader.mjs dojo-groups.mjs register-resources.mjs world-motion.mjs career_traveller.py",
+        "tests": "world_cast.py",
+        "labs/elements": "check-motion.mjs combat-study.html.in export-cat.py field-weapons.mjs gear-study.js import-ninja.py kama_review.py prepare-arsenal.py prepare-dojo.py rack.js resource-bridge.mjs retarget-kaykit.py",
+        "labs/front": "actors.js gear.js import_army.py moves.json prepare.py",
+        "src/combat": "weapon-mesh.mjs",
+        "labs/emberfall": "cast.js"
+      }
+    },
+    "controls": {
+      "范围":"输入、镜头、焦点、确认取消、交谈与常驻 HUD","前置":"world assets","对照":"field interaction dojo army",
+      "处理":"沿用 src/web/shared 的 mountField、utterance、道馆表盘、架势轮与既有输入映射。统一意图、按住与松开、焦点和失焦恢复。读同一人物状态，不能把满值预览当真实读数。",
+      "验收":"先在砦外和道馆对照。靠近、交谈、取消、切镜、失焦、切设备、进出交战，操作与资源连续。键鼠、模拟和实体手柄分报。",
+      "补充":{
+        "docs/ui": "SCENES.md review-pad.js",
+        "docs/ui/night-raid": "DESIGN.md INPUT-REVIEW-01.md README.md check.cjs index.html preview.js loadout.js review.css review.js verify.py",
+        "labs/elements": "dojo-view.js hall.js raid.css",
+        "labs/front": "camera.js controls.js pad.js verify_pad.py",
+        "src/web/sim": "field.css",
+        "src/web/career": "field.css"
+      }
+    },
+    "book": {
+      "范围":"开卷、剧本、选人、绘札、人物能力与菜单","前置":"controls","对照":"book field clock save",
+      "处理":"复用古书翻页、五人横排 B 构图、绘札、无字图集与阅读焦点。保留生涯独立预览作参照，选人只交人物身份给同局。A/C、旧原色和被否决界面仅归档。",
+      "验收":"翻页、反向、减少动态、选人、看列传、返回原焦点、读档。长姓名、大字与未知值不挤压。",
+      "操作":{"行旅页面":"title new profile brief quest deliver tradeWait tradeCarry reward pause book quit items bag equipment equip receipt people person cards card atlas destination inn practice result settings controls save load overwrite restore visit","开卷、剧本、主角选择":"title chapter history new","手札、人物、队伍、家族、势力、绘札与操作":"party family forces personal profile cards controls"},
+      "补充":{
+        "docs/design/hero-study": "A.html B.html C.html README.md plates.css",
+        "docs/design": "ART-DIRECTION.md",
+        "assets/career": "README.md",
+        "tools": "career_desk.py washi-atlas.html washi-atlas.js",
+        "src/web/career": "style.css washi.css"
+      }
+    },
+    "travel": {
+      "范围":"世界地图、地形水体、行旅、骑乘、据点与交易左栏","前置":"world controls","对照":"land travel march intel cloth",
+      "处理":"沿用 travel 路网，分别保留旅人 plan 和军势 march。地图实景保留，选项和交易放左栏。清洲旧买布、旧旅程脚本只供追溯。",
+      "验收":"从地图选点、规划、改道、抵达、取消或进入、回到原镜头。查浅滩、海陆转换、军势禁自动渡海、情报遮蔽和分页失败恢复。",
+      "操作":{"坐骑":"horse","世界地图操作":"account closeInfo locate walk ride halt pace route top native reset home expand undo depart enter rotateSite planSite returnMap deselect foldSite leave retryTiles","行旅图标":"standards layers hero purse traveller scroll fan keep moon pause play speed camp ledgerFlag fold"},
+      "补充":{
+        "docs/worldmap": "ART-DIRECTION.md SETTLEMENTS.md UI-LIBRARY.md growth.html",
+        "src/web/world": "hud-library.html hud.css hud.js kiyosu.js landscape.js merchant.css standards.js traveller.js visit.css visit.js world.css world.html",
+        "tools": "import_world.py settlement_atlas.py survey_settlements.py world_currents.py world_roads.py world_surface.py",
+        "tests": "settlement_atlas.py world-grid.cjs world_gardens.test.cjs",
+        "assets/world": "hud.json visit-sprites.json",
+        "src/web/career": "travel.css traveller.js",
+        "src/web/journey": "dojo.js journey.css"
+      }
+    },
+    "town": {
+      "本机待纳入":"src/web/towns/roof-pages.mjs tests/roof-bench.py",
+      "范围":"三维街区、建筑拼装、通路、门墙与遮挡","前置":"travel","对照":"street kit study dispatch",
+      "处理":"清洲 206 复核走法，清洲和谷地双布局复核拼装。沿用 Astra settlement 与现有地表查询。以同一据点和设施 ID 持有通行与门墙状态，旧急递任务不得带回。",
+      "验收":"步行、进门、室内外、桥岸、狭巷和返回，两种布局同测。门开闭同时影响寻路、碰撞与视线。",
+      "补充":{
+        "src/web/towns": "courts.mjs yard.mjs",
+        "src/web/kiyosu": "landscape.js locations.js street.html street.js trees.js",
+        "src/web/sortie": "kiyosu.json page.html",
+        "src/web/career": "lane.js",
+        "tools": "measure-town.mjs street-review.py",
+        "tests": "fixture-kit.mjs",
+        "docs/art/kiyosu-1560": "RAKUTO-GOAL.md README.md index.html plan.svg review.js roads.js",
+        "docs/art/kiyosu-1560/kit-01": "README.md",
+        "docs/art/kiyosu-1560/kit-02": "index.html",
+        "docs/art/kiyosu-1560/town": "README.md draw.js index.html layout.js plan.svg"
+      }
+    },
+    "audience": {
+      "范围":"拜访、传话、评定、任命、军议与剧情镜头","前置":"book town","对照":"book field interaction corps orders",
+      "处理":"沿用评定席位、通用对白和人物查阅。当前召见静帧只作镜位参照，正反打待核。命令权限与结果由世界处理，取消不签发。docs/design 下的 kiyosu 与 owari 交互稿均未通过，只供追溯。",
+      "验收":"接近人物、交谈暂停、查人、选择、返回、确认，核对权限、人物所知与唯一回执。不得恢复买布或急递。",
+      "操作":{"传话、评定、提案、差事与家臣":"brief message policy orders propose commission retainers retainer","访客、拜访、传闻、线索":"visitors visit rumor clue"},
+      "补充":{
+        "tools": "career_audience.py",
+        "src/web/kiyosu": "merchant.css visit.css visit.js",
+        "docs/design/kiyosu": "README.md index.html town.css town.js",
+        "docs/design/owari": "README.md game.js index.html screen.css sites.js"
+      }
+    },
+    "command": {
+      "范围":"沙盘部队、传令、军团指挥、战线与结算","前置":"travel","对照":"corps orders intel frontline save",
+      "处理":"保留签发、递送、判断、执行、回执和战报六步。沙盘战线继续处理远处推演。现场接入先确定在场名册、时段、伤员和归还规则，严禁双重扣减。",
+      "验收":"普通视角签发、延迟和拒令、改令、切人、旧报、在途存读、增援轮替与战后接续。核对世界时刻和人物归属。",
+      "操作":{"沙盘操作":"menu import close follow step report contact day switch next pause speed save load story late early oda ima loadBook back","军令按钮":"summary finish next personal 等候 zen 先行 pass 保留 召回"},
+      "补充":{}
+    },
+    "effects": {
+      "范围":"音效、材质、脚印、天气、地表反应、忍术与特效工坊","前置":"assets","对照":"feedback elemental army siege land",
+      "处理":"沿用现有混音与地表接口，区分脚步、攻击、格挡、地面和天气事件。只提取有需求的表现和预设。十人术法及调试工坊留实验场。",
+      "验收":"相同事件按接触点只播一次，挥空、遮挡、远近、暂停、退出无残留。实听与帧耗单独核，缺授权不发布。",
+      "操作":{"元素试验操作":"enterBattle dojo demo cinema wade compare focus pause once reset openVFX panel clear conduct cancel revive import export closeVFX playVFX trackOpen curveOpen removeKey undoVFX redoVFX resetCurve holdVFX compareVFX viewVFX toggleSource saveAsset restoreAsset applyAsset discard"},
+      "补充":{
+        "labs/elements": "VFX.md atlas-build.mjs atlas.js bake-plume.py combat-effects.js cues.js curve-editor.js mantle.js ninja.js optics.js page.html prepare-sound.py puddles.js scene.js spell-bank.json surfaces.js world.js",
+        "labs/elements/atlases": "flare.json flare_high.json flare_low.json smoke.json smoke_high.json smoke_low.json",
+        "labs/front": "forge.py fx.js grade.js habitat.js listening.py surface.js",
+        "labs/emberfall": "WEATHER.md capture_mix.py earth.js grade.js prepare_audio.py surface.js valley.js",
+        "labs/emberfall/weather": "index.html steps.html"
+      }
+    },
+    "duel": {
+      "范围":"个人战斗、换装、连段、防御与碰撞","前置":"controls effects","对照":"dojo combat feedback interaction army",
+      "处理":"以道馆为行为参照，稳定规则回 src/combat。原型的单挑 AI、阵前精英、多人意图区分适用条件。按 C 编号逐行比较，保留移动格挡和敌兵真实防守回归，再查受力与反馈。",
+      "验收":"按 C01 至 C21 对照目标动作子集、实物碰撞、敌友自主决策、操作、音画、状态与结算。专项未闭不能宣称完整接入。",
+      "操作":{"阵前模式":"落枫庭"},
+      "补充":{
+        "src/combat": "kama.mjs spatial.mjs",
+        "labs/front": "rules.js court.js checks.js",
+        "docs/ui/night-raid": "COMBAT-FEEL-PLAN.md COMBO-REVIEW.md",
+        "tests": "fixture-contact.mjs"
+      }
+    },
+    "field": {
+      "范围":"兵种、骑兵、铁炮、弓兵与大规模野战","前置":"duel command","对照":"army frontline owari-field dojo combat",
+      "处理":"从阵前分离部署、选敌、远射、冲锋与伤亡，保留原 600 对 400 作为原型测试。对接的是实际名册与接触地，不能用固定千人重置世界。",
+      "验收":"先做一组真实接触、接管、退出、重读。再按核准兵种检查各自动作、远近切换、友军协同、损耗和性能。",
+      "操作":{"阵前模式":"野战 · 护阵"},
+      "补充":{
+        "labs/front": "TECH.md TESTS.md bench.py compare.html page.html throughput.py verify_pages.py"
+      }
+    },
+    "siege": {
+      "范围":"攻城守城、破门、云梯、塔车、投石机与城头补位","前置":"field town","对照":"breach siege kit owari-siege army frontline dojo combat",
+      "处理":"从阵前提取门路和登城队列，从烬关核对投射与命中。先共用城镇通路和设施状态，按已批准范围选择器械。不得把演示胜负或独立关卡写成正式规则。",
+      "验收":"平日进城、攻守切换、损坏及通行改变、战后重返、读档一致。各自回归原型，另验目标据点。",
+      "操作":{"阵前模式":"攻城 · 破关","烬关发射、号令、镜头与暂停":"KeyC KeyB Space KeyP KeyH KeyF KeyV ArrowUp ArrowDown ArrowRight ArrowLeft","烬关天气与时辰":"KeyG KeyT"},
+      "补充":{
+        "labs/emberfall": "page.html"
+      }
+    },
+    "delivery": {
+      "范围":"图录、打包、性能、许可与独立验收","前置":"","对照":"atlas gate",
+      "处理":"图录保留构景、材质和机位对照。各入口核对资源、内容许可和装配依赖。先明确主游戏候选范围，原图录报告不能覆盖尾张。",
+      "验收":"同一交付候选复核资源哈希、入口、离线、独立报告与发布授权。局部回归和原型素材均不得直接转交。",
+      "补充":{
+        "src/scene": "audience.py avenues.py canal.py coastroad.py courtyards.py details.py eastgate.py environs.py frontier.py harbourgates.py hero.py hillside.py landings.py march.py masonry.py moat.py outpost.py palisade.py pedestrians.py ports.py processions.py residence.py seawall.py ships.py stonebridge.py strait.py streets.py structures.py survey.py valley.py wharves.py whitegate.py woodlands.py",
+        "src/web": "atlas.css fireflies.json",
+        "tools": "calibrate.py import_town.py",
+        "assets/town": "pigments.json",
+        "docs": "WEB-ART-PLAN.md",
+        "labs": "README.md index.html restore.py three.mjs",
+        "labs/front": "fetch.py"
+      }
+    }
+  },
+  "能力": [
+    {
+      "id":"clock","能力":"世界时钟、暂停、同局接管与调试","目标":"owari","依据":"docs/design/SIMULATION.md#时间流速与暂停","记录":"docs/MANAGEMENT-HANDOFF.md#同包浏览器回归",
+      "归属":["src/web/sim/world.mjs"],
+      "调用":["src/web/sim/desk.mjs","src/web/world/campaign.js"],
+      "回归":["tests/owari.test.mjs","tests/owari-map.test.mjs","tests/owari-browser.py"],
+      "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
+      "证据":"createFixedClock、act、project 同局切换，合成测暂停，真图比倍率，F8 属本机路径",
+      "关闭":"跨区、临界动作交接与多暂停持有者逐项复测"
+    },
+    {
+      "id":"history","能力":"历史引导、人物规划与机会","目标":"owari","依据":"docs/design/LIVING-HISTORY.md",
+      "归属":["src/ai/owari.mjs","src/web/sim/scenario.mjs"],
+      "调用":["src/web/sim/world.mjs"],
+      "回归":["tests/owari.test.mjs","tests/owari-map.test.mjs"],
+      "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"待核","实机":"待核","玩家":"未验","发行":"未发"},
+      "证据":"history、decide 支持局部预算和拒令，对照 A/B/C/D，历史目标只影响可行行为",
+      "关闭":"独立军团规划、个人履历和第二事件未证，需比较无引导与干预后的事实链"
+    },
+    {
+      "id":"corps","能力":"军团编组、分合与命令权","目标":"owari","依据":"docs/design/SIMULATION.md#组织与指挥","记录":"docs/MANAGEMENT-HANDOFF.md#同包浏览器回归",
+      "归属":["src/web/sim/corps.mjs"],
+      "调用":["src/web/sim/world.mjs","src/web/sim/desk.mjs"],
+      "回归":["tests/owari-map.test.mjs","tests/owari-browser.py"],
+      "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
+      "证据":"staffOrder 签发与野外任命分离，测编组、归建、旧令、越权",
+      "关闭":"编制由玩家发起，待核自主编组、失联和重发 UI"
+    },
+    {
+      "id":"orders","能力":"军令、传令骑手、收令、改道、回执","目标":"owari","依据":"docs/design/OWARI-SIMULATION.md","记录":"docs/MANAGEMENT-HANDOFF.md#军令演练",
+      "归属":["src/web/sim/signals.mjs","src/web/sim/world.mjs","src/web/sim/corps.mjs"],
+      "调用":["src/web/sim/desk.mjs","src/web/world/campaign.js"],
+      "回归":["tests/owari.test.mjs","tests/orders-package.test.mjs","tests/owari-browser.py"],
+      "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
+      "证据":"子时义元召回，见专项演练中的时序及读档。仅核此样本",
+      "关闭":"拒令、退报、旧令覆盖与改令还要在普通玩家界面逐一复验"
+    },
+    {
+      "id":"intel","能力":"人物所知、过时情报和沙盘队形","目标":"owari","依据":"docs/design/BASELINE.md","记录":"docs/MANAGEMENT-HANDOFF.md#同包浏览器回归",
+      "归属":["src/web/shared/character-control.mjs","src/web/shared/character-render.mjs","src/web/sim/signals.mjs","src/web/sim/formations.mjs"],
+      "调用":["src/web/sim/desk.mjs","src/web/world/map-cast.js"],
+      "回归":["tests/owari-companies.test.mjs","tests/owari-browser.py"],
+      "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
+      "证据":"remember、project 与 companies 保留旧报，沙盘画代表阵列，测试弯道和骑手",
+      "关闭":"核对双视角下模型、旗帜、点选和过时目标均不泄露实时位置"
+    },
+    {
+      "id":"frontline","能力":"尾张沙盘野战与据点交锋、增援、轮替、伤员回写","目标":"owari","依据":"docs/design/BATTLE-RULES.md","记录":"docs/MANAGEMENT-HANDOFF.md#同包浏览器回归",
+      "归属":["src/web/sim/battle.mjs","src/web/sim/personal.mjs"],
+      "调用":["src/web/sim/world.mjs"],
+      "回归":["tests/owari-map.test.mjs"],
+      "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
+      "证据":"按阵面人数、士气、疲劳与姿态结算，守队战可变更据点归属。测后阵接替与战后单次结算，参见 C21",
+      "关闭":"多线并发、异常退出、伤亡与时钟守恒待核"
+    },
+    {
+      "id":"owari-field","能力":"尾张大规模多兵种野战现场","目标":"owari","依据":"docs/design/README.md#已确认的宏观方向","参照":"army frontline combat","记录":"docs/ARCHITECTURE.md#大规模野战与攻城",
+      "归属":["src/web/sim/battle.mjs","src/web/sim/personal.mjs"],
+      "调用":["src/web/sim/world.mjs","src/web/sim/field.js","tools/world_preview.py"],
+      "回归":["tests/owari-map.test.mjs","tests/project.test.mjs"],
+      "阶段":{"设计":"定稿","源码":"无","接入":"未接","资源":"待核","实机":"待核","玩家":"未验","发行":"未发"},
+      "证据":"列出的是核查位置。现有三对三未调用阵前的刀枪、弓兵、骑兵与铁炮兵逻辑。定稿只约束野战继承接触地与统一个人操作，试验编制不自动成为需求",
+      "关闭":"从沙盘真实接触进入，按核准兵种查名册、地形、指挥、AI、接触、音画、伤亡去重与退出回写。现有回归不覆盖整场"
+    },
+    {
+      "id":"owari-siege","能力":"尾张据点攻城与守城现场","目标":"owari","依据":"docs/design/README.md#已确认的宏观方向","参照":"breach siege frontline kit","记录":"docs/ARCHITECTURE.md#大规模野战与攻城",
+      "归属":["src/web/sim/battle.mjs","src/web/towns/plan.mjs"],
+      "调用":["src/web/sim/world.mjs","tools/world_preview.py"],
+      "回归":["tests/owari-map.test.mjs","tests/project.test.mjs"],
+      "阶段":{"设计":"定稿","源码":"无","接入":"未接","资源":"待核","实机":"待核","玩家":"未验","发行":"未发"},
+      "证据":"列出的是核查位置。未见平日据点门墙与战场共用状态，未接阵前破门登城或烬关投石机。器械种类和胜负条件未定",
+      "关闭":"在原据点从攻守两方复核设施、通路、人员和射击遮挡，战后重返及读档核对损坏、归属和伤员。现有回归只到沙盘"
+    },
+    {
+      "id":"save","能力":"尾张存读、输入去重、战中和在途恢复","目标":"owari","依据":"docs/design/OWARI-SIMULATION.md","记录":"docs/MANAGEMENT-HANDOFF.md#军令演练",
+      "归属":["src/web/sim/world.mjs"],
+      "调用":["src/web/sim/desk.mjs"],
+      "回归":["tests/owari-map.test.mjs","tests/orders-package.test.mjs","tests/owari.test.mjs"],
+      "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
+      "证据":"save/check 与本机槽，已测在途重读，个人现场禁止保存",
+      "关闭":"逐项复核旧版本、错图、重复请求和中断恢复，个人现场存读边界另议"
+    },
+    {
+      "id":"travel","能力":"旅人寻路、道路浅滩、骑乘换船与据点往返","目标":"world","依据":"docs/design/README.md","记录":"docs/worldmap/ACCEPTANCE.md",
+      "归属":["src/web/shared/character-render.mjs","tools/actor_buffers.py","src/web/world/travel.js","src/web/world/settlements.js"],
+      "调用":["src/web/world/campaign.js","src/web/world/world.js","src/web/world/town-link.js"],
+      "回归":["tests/travel.test.cjs","tests/town-link.test.cjs","tests/world.py"],
+      "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"待核","实机":"历史","玩家":"未验","发行":"未发"},
+      "证据":"旅人 plan 与抵达返回见地图验收日志，海外仅展示",
+      "关闭":"核定海陆切换、点选、进出 206 镜头与分包缺页恢复"
+    },
+    {
+      "id":"march","能力":"军势行军、视线与通路","目标":"owari","依据":"docs/design/OWARI-OPENING.md#军势通路实测","参照":"travel",
+      "归属":["src/web/world/travel.js","src/web/sim/scenario.mjs"],
+      "调用":["src/web/sim/world.mjs","src/web/sim/desk.mjs"],
+      "回归":["tests/owari-map.test.mjs","tests/owari.test.mjs"],
+      "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"待核","实机":"待核","玩家":"未验","发行":"未发"},
+      "证据":"route 用 march，军势禁自动渡海，双向通路与斜角阻挡有用例",
+      "关闭":"复核道路拥堵、渡口容量与封路重规划，不得借旅人换船通过"
+    },
+    {
+      "id":"land","能力":"地形分页、植被、水体、据点缩影和筑造","目标":"world","依据":"docs/worldmap/PLAN.md","记录":"docs/worldmap/ACCEPTANCE.md",
+      "归属":["src/web/world/surface.js","src/web/world/ocean.js","src/web/world/forest.js","src/web/world/growth.js","src/web/world/miniatures.js"],
+      "调用":["src/web/world/world.js"],
+      "回归":["tests/world_water.test.cjs","tests/world_surface.py","tests/growth.test.cjs","tests/miniatures.test.cjs"],
+      "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"待核","实机":"历史","玩家":"未验","发行":"未发"},
+      "证据":"地表与水面分开生成，筑造保存在本机，测试海流、几何和分级",
+      "关闭":"跨设备耗时、传输量、刷新恢复与近景水面待核"
+    },
+    {
+      "id":"dojo","能力":"道馆切磋、七兵器、主动防御、连段和研习存档","目标":"elements","依据":"src/combat/README.md","记录":"docs/ui/night-raid/KAMA-HANDOFF.md",
+      "归属":["src/web/shared/character-control.mjs","src/web/shared/character-render.mjs","src/web/shared/dojo-hud.js","src/web/shared/stance-wheel.js","src/combat/sparring.mjs","src/combat/blade.mjs","src/combat/swordplay.mjs","src/combat/duel.mjs","src/ai/tactics.mjs","src/combat/exchange.mjs","src/combat/spatial.mjs","src/ai/training.mjs"],
+      "调用":["labs/elements/raid.js","labs/elements/arena.js","labs/elements/dojo-save.js"],
+      "回归":["tools/lab_browser.py","tests/ai.test.mjs","labs/elements/arena.test.mjs","labs/elements/duel.test.mjs","labs/elements/dojo-save.test.mjs","labs/elements/verify.py"],
+      "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"待核","实机":"历史","玩家":"局部","发行":"未发"},
+      "证据":"切磋是行为参照。仅锁镰中段待机有玩家局部确认，详见研习记录",
+      "关闭":"按选段、碰撞、七兵器与实机手柄复验，不能向尾张外推"
+    },
+    {
+      "id":"feedback","能力":"道馆空间混音、脚步、刀光、碰刃和停顿","目标":"elements","依据":"labs/elements/SOUND.md","记录":"labs/elements/COMBAT-PASS.md",
+      "归属":["labs/elements/dojo-sound.js","labs/elements/dojo-fx.js","src/combat/exchange.mjs","src/combat/sound.mjs","src/combat/effects.mjs","tools/combat-audio.mjs"],
+      "调用":["labs/elements/battle.js","labs/elements/raid.js"],
+      "回归":["tools/lab_browser.py","labs/elements/verify.py","labs/elements/duel.test.mjs"],
+      "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"待核","实机":"历史","玩家":"未验","发行":"未发"},
+      "证据":"道馆事件、分层与采样对照，第三方音源限本机",
+      "关闭":"核验分层、暂停、解锁、退出与替换授权"
+    },
+    {
+      "id":"combat","能力":"东丘个人近战、NPC 防守、移动格挡、装备、受击、声音和特效","目标":"owari","依据":"src/combat/README.md","参照":"dojo feedback","记录":"docs/COMBAT-AUDIT.md#逐项登记",
+      "归属":["src/web/shared/character-render.mjs","tools/actor_buffers.py","src/combat/melee.mjs","src/ai/encounter.mjs","src/combat/swordplay.mjs","src/combat/pose.mjs","src/combat/exchange.mjs","src/combat/armory.mjs","src/combat/locomotion.mjs","src/ai/tactics.mjs","src/combat/spatial.mjs","src/combat/blade.mjs","src/combat/weapon-mesh.mjs","src/combat/sound.mjs","src/combat/effects.mjs","tools/combat-audio.mjs"],
+      "调用":["src/web/sim/personal.mjs","src/web/sim/interaction.mjs","src/web/sim/actors.mjs","src/web/sim/battle.mjs","src/web/sim/world.mjs"],
+      "回归":["tests/ai.test.mjs","tests/combat.test.mjs","tests/owari-dojo.test.mjs","tools/audit-combat.mjs"],
+      "阶段":{"设计":"定稿","源码":"有","接入":"专项","资源":"专项","实机":"专项","玩家":"未验","发行":"未发"},
+      "证据":"唯一逐项状态和关闭凭证取专项表，包内选段与全库分开",
+      "关闭":"按专项表逐行复验，清零后仍需人审"
+    },
+    {
+      "id":"field","能力":"清洲町内操作、视角、焦点和通用对白","目标":"career","依据":"docs/design/BASELINE.md","记录":"docs/design/career.md",
+      "归属":["src/web/shared/character-control.mjs","src/web/shared/visit-field.js","src/web/shared/stance-wheel.js","src/web/shared/utterance.js","docs/ui/night-raid/controls.js"],
+      "调用":["src/web/career/walk.js","src/web/career/map.js","tools/visit_preview.py"],
+      "回归":["tools/audit-combat.mjs","tests/career_profiles.py","tests/career_skin_test.py"],
+      "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"待核","实机":"历史","玩家":"未验","发行":"未发"},
+      "证据":"--labs --career 比对清洲成品与尾张的对白、HUD 和架势盘。旧买布剧情废弃",
+      "关闭":"分别核对键鼠、实体手柄、失焦、对白取消和镜头恢复"
+    },
+    {
+      "id":"interaction","能力":"信长持刀、交谈、视角和常驻 HUD","目标":"owari","依据":"docs/design/BASELINE.md","参照":"field dojo","记录":"docs/COMBAT-AUDIT.md",
+      "归属":["src/web/shared/character-control.mjs","src/web/shared/visit-field.js","src/web/shared/stance-wheel.js","src/web/shared/utterance.js","src/web/shared/dojo-hud.js"],
+      "调用":["src/web/sim/field.js","src/web/sim/interaction.mjs"],
+      "回归":["tools/audit-combat.mjs","tests/owari-interaction.test.mjs","tests/owari-browser.py","tools/audit-input.mjs"],
+      "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"待核","实机":"历史","玩家":"未验","发行":"未发"},
+      "证据":"核到砦外队将。Astra 0.19.0 起的输入读取器已接入，双设备模拟只触发一次确认。实体设备差异按 C16、C19。",
+      "关闭":"node tools/audit-input.mjs 验单、双手柄选取与一次确认。两视角、按住与松开、暂停和实体手柄分别复验"
+    },
+    {
+      "id":"book","能力":"古书开卷、选人、绘札与手动存读","目标":"career","依据":"docs/design/VISUAL-LANGUAGE.md","记录":"docs/design/career.md",
+      "归属":["src/web/shared/character-control.mjs","src/web/career/volume.js","src/web/career/road-ink.js"],
+      "调用":["src/web/career/map.js","tools/career_art.py"],
+      "回归":["tests/owari-browser.py","tests/career-volume.test.cjs","tests/career-plates.test.cjs","tests/career_profiles.py"],
+      "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"待核","实机":"历史","玩家":"未验","发行":"未发"},
+      "证据":"选人 B 构图与共通美术沿用，书页几何有回归，旧任务不继承",
+      "关闭":"逐屏核对文字来源、手柄焦点、反向翻页和槽位隔离"
+    },
+    {
+      "id":"street","能力":"清洲 206 町、步行、建筑碰撞","目标":"world","依据":"docs/ui/SCENES.md","记录":"docs/art/kiyosu-1560/town/WALK.md",
+      "归属":["src/web/shared/character-control.mjs","src/web/kiyosu/buildings.js","src/web/kiyosu/collision.js","src/web/kiyosu/machiya.js"],
+      "调用":["src/web/kiyosu/play.js","tools/kiyosu_preview.py"],
+      "回归":["tests/kiyosu.test.cjs","tests/world.py"],
+      "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"待核","实机":"历史","玩家":"未验","发行":"未发"},
+      "证据":"普通大地图进町，专用建筑与通路，和街区拼装分开",
+      "关闭":"复用前核对坐标、门洞净宽、切镜和返回"
+    },
+    {
+      "id":"kit","能力":"清洲和谷地街区拼装、通路、水岸和屋面","目标":"sortie","依据":"docs/design/ASTRA-TOWN-HANDOFF.md","参照":"street","记录":"docs/art/kiyosu-1560/kit-02/README.md",
+      "归属":["src/web/towns/plan.mjs","src/web/towns/style.mjs","src/web/towns/ground.mjs","src/web/towns/machiya.mjs","src/web/towns/moat.mjs"],
+      "调用":["src/web/sortie/quarter.mjs","src/web/sortie/view.mjs"],
+      "回归":["tests/town-kit.test.mjs","tests/town-water.test.mjs","tests/lane.test.mjs","tests/town-walk.py"],
+      "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"待核","实机":"历史","玩家":"未验","发行":"未发"},
+      "证据":"Astra settlement 与内容锁，核心用夹具。旧实走不覆盖当前屋面工作树",
+      "关闭":"真材质双布局、屋面遮挡、显存与洛东标准另核"
+    },
+    {
+      "id":"study","能力":"织丰测试町加载","目标":"sho","依据":"docs/art/SHO-TOWN-A-HANDOFF.md",
+      "归属":["src/web/kiyosu/sho-town.js"],
+      "调用":["tools/sho_town_preview.py"],
+      "回归":["docs/art/SHO-TOWN-A-HANDOFF.md"],
+      "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"待核","实机":"待核","玩家":"未验","发行":"未发"},
+      "证据":"独立导入样本，未替换清洲",
+      "关闭":"按原走查路线复核分片、连续进入及内存回落"
+    },
+    {
+      "id":"dispatch","能力":"清洲急递、旧出阵、门阻挡和任务物","目标":"sortie","依据":"docs/design/README.md","记录":"docs/PROGRESS.md",
+      "归属":["src/web/sortie/rules.mjs","src/ai/dispatch.mjs"],
+      "调用":["src/web/sortie/map.js","src/web/sortie/view.mjs"],
+      "回归":["tests/sortie.test.mjs","tests/town-walk.py"],
+      "阶段":{"设计":"废弃","源码":"有","接入":"历史","资源":"待核","实机":"历史","玩家":"未验","发行":"未发"},
+      "证据":"历史距离判定和战果去重，禁作主线战斗后备",
+      "关闭":"仅保留旧回归，另用通路时隔离任务效果"
+    },
+    {
+      "id":"cloth","能力":"买布、早期交易与行旅串场","目标":"visit","依据":"docs/design/README.md","记录":"docs/design/visit.md",
+      "归属":["src/web/kiyosu/merchant.js","src/web/world/merchant.js"],
+      "调用":["src/web/journey/map.js","src/web/journey/walk.js","tools/visit_preview.py"],
+      "回归":["docs/design/visit.md"],
+      "阶段":{"设计":"废弃","源码":"有","接入":"历史","资源":"待核","实机":"待核","玩家":"未验","发行":"未发"},
+      "证据":"market 和 journey 为不同装配分支，旧演示可追溯",
+      "关闭":"禁止恢复任务，取用表现前单独复核来源"
+    },
+    {
+      "id":"elemental","能力":"十人元素试验、忍术、特效工坊和地表反应","目标":"elements","依据":"labs/elements/README.md","记录":"labs/elements/README.md",
+      "归属":["src/web/shared/character-render.mjs","src/ai/training.mjs","src/combat/elemental.mjs","labs/elements/spells.js","labs/elements/workshop.js"],
+      "调用":["labs/elements/battle.js","labs/elements/play.js"],
+      "回归":["tools/lab_browser.py","tests/ai.test.mjs","labs/elements/test.mjs","labs/elements/verify.py"],
+      "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"待核","实机":"历史","玩家":"未验","发行":"未发"},
+      "证据":"原独立模式，术法与多人上限不能替代亲战规则",
+      "关闭":"独立验证 --battle、素材和地表反应，禁止向单挑外推"
+    },
+    {
+      "id":"army","能力":"阵前千人多兵种野战 · 护阵、个人战、模拟手柄与原创音效","目标":"front","依据":"labs/front/README.md","记录":"docs/MANAGEMENT-HANDOFF.md#阵前与烬关复核",
+      "归属":["src/web/shared/character-render.mjs","labs/army_build.py","src/ai/army.mjs","src/ai/elite.mjs","labs/front/combat.js","labs/front/army.js","labs/front/mix.js","src/combat/exchange.mjs","src/combat/spatial.mjs","src/combat/blade.mjs","src/ai/tactics.mjs","src/combat/weapon-mesh.mjs"],
+      "调用":["labs/front/main.js","labs/front/front.js"],
+      "回归":["tools/lab_browser.py","tests/ai.test.mjs","tools/audit-armies.py","labs/front/verify_pad.py","labs/front/verify_field.py","labs/front/verify.py","labs/front/test.mjs","labs/front/pad.test.mjs"],
+      "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
+      "证据":"createArmy 共用模拟，fieldAction 分支。600 对 400，另有两名主角。刀兵、枪兵、弓兵、骑兵、铁炮兵。保护木栅后射手并击败敌将。普通兵近身骨骼扫掠与退档另用 --contact，精英防御和轨迹用 test.mjs",
+      "关闭":"原型练习开关下验证胜利。补正常难度、各兵种独立行为、近景穿插、实际设备和音效复核，禁止复制个人判定"
+    },
+    {
+      "id":"breach","能力":"阵前千人攻城 · 破关、云梯、塔车、城门与登城","目标":"front","依据":"labs/front/README.md","参照":"army","记录":"docs/MANAGEMENT-HANDOFF.md#阵前与烬关复核",
+      "归属":["src/web/shared/character-render.mjs","labs/army_build.py","src/ai/army.mjs","src/ai/elite.mjs","labs/front/army.js","labs/front/front.js","src/combat/exchange.mjs","src/combat/spatial.mjs","src/combat/blade.mjs","src/ai/tactics.mjs","src/combat/weapon-mesh.mjs"],
+      "调用":["labs/front/main.js","labs/front/build.py"],
+      "回归":["tools/lab_browser.py","tests/ai.test.mjs","tools/audit-armies.py","labs/front/verify.py","labs/front/verify_vista.py"],
+      "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
+      "证据":"同一 createArmy 切换 siegeAction。军团有云梯、塔车搭桥及门路，玩家走地面。门将倒下、门破且玩家越过内城线才胜利",
+      "关闭":"分别验证各登城路线、玩家和军团破门、守方补位及胜负边界。切换即重建，未接持久据点"
+    },
+    {
+      "id":"siege","能力":"烬关攻城 · 投石机、垛口破坏、弓手齐射、步兵补位、天气和脚步","目标":"emberfall","依据":"labs/emberfall/README.md","记录":"labs/emberfall/TESTS.md",
+      "归属":["src/web/shared/character-render.mjs","labs/army_build.py","src/ai/assault.mjs","labs/emberfall/siege.js","labs/emberfall/fires.js","labs/emberfall/company.js","labs/emberfall/winch.js","labs/emberfall/weather.js","labs/emberfall/footsteps.js","src/combat/exchange.mjs","src/combat/weapon-mesh.mjs"],
+      "调用":["labs/emberfall/main.js","labs/emberfall/director.js"],
+      "回归":["tools/lab_browser.py","tests/ai.test.mjs","tools/audit-armies.py","labs/emberfall/verify_steps.py","labs/emberfall/verify_weather.py","labs/emberfall/verify.py"],
+      "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
+      "证据":"独立 137 人样板。发射、垛口、冲击与近战控制独立，箭矢到达和个人扣血取 exchange。local-audio 按清单恢复",
+      "关闭":"独立回放天气和脚步，缺本机音包不得回退"
+    },
+    {
+      "id":"atlas","能力":"城镇图录、三维构景、机位、灯光和对照","目标":"town","依据":"README.md#选景和对照","记录":"docs/MANAGEMENT-HANDOFF.md#发行核对",
+      "归属":["src/scene/architecture.py","src/scene/town.py","src/scene/places.py","src/scene/forts.py"],
+      "调用":["src/web/view.html","src/web/atlas.js","tools/build.py"],
+      "回归":["tests/preview.py"],
+      "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"待核","实机":"历史","玩家":"未验","发行":"阻塞"},
+      "证据":"图录编号、视角和交互为独立预览",
+      "关闭":"独立逐像素检查仍阻塞，交互不能替代质量复核"
+    },
+    {
+      "id":"gate","能力":"候选、独立 QC、内容许可和发行","目标":"town","依据":"README.md#构建与验收","记录":"docs/MANAGEMENT-HANDOFF.md#发行核对",
+      "归属":["tools/build.py"],
+      "调用":["package.json"],
+      "回归":["tests/preview.py"],
+      "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"待核","实机":"待核","玩家":"未验","发行":"阻塞"},
+      "证据":"仅城镇图录走当前 candidate 路线，尾张另包，旧 release 不作凭证",
+      "关闭":"同一候选独立通过、内容授权复核、明确发布授权和实际晋级记录缺一不可"
+    }
+  ]
+}

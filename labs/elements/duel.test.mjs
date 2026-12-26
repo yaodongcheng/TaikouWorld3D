@@ -4,8 +4,8 @@ import {createHash} from 'node:crypto'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3,Group,PerspectiveCamera} from 'three'
-import {createDuelEffects} from './dojo-fx.js'
-import {assignRival,chooseCut,readWindup} from './duel-tactics.js'
+const {createDuelEffects}=await import('./dojo-fx.js')
+import {assignRival,chooseCut,readWindup} from '../../src/ai/training.mjs'
 const {makeKit,unpack,order,shape,nextCut}=await import('../../src/combat/armory.mjs')
 import {fieldWeapons} from './field-weapons.mjs'
 import {dojoSound,impactCue} from './dojo-sound.js'

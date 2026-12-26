@@ -477,7 +477,7 @@ function wharf(){
 // Standard-layout pad review. These inputs operate the mock-up only.
 let watching=false,previous=[],padY=false
 function readPad(){
- const pad=Array.from(navigator.getGamepads()).find(p=>p?.mapping==='standard')
+ const pad=reviewPad()
  if(!pad){watching=false;previous=[];held=0;padY=false;return}
  const down=pad.buttons.map(b=>b.pressed)
  const keys={0:'Enter',1:'Escape',2:screen==='street'?'d':' ',3:'e',4:'q',5:'r',8:'j',9:'F1',12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight'}
@@ -496,7 +496,7 @@ function readPad(){
  requestAnimationFrame(readPad)
 }
 function startPad(){
- if(!watching&&navigator.getGamepads){watching=true;readPad()}
+ if(!watching){watching=true;readPad()}
 }
 window.addEventListener('gamepadconnected',startPad)
 startPad()

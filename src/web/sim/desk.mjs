@@ -1,4 +1,6 @@
+import {menuButton} from '@shared/character-control'
 import {companies} from './formations.mjs'
+import {createGamepadReader} from '@astra/engine/input'
 import {world} from './world.mjs'
 import {opening,minute,names,day,troops,gates} from './scenario.mjs'
 
@@ -190,10 +192,12 @@ export function campaignDesk({drawCompany,standardCloth,routes,roster,hash,play,
     const delta=key==='ArrowUp'||key==='ArrowLeft'?-1:1
     items[i<0?0:(i+items.length+delta)%items.length].focus()
   }
+  const bookDevice=createGamepadReader()
   function bookPad(){
-    const pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected)
-    const index=[0,1,12,13,14,15].find(i=>pad?.buttons[i]?.pressed)
-    if(index!=null&&lastPad!==index)bookInput(({0:'Enter',1:'Escape',12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight'})[index])
+    const {device:pad,changed}=bookDevice(navigator)
+    if(changed)lastPad=null
+    const {index,key}=menuButton(pad)
+    if(index!=null&&lastPad!==index)bookInput(key)
     lastPad=index
   }
   function cover(on,ending=false){

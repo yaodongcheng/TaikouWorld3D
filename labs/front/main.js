@@ -169,7 +169,7 @@ function hud(){
  }
 }
 if(combatTrace)window.frontTrace=()=>combatTrace.snapshot()
-window.frontStats=()=>({clock,draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+window.frontStats=()=>({clock,precision:army?.precision,draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,
  textures:renderer.info.memory.textures,programs:renderer.info.programs.length,
  cart:army?.cart,ramp:army?.ramp,audio:mixer?.stats,peakVoices,audioBytes,soundLog,ctx:ctx?.state,
  gpuMs:gpuTime,cpuMs:cpuTime,marks:marks.count})

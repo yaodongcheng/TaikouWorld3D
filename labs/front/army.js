@@ -9,87 +9,71 @@ let rows=0
 for(const c of Object.values(clips)){c.first=rows;rows+=c.n;c.data=dec(c.data)}
 const horseStart=rows;rows+=D.horse.height.length
 const palette=new Float32Array(58*16*rows);palette.set(dec(D.horse.palette),horseStart*58*16)
-function evaluatePose(data,row,offset=0){
- poseWriter.write(dataTarget,row,data,offset)
-}
-let dataTarget=palette
-for(const c of Object.values(clips))for(let i=0;i<c.n;i++)evaluatePose(c.data,c.first+i,i*392)
+bakeInfantry(poseWriter,palette,clips)
 const crowdTex=tex(palette,rows)
+// Physical poses use the same 56-bone source as the palette, never a
+// projected mesh or a draw call. Only soldiers in contact range need them.
+const writer=createPoseWriter(D.parents,bind),scratch=new Float32Array(writer.stride)
+const localPose=new Float32Array(392),blendPose=new Float32Array(392),rootMatrix=new M(),socketMatrix=new M()
+const metrics={samples:0,sweeps:0,hits:0,promotions:0,returns:0}
+function snapshotBody(){
+ return {j:Array.from({length:20},()=>new V()),base:new V(),tip:new V()}
+}
+function sampleBody(a,out,rewind=0){
+ const c=clips[a.clip],t=Math.max(0,a.anim.time-rewind)
+ samplePose(localPose,c.data,c.n,t*60)
+ const prev=a.anim.previous
+ if(prev){
+  const old=clips[leaf(prev.state)]
+  samplePose(blendPose,old.data,old.n,prev.time*60)
+  mixPose(localPose,blendPose,localPose,a.anim.weight)
+ }
+ writer.write(scratch,0,localPose)
+ rootMatrix.makeRotationY(a.yaw).setPosition(a.x,a.y,a.z)
+ for(let j=0;j<20;j++){
+  const m=writer.matrices[j]
+  out.j[j].set(m[12],m[13],m[14]).applyMatrix4(rootMatrix)
+ }
+ socketMatrix.multiplyMatrices(rootMatrix,socketMatrix.fromArray(writer.matrices[21]))
+ out.base.set(0,0,a.role===1?1.53:.068).applyMatrix4(socketMatrix)
+ out.tip.set(a.role===1?0:.029,0,a.role===1?2:1).applyMatrix4(socketMatrix)
+ metrics.samples++
+ return out
+}
+function updatePrecision(a){
+ const d=Math.min(player.hp?Math.hypot(a.x-player.at.x,a.z-player.at.z):Infinity,
+   enemy.hp?Math.hypot(a.x-enemy.at.x,a.z-enemy.at.z):Infinity)
+ const tier=proximity(a.precision,d)
+ // A committed attack retains its fidelity through its last possible contact.
+ const near=tier===0||a.strike?.fine&&locked(a)||tick<=a.contactThrough
+ if(!near||a.role===3||a.y){
+  if(a.physical){metrics.returns++;a.physical=a.older=null}
+  a.precision=tier
+  return
+ }
+ a.precision=0
+ if(!a.physical)metrics.promotions++
+ const next=a.older??snapshotBody()
+ a.older=a.physical
+ a.physical=sampleBody(a,next)
+ if(!a.older)a.older=sampleBody(a,snapshotBody(),1/30)
+}
+function swept(a,b){
+ const now=b===champion?player.contactBody:b.physical
+ const old=b===champion?player.previousBody:b.older
+ if(!now||!a.physical)return null
+ metrics.sweeps++
+ const h=sweepBlade(a.older,a.physical,old??now,now)
+ if(h)metrics.hits++
+ return h
+}
 const batches=[]
 function batch(geometry,hero=false,full=false){
- const g=new T.InstancedBufferGeometry(),[data,index]=geometry
- const buf=new T.InterleavedBuffer(data,24)
- for(const [name,size,offset] of [['position',3,0],['normal',3,3],['uv',2,6],['joints',4,8],['weights',4,12],['sheet',1,16],['dye',3,17],['basis',4,20]])
-  g.setAttribute(name,new T.InterleavedBufferAttribute(buf,size,offset))
- g.setIndex(new T.BufferAttribute(index,1))
- const attr=()=>new T.InstancedBufferAttribute(new Float32Array((hero?2:1000)*4),4).setUsage(T.DynamicDrawUsage)
- const body=attr(),motion=attr();g.setAttribute('body',body);g.setAttribute('motion',motion)
- const mat=new T.ShaderMaterial({uniforms:{frames:{value:hero?duoTex:crowdTex},fabric:{value:fabric},relief:{value:relief},shadeMap,lightMatrix,mist:{value:atmosphere},ink,keyDirection:{value:keyDirection},fieldMode:{value:0},haze:{value:.01}},
-  defines:{...(hero?{HERO:1}:{}),...(full?{FULL:1}:{})},side:T.DoubleSide,vertexShader,fragmentShader})
- const obj=new T.Mesh(g,mat);obj.frustumCulled=false;scene.add(obj)
- {
-  obj.onBeforeRender=()=>{shadeMap.value=sun.shadow.map?.depthTexture??null;lightMatrix.value=sun.shadow.matrix}
-  obj.castShadow=true
-  obj.customDepthMaterial=new T.ShaderMaterial({uniforms:mat.uniforms,defines:mat.defines,vertexShader,
-   fragmentShader:`#include <packing>
-   void main(){gl_FragColor=vec4(1.);}`})
- }
- const b={g,mat,body,motion,push(a,y,x1,x2,t,ride=false){
-  const i=g.instanceCount++
-  body.setXYZW(i,a.x,y,a.z,a.yaw);motion.setXYZW(i,x1,x2,t,a.team+(ride?2:0))
- }}
+ const uniforms={frames:{value:hero?duoTex:crowdTex},fabric:{value:fabric},relief:{value:relief},shadeMap,lightMatrix,mist:{value:atmosphere},ink,keyDirection:{value:keyDirection},fieldMode:{value:0},haze:{value:.01}}
+ const b=characterBatch(T,scene,geometry,hero,full,uniforms,vertexShader,fragmentShader,()=>sun)
  batches.push(b);return b
 }
-function weapon(kind){
- const data=[],ids=[]
- function segment(x,z,X,Z,r,R,col){
-  const start=data.length/24,angle=Math.atan2(X-x,Z-z)
-  for(let i=0;i<5;i++){
-   let a=2*pi*i/5,c=Math.cos(a),s=Math.sin(a)
-   const j=start+i*2,k=start+(i+1)%5*2
-   for(const [u,v,w] of [[x,z,r],[X,Z,R]])data.push(u+w*c*Math.cos(angle),w*s,v-w*c*Math.sin(angle),c*Math.cos(angle),s,-c*Math.sin(angle),0,0,kind===2?56:57,0,0,0,1,0,0,0,-2,...col,1,0,0,1)
-   ids.push(j,j+1,k,k,j+1,k+1)
-  }
- }
- function edge(profile){
-  for(let j=1;j<profile.length;j++){
-   for(const sign of [-1,1])for(const facet of [-1,1]){
-    const i=data.length/24
-    for(const [x,z,w] of [profile[j-1],profile[j]]){
-     for(const rim of [0,1]){
-      const brightness=facet>0?(rim?.98:.73):(rim?.62:.48)
-      data.push(x+facet*rim*w,sign*(1-rim)*Math.min(w*.34,.005),z,facet*.34,sign*.94,.04,0,0,57,0,0,0,1,0,0,0,-2,brightness,brightness*1.03,brightness*1.07,1,0,0,1)
-     }
-    }
-    ids.push(i,i+1,i+2,i+2,i+1,i+3)
-   }
-  }
- }
- const gold=[.95,.61,.19],wood=[.24,.105,.055]
- if(kind===4){
-  const steel=[.19,.186,.18],walnut=[.47,.219,.105]
-  segment(-.09,-.28,0,.06,.058,.046,walnut)
-  segment(0,.06,0,1.06,.046,.023,walnut)
-  segment(.038,-.015,.027,1.32,.026,.021,steel)
-  for(const z of [.05,.21,.72,1.01,1.275])segment(.023,z,.023,z+.021,z>1.1?.028:.049,z>1.1?.028:.049,gold)
-  segment(.048,.053,.113,.012,.012,.009,gold)
-  segment(.113,.012,.114,.09,.009,.008,steel)
-  segment(.027,1.32,.027,1.322,.019,.001,[.01,.01,.01])
- }else if(kind===2){
-  for(const s of [-1,1]){segment(0,0,.04,s*.51,.027,.022,wood);segment(.04,s*.51,.2,s*.92,.022,.009,gold)}
-  segment(.2,-.92,.2,.92,.004,.004,[.47,.38,.29])
- }else if(kind===1){
-  segment(0,-.52,0,1.66,.019,.017,wood)
-  segment(0,1.53,0,1.69,.022,.023,[.27,.23,.2])
-  for(let i of [1.54,1.62,1.675])segment(0,i,0,i+.012,.024,.024,gold)
-  edge([[0,1.69,.012],[0,1.73,.026],[0,1.9,.016],[0,2,.0001]])
- }else{
-  segment(0,-.23,0,.07,.021,.021,[.14,.13,.115]);segment(0,.05,0,.069,.062,.062,gold)
-  for(let i=0;i<12;i++)segment(0,i*.022-.22,0,i*.022-.211,.022,.022,[.39,.256,.181])
-  edge([[0,.068,.021],[.002,.39,.019],[.014,.7,.018],[.035,.94,.015],[.029,1,.0001]])
- }
- return [new Float32Array(data),new Uint16Array(ids)]
-}
+const weapon=armyWeapon
 const troops=[batch(geos[0],false,true),...geos.slice(2).map(g=>batch(g,false,true))],weapons=[0,1,2,null,4].map(i=>i===null?null:batch(weapon(i)))
 const variant=[batch(geos[1],false,true),...D.alternate.map(m=>batch([dec(m.data),dec(m.indices,Uint16Array)],false,true))],stable=batch([dec(D.horse.data),dec(D.horse.indices,Uint16Array)],false,true)
 
@@ -661,7 +645,7 @@ function deploy(){
     if(foot&&n<50){
      a.role=4;a.gun=n;a.x=barricades[n/10|0]+(n%10-4.5)*.99;a.z=10.15
      a.cool=2.36+(n%10)*.044+(n/10|0)*.081
-     a.clip=a.want='aim';a.anim=spawnAnim(e=>events.push([a,e.key,a.target]),path('aim'))
+     a.clip=a.want='aim';a.anim=spawnAnim(e=>queueStrike(a,e),path('aim'))
      a.anim.step(.6*rand(),a)
     }else if(foot){
      n-=50;a.x=(n%50-24.5)*1.23;a.z=12.4+Math.floor(n/50)*1.19
@@ -722,116 +706,24 @@ function march(a,x,z,v,dt){
  move(a,x,z,v,dt)
  a.want=v<2.6?'walk':a.role===1?'charge':'run'
 }
-function wallAction(a,dt){
- const b=a.target
- if(!b||!b.hp||!b.onWall||tick%14===a.id%14)seek(a)
- const enemy=a.target
- if(enemy&&enemy.onWall&&dist(a,enemy)<(a.team?9:6)){
-  if(dist(a,enemy)>[1.46,2.1][a.role])march(a,enemy.x,enemy.z,2.45,dt)
-  else engage(a,enemy,a.role?'stab':'cut')
-  return
- }
- if(a.team){a.want=a.role?'pike':'ready';return}
- const x=a.zone+(a.lane%2?.73:-.73)
- if(Math.hypot(x-a.x,a.z+1.82)>.15) {march(a,x,-1.82,2.35,dt);return}
- const lane=lanes[a.lane]
- if(lane.exit>time){a.want=a.role?'pike':'ready';return}
- lane.exit=time+.39
- a.x=x;a.onWall=false;a.phaseName='descend';a.progress=0;a.target=null
-}
-function assault(a,dt){
- const track=a.route==='tower',x=routes[a.lane],lane=lanes[a.lane]
- if(a.phaseName==='line'){
-  const z=(track?cartZ()+8.6:4.76)+a.slot*1.12
-  if(a.z>z+.06){march(a,x,z,3.64,dt);return}
-  a.want=a.role?'pike':'ready';a.yaw=pi
-  if(a.slot||time<lane.next||track&&bridge()<1)return
-  lane.next=time+(track?.64:1.11)
-  a.phaseName=track?'ramp':'climb';a.progress=0
- }
- a.progress+=dt
- const p=a.progress
- a.x=x;a.yaw=pi
- if(track){
-  // Rear stair, upper platform and hinged bridge.
-  a.z=Math.max(1.23,15.6-2.95*p)
-  a.y=clamp(15.6-a.z,0,6)
-  a.want=a.y<6?'walk':'run'
-  if(a.z>1.24)return
- }else{
-  // P3661 start, alternating handholds, then the wall-top exit.
-  const cycle=28/60,u=p-50/60
-  if(u<0){
-   a.want='reach';a.y=.95*p/(50/60)
-  }else if(u<5*cycle){
-   a.want=(Math.floor(u/cycle)%2)?'climbR':'climbL'
-   a.y=.95+u/cycle*.82
-  }else{
-   const q=clamp((u-5*cycle)/1.5,0,1)
-   a.want='crest';a.y=5.05+.95*Math.min(1,q*1.8)
-   a.z=3.13-1.89*q*q*(3-2*q)
-   if(q<1)return
-  }
-  if(a.want!=='crest'){a.z=4.76-a.y*.322;return}
- }
- a.onWall=true;a.y=6;a.phaseName='wall';a.zone=rampX(x);a.target=null
- battleStats[a.route]++
-}
-function siegeAction(a,dt){
- if(a.onWall&&a.role<2){wallAction(a,dt);return true}
- if(a.phaseName==='descend'){
-  a.progress+=dt
-  const p=clamp(a.progress/2.65,0,1)
-  a.y=6*(1-p);a.z=-1.82-7.3*p;a.want='walk';a.yaw=pi
-  if(p>=1){a.phaseName='inside';a.target=null;battleStats[a.route+'Inside']++}
-  return true
- }
- if(a.phaseName&&a.phaseName!=='inside'&&!a.onWall){assault(a,dt);return true}
- if(a.role===2)return false
- if(a.team){
-  // Reserve the inner courtyard instead of steering the garrison into the closed gate.
-  if(gateHP&&!(battleStats.towerInside+battleStats.ladderInside)){
-   a.want=a.role?'pike':'ready';return true
-  }
-  if(gateHP&&(!a.target||a.target.z>0)){seek(a);if(!a.target){a.want='ready';return true}}
- }else if(a.route==='gate'&&gateHP){
-  a.target=gateTarget
-  if(a.z>(a.role===1?4.84:3.94))march(a,(a.file-3.5)*.89,3.85,3.35,dt)
-  else engage(a,gateTarget,a.role?'stab':'cut')
-  return true
- }else if(a.route==='reserve'&&(gateHP||time<19)){
-  a.want='pike';return true
- }else if(a.z> -3.25&&(a.route==='gate'||a.route==='reserve')){
-  const tx=a.route==='reserve'?Math.sign(a.x)*2.64:(a.file-3.5)*.89
-  if(a.z>4.82||Math.abs(a.x)>3.48)march(a,tx,4.55,3.87,dt)
-  else march(a,tx,-4,3.87,dt)
-  return true
- }
- return false
-}
-function fieldAction(a,dt){
- if(a.role===4){
-  a.want='aim';a.yaw=pi
-  if(time>=a.cool&&a.clip!=='volley'){
-   seek(a)
-   if(a.target){a.want='volley';a.cool=time+3.81}
-  }
-  return true
- }
- if(a.team&&a.role===3&&a.z<5){
-  move(a,a.home,8,6.88,dt);a.want='pike';return true
- }
- if(a.team&&a.role<2&&a.z<2){
-  march(a,a.home,5,3.78,dt);return true
- }
- if(!a.team&&a.role<2&&time<5.35){a.want=a.role?'pike':'ready';return true}
- if(!a.team&&a.role===3&&time<3.6){a.want='pike';return true}
- return false
-}
+
 function engage(a,b,key){
  face(a,b.x,b.z)
- if(time>=a.cool&&a.clip!==key){a.want=key;a.cool=time+clips[key].n/60+between(.08,.66)}
+ if(time>=a.cool&&a.clip!==key){commit(a,b,key);a.cool=time+clips[key].n/60+between(.08,.66)}
  else a.want=a.role===1?'pike':'ready'
+}
+function commit(a,b,key){
+ a.want=key
+ const fine=a.precision===0&&a.role<2&&!a.y&&!b.gate&&b.role!==3&&!b.y
+ a.strike={key,target:b,instance:a.anim.instance+1,fine}
+ // The target can leave the near band before the scheduled marker. Keep
+ // its physical sample until the last possible blade frame as well.
+ if(fine&&b!==champion)b.contactThrough=Math.max(b.contactThrough??0,tick+Math.ceil((hitFrames[key]+6)/1.8)+2)
+}
+function queueStrike(a,event){
+ const act=a.strike
+ if(!act||act.instance!==a.anim.instance||act.key!==event.key||!consumeStrike(act))return
+ events.push([a,event.key,act.target,act.instance])
 }
 function gunEvent(a,b){
  fieldSound('gun',a,.105,1.85,74)
@@ -881,11 +773,12 @@ function actor(team,role,x,z,y=0){
  const a={id:roster.length,x,z,y,role,team,yaw:team?0:pi,hp:mode?role===3?145:100:240,
   want:mode?(role===1?'pike':'ready'):'idle',cool:rand()*.55,next:rand()*.2,
   target:null,lod:-1,phase:rand()*pi*2,flash:0,speed:0,sequence:0,dead:0}
- a.anim=spawnAnim(e=>events.push([a,e.key,a.target]),path(a.want));a.clip=a.want
+ a.anim=spawnAnim(e=>queueStrike(a,e),path(a.want));a.clip=a.want
  if(mode)a.anim.step(rand()*.85,{want:a.want})
  roster.push(a)
 }
 function reset(m){
+ for(const key in metrics)metrics[key]=0
  mode=m;time=tick=shake=freeze=0;manual=false;paused=false;rate=1;gateHP=1000;result=command=''
  roster=[];shots=[];events=[];dust=[];log=[];buildLand(m);if(m)stream.reset(18)
  if(!m){
@@ -932,49 +825,7 @@ function group(){
 function free(a){
  return mode===2?(!a.phaseName||a.phaseName==='inside')&&!(a.route==='reserve'&&gateHP):a.role!==4
 }
-function seek(a){
- let near=Infinity,target=null
- for(const b of roster){
-  if(b.team===a.team||b.hp<=0)continue
-  if(a.role===4&&b.z>a.z)continue
-  if(mode===2&&a.role===2&&!a.team&&gateHP&&b.z<0&&!b.onWall)continue
-  if(mode===2&&a.role!==2){
-   if(a.onWall?(!b.onWall||b.zone!==a.zone):b.onWall||b.y>0)continue
-   if(!a.onWall&&gateHP&&a.z*b.z<0)continue
-  }
-  const d=(b.x-a.x)**2*(a.role===4?5:1)+(b.z-a.z)**2
-  if(d<near){near=d;target=b}
- }
- a.target=target
-}
-function soldier(a,dt){
- if(locked(a))return
- if(a===challenger&&champion.hp){
-  const d=dist(a,champion)
-  if(d<(a.role?2.15:1.58))engage(a,champion,a.role?'stab':'cut')
-  else march(a,champion.x,champion.z,3.4,dt)
-  return
- }
- if(a.target===champion)a.target=null
- if(mode===2?siegeAction(a,dt):fieldAction(a,dt))return
- if(!a.target||a.target.gate||!a.target.hp||tick%21===a.id%21)seek(a)
- const b=a.target
- if(!b){a.want='ready';return}
- const d=dist(a,b)
- if(d<[1.48,2.22,43,2.6][a.role]){
-  engage(a,b,a.role===2?'bow':a.role===0?'cut':'stab')
- }else if(a.y){a.want='ready'}
- else{
-  let x=b.x,z=b.z
-  if(mode===2&&a.z*b.z<0&&a.role!==2){
-   x=clamp(x,-2.8,2.8)
-   z=Math.abs(a.x)>3.45?Math.sign(a.z)*4:Math.sign(b.z)*4
-  }
-  if(mode===1&&d>7)x=a.x+clamp(x-a.x,-1,1)
-  move(a,x,z,a.role===3?6.6:3.65,dt)
-  a.want=a.role===1?'charge':a.role===3?'pike':'run'
- }
-}
+
 function separate(a,dt){
  if(a.y||!a.hp||!free(a))return
  let dx=0,dz=0
@@ -1004,7 +855,7 @@ function separate(a,dt){
 function burst(x,y,z,n){
  for(let i=0;i<n&&dust.length<800;i++)dust.push({x,y,z,t:between(.15,.42),u:between(-3,3),v:between(1,4),w:between(-3,3)})
 }
-function strike(a,b,key,override=0){
+function strike(a,b,key,override=0,instance=a.anim?.instance){
  if(b===champion){return woundPlayer(a)}
  if(!b||b.hp<=0)return
  if(mode===2&&a.onWall&&b.onWall&&key!=="bow")battleStats.wallHits++
@@ -1013,10 +864,11 @@ function strike(a,b,key,override=0){
   if(gateHP>0){battleStats.gateHits++;gateHP=Math.max(0,gateHP-6);burst(a.x,1.1,2.87,10);fieldSound('wood',a,.18,1);if(!gateHP){burst(0,3,2.7,95);cue('splinter',gateTarget,1.45)}}
   return
  }
+ const before=b.hp
  if(!mode){
   const guard=b.clip==='guard'
   if(dist(a,b)>2.55)return
-  b.hp=Math.max(0,b.hp-(guard?4:key==='heavy'?42:30))
+  applyDamage(b,guard?4:key==='heavy'?42:30)
   b.want=guard?'parry':'hurt';b.next=time+(guard?.51:.97)
   b.anim.step(0,b);b.clip=b.want
   log.unshift((a.team?'赤备':'苍羽')+' · '+names[key]+(guard?'  格挡':'  命中'))
@@ -1024,10 +876,12 @@ function strike(a,b,key,override=0){
   burst((a.x+b.x)/2,1.13,(a.z+b.z)/2,guard?42:24)
   shake=.078;freeze=.062
  }else{
-  b.hp=Math.max(0,b.hp-(override|| (key==='volley'?76:key==='bow'?19:a.role===3?40:27)))
+  applyDamage(b,override|| (key==='volley'?76:key==='bow'?19:a.role===3?40:27))
   fieldSound(b.hp?'armor':'fall',b,.102,.78,63)
   burst(b.x,b.y+1,b.z,3)
  }
+ if(combatTrace)recordExchange(combatTrace,a.id==null?Math.round(clock/step):tick,a.id==null?120:30,a.id==null?a.team:'soldier-'+a.id,'soldier-'+b.id,
+  {instance},{part:key},b.want==='parry'?'block':'hit',before-b.hp)
  if(!b.hp){
   b.dead=time;b.speed=0;b.target=null
   if(b.phaseName==='climb'||b.phaseName==='ramp'||b.phaseName==='descend'){
@@ -1051,6 +905,8 @@ function simulate(dt){
  if(mode===2&&time<8.65&&tick%18===1)for(const x of towerAxes)fieldSound('creak',{x,z:cartZ()},.53,1.85,70)
  if(mode===2){stepQueues();spaceWall()}
  if(mode)group()
+ const soldier=formationStep({mode,roster,champion,challenger,tick,time,gateHP,gateTarget,lanes,routes,battleStats},
+   {locked,engage,march,move,commit,cartZ,bridge,rampX})
  clouds=clouds.filter(c=>(c.age+=dt)<3.6)
  for(const a of roster){
   if(!a.hp)continue
@@ -1063,6 +919,7 @@ function simulate(dt){
   if(mode)separate(a,dt)
   const pace=a.phaseName==='climb'||a.role===4?1:mode?(a.want==='run'?.76:1)*(.9+.2*a.phase/(2*pi)):1
   a.anim.step(dt*pace,a);a.clip=leaf(a.anim.state)
+  if(mode)updatePrecision(a)
  }
  if(!mode){
   // Constrain both actors together so retreat cannot drive the duel into the scenery.
@@ -1072,19 +929,37 @@ function simulate(dt){
    for(const a of roster)a[axis]+=shift
   }
  }
- for(const [a,k,b] of events){
+ // Hold the same victim and animation instance across the authored marker.
+ // A missed close swing never falls back to a radius hit.
+ for(const [a,k,b,instance] of events){
   if(!b||!a.hp)continue
   if(k==='volley'){gunEvent(a,b);continue}
   if(k==='bow'){
    const d=dist(a,b)
-   shots.push({a,b,x:a.x,y:a.y+1.47,z:a.z,tx:b.x,ty:b.y+1,tz:b.z,age:0,life:.35+d/27})
+   shots.push({a,b,instance,targetId:b.id,x:a.x,y:a.y+1.47,z:a.z,tx:b.x,ty:b.y+1,tz:b.z,age:0,life:.35+d/27})
+  }else if(a.strike.fine){
+   a.physicalStrike={instance,b,k,until:hitFrames[k]+6}
   }else if(b.gate||dist(a,b)<(a.role===0?2.55:3.1))strike(a,b,k)
+ }
+ const contacts=[]
+ for(const a of roster)if(a.physicalStrike){
+  const {b,k,instance,until}=a.physicalStrike
+  if(!a.hp||!b.hp||a.anim.instance!==instance||a.anim.time*60>until){a.physicalStrike=null;continue}
+  const contact=swept(a,b)
+  if(!contact)continue
+  a.physicalStrike=null
+  contacts.push({a,b,k,instance,t:contact.t})
+ }
+ contacts.sort((l,r)=>l.t-r.t||l.a.id-r.a.id)
+ for(const {a,b,k,instance} of contacts){
+  if(a.hp&&b.hp&&a.anim.instance===instance)strike(a,b,k,0,instance)
  }
  events.length=0
  shots=shots.filter(f=>{
   f.age+=dt
-  if(f.age<f.life)return true
-  if(Math.hypot(f.b.x-f.tx,f.b.z-f.tz)<1.9)strike(f.a,f.b,'bow')
+  const landed=landProjectile(f,f.age,f.b,1.9)
+  if(landed===null)return true
+  if(landed)strike(f.a,f.b,'bow',0,f.instance)
   return false
  })
  dust=dust.filter(p=>{p.t-=dt;p.x+=dt*p.u;p.y+=dt*p.v;p.z+=dt*p.w;p.v-=10*dt;return p.t>0})
@@ -1214,23 +1089,15 @@ function canReach(a){
 function woundPlayer(a){
  if(!player.hp||player.safe||time<threatAt||dummy||!canReach(a)||dist(a,champion)>(a.role?2.6:1.96))return
  const dir=player.at.clone().sub(new V(a.x,0,a.z)).normalize()
- const blocked=['guard','block'].includes(player.kind)&&dir.dot(forward(player.yaw))<-.22
+ const blocked=guardFacing(['guard','block'].includes(player.kind),-dir.dot(forward(player.yaw)),.22)
  const spot=player.at.clone().addScaledVector(dir,-.28);spot.y=1
- resolve({a:{hp:0},b:player,dir,blocked,big:false,damage:12,point:spot,zone:'步兵'})
+ resolve({a:{hp:0,soldier:'soldier-'+a.id,team:a.team,sequence:a.anim.instance},b:player,dir,blocked,big:false,damage:12,point:spot,zone:'步兵'})
  threatAt=time+1.25
 }
-function chooseThreat(){
+function focusThreat(){
  Object.assign(champion,player.at,{hp:player.hp})
- if(challenger?.hp&&locked(challenger))return
- challenger=null
- if(dummy||!player.hp||time<threatAt)return
- let best=enemy.hp?2.3:4
- for(const a of roster){
-  if(a.hp&&a.team&&a.role<2&&!a.y&&free(a)&&!locked(a)&&canReach(a)){
-   const d=dist(a,champion)
-   if(d<best){best=d;challenger=a}
-  }
- }
+ challenger=chooseThreat(roster,champion,challenger,!dummy&&player.hp&&time>=threatAt,enemy.hp,
+   {free,locked,canReach})
 }
 function touch(a,p,r){
  const zone={p,r,n:'兵'}
@@ -1259,17 +1126,21 @@ function cleave(a){
   if(!b.hp||b.team===a.team||b.y||a.touched.has(b.id)||(b.x-a.at.x)**2+(b.z-a.at.z)**2>10)continue
   if(mode===2&&gateHP&&b.z*a.at.z<0)continue
   let p
-  for(const y of [.69,1.29])if((p=touch(a,new V(b.x,y,b.z),b.role===3?.57:.36)))break
+  if(b.physical){
+   metrics.sweeps+=a.blades.length
+   const hit=sweepEdges(a.blades,a.old,b.older,b.physical,a.arm.radius)
+   if(hit){p=hit.point;metrics.hits++}
+  }else for(const y of [.69,1.29])if((p=touch(a,new V(b.x,y,b.z),b.role===3?.57:.36)))break
   if(!p)continue
   a.touched.add(b.id)
-  strike({x:a.at.x,z:a.at.z,team:a.team},b,'cut',Math.round(power*2.45))
+  strike({x:a.at.x,z:a.at.z,team:a.team},b,'cut',Math.round(power*2.45),a.anim.instance)
   if(!b.hp&&!a.team)kills++
   burst(p.x,p.y,p.z,8)
   if(!a.team&&a.touched.size===1&&!a.hit){effect('cut',a,p);feedback=b.hp?'击中步兵':'斩兵'}
  }
 }
 function advance(){
- if(++substep===4){substep=0;chooseThreat();simulate(1/30)}
+ if(++substep===4){substep=0;focusThreat();simulate(1/30)}
  cleave(player);cleave(enemy)
 }
 return {
@@ -1278,6 +1149,7 @@ return {
   reset(m)
  },
  advance,draw,get cart(){return cartZ()},get ramp(){return bridge()},
+ get precision(){return {...metrics}},
  get counts(){return sides},get guns(){return counts[0][4]},get gate(){return gateHP},
  get kills(){return kills},get damage(){return gateDamage},get shots(){return battleStats.volleys},
  get climbed(){return battleStats.ladder+battleStats.tower}

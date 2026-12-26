@@ -1,4 +1,4 @@
-import {radialStick,triggerPressed} from '@astra/engine/input'
+import {radialStick,triggerPressed,createGamepadReader} from '@astra/engine/input'
 import * as T from 'three'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -42,4 +42,4 @@ set([4]);all=[idle];readPad(.02);assert(paused&&!controls.down('guard'))
 idle.mapping='';readPad(.02);assert(!pad)
 console.log('Standard controller, device choice, dead zone, trigger hysteresis, chords, hold, disconnect, vibration request OK')
 `
-new Function('radialStick','triggerPressed','V','assert','addEventListener',read('controls.js')+'\n'+read('pad.js')+'\n'+checks)(radialStick,triggerPressed,T.Vector3,assert,()=>{})
+new Function('radialStick','triggerPressed','createGamepadReader','V','assert','addEventListener',read('controls.js')+'\n'+read('pad.js')+'\n'+checks)(radialStick,triggerPressed,createGamepadReader,T.Vector3,assert,()=>{})

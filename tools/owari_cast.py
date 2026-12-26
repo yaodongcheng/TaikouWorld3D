@@ -5,7 +5,7 @@ from io import BytesIO
 from PIL import Image
 import json
 import os
-import struct
+from actor_buffers import actor_buffers
 import subprocess
 from pathlib import Path
 
@@ -27,17 +27,7 @@ def read_local(path, digest):
 def rig_nobunaga(raw, reference):
     # 1936 is a posed-for-binding gallery mesh, not an animated GLB. Its
     # hands, shoulders and knees coincide with the infantry A pose at 94.5%.
-    size = struct.unpack_from('<I', raw, 12)[0]
-    gltf = json.loads(raw[20:20+size])
-    binary = memoryview(raw)[28+size:]
-    def view(i):
-        v = gltf['bufferViews'][i]
-        start = v.get('byteOffset', 0)
-        return binary[start:start+v['byteLength']]
-    def array(i):
-        a = gltf['accessors'][i]
-        kind = {5126:'<f4', 5125:'<u4', 5123:'<u2'}[a['componentType']]
-        return np.frombuffer(view(a['bufferView']),kind,offset=a.get('byteOffset',0)).reshape(a['count'],-1)
+    gltf, view, array = actor_buffers(raw)
 
     tree = cKDTree(reference[:,:3])
     def transfer(pos):
@@ -155,9 +145,18 @@ def field_cast(root):
     poses=json.loads(subprocess.check_output(['node',str(root/'tools/world-motion.mjs'),'--field'],cwd=root))
     clips.update(stand=poses['0'],iai=poses['5003'])
     # Same katana family and directional gait keys used by dojo locomotion.
-    actions=[1020,1090,2061]+[stance+k for stance in (2000,3000,4000)
-                             for k in (0,20,21,24,26,28,30,31,32,33,100,300)]
-    for action in actions:
+    matrix=json.loads((root/'labs/elements/dojo-local/arsenal/catalog.json').read_text('utf8'))['matrix']['3664']
+    declared=json.loads(subprocess.check_output(['node','--input-type=module','-e',
+        "import {katanaBranches} from './src/combat/armory.mjs';console.log(JSON.stringify(katanaBranches))"],cwd=root))
+    if matrix!=declared:
+        raise ValueError('Review dojo stance branches and strike windows together')
+    actions=[1020,1090,1091,1092,1093,2061,2063,2064,2066]+[
+        int(stance)+k for stance in matrix for k in (0,20,21,24,26,28,30,31,32,33)]
+    actions.extend(action for groups in matrix.values() for chain in groups for action in chain)
+    for action in sorted(set(actions)):
         clip=army['clips']['3664/'+str(action)]
+        clips[str(action)]={key:clip[key] for key in ('n','data')}
+    for action in [30002,30012,30014,30016]:
+        clip=army['clips']['3661/'+str(action)]
         clips[str(action)]={key:clip[key] for key in ('n','data')}
     return dict(oda=oda,foot=foot,parents=army['parents'],bind=army['bind'],clips=clips)

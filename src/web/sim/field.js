@@ -2,6 +2,10 @@
 const dark=0x45372d,pine=0x725334
 const clock=createFixedClock({hz:60,maxSteps:10})
 let fort,forest
+const campBarriers=[],battleBarriers=[]
+function barrierTest(objects){
+  return (x,z,r)=>objects.some(([cx,cz,w,h])=>Math.abs(x-cx)<w+r&&Math.abs(z-cz)<h+r)
+}
 const terrainGeneration=()=>{
   origin()
   box(0,-.16,0,94,.25,100,0xa7a26b,'moss')
@@ -34,6 +38,7 @@ const terrainGeneration=()=>{
   for(const s of [-1,1]){
     for(let j=0;j<5;j++){
       origin(s*5.6,-j*6+5,s*.06)
+      campBarriers.push([s*5.6,-j*6+5,.095,.095])
       round(0,2,0,.095,4.5,.095,dark,'wood')
       box(.48,3.1,0,.98,2,.065,0x1b3b50)
       box(.48,3.35,0,.41,.41,.085,0xeecb78,'flat',0,0,.785)
@@ -41,6 +46,7 @@ const terrainGeneration=()=>{
       shade(0,0,1,1)
     }
     origin(s*10,-14)
+    campBarriers.push([s*10,-14,7.4,.38])
     for(let j=0;j<35;j++)round(j*.42-7,1.1,0,.37,range(2.2,2.6),.36,0x796044,'wood')
     box(0,1.8,.24,14,.25,.2,dark,'wood')
   }
@@ -53,7 +59,9 @@ const terrainGeneration=()=>{
   for(const side of [-1,1]){
     for(let j=0;j<7;j++){
       const z=-j*5+10
-      tree(side*range(6.9,8.3),z,range(8,14))
+      const x=side*range(6.9,8.3)
+      tree(x,z,range(8,14))
+      battleBarriers.push([x,z,.26,.26])
       origin(side*range(7.5,9),z)
       ball(0,.1,0,range(2,4),range(1.7,3.5),4,0xa99074,'rock')
     }
@@ -65,11 +73,14 @@ const terrainGeneration=()=>{
 terrainGeneration()
 sun.position.set(-19,24,10)
 scene.add(new T.HemisphereLight(0xfff5e2,0xf3e6d8,1.15))
-const {fig,combat}=await fieldFigures(scene,assets.field,tex)
+const blocked=barrierTest(battleBarriers)
+const {fig,combat}=await fieldFigures(scene,assets.field,tex,fieldSight(blocked))
+const clearance=[viewClearance(blocked),viewClearance(barrierTest(campBarriers))]
 canvas.dataset.cast=[assets.field.oda.name,assets.field.foot.name].join(',')
 delete assets.field
-return bindField({host,renderer,canvas,camera,resize,fig,combat,fort,forest,sun,scene,assets,clock})
+return bindField({host,renderer,canvas,camera,resize,fig,combat,fort,forest,sun,scene,assets,clock,clearance})
 }
 import {createFixedClock} from '@astra/engine/simulation'
 import {fieldFigures} from '@owari/actors'
 import {bindField} from '@owari/interaction'
+import {fieldSight,viewClearance} from '@combat/spatial'

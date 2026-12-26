@@ -4,24 +4,16 @@ const D=ASSETS_JSON
 const $=id=>document.getElementById(id), V=T.Vector3, M=T.Matrix4, pi=Math.PI
 const renderer=new T.WebGLRenderer({antialias:true,canvas:$('world'),powerPreference:'high-performance'})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.06,480)
-const dec=(s,type=Float32Array)=>new type((Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0))).buffer)
-async function makeAtlas(list){
- const atlas=document.createElement('canvas');atlas.width=4096;atlas.height=5120
- const ctx=atlas.getContext('2d',{alpha:true})
- for(let k=0;k<list.length;k++){
-  const i=new Image();i.src='data:image/png;base64,'+list[k];await i.decode()
-  ctx.drawImage(i,k%4*1024,(k>>2)*1024,1024,1024)
- }
- const t=new T.CanvasTexture(atlas);t.flipY=false;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t
-}
-const [fabric,relief]=await Promise.all([makeAtlas(D.textures),makeAtlas(D.normals)])
+import {bindInfantry,bakeInfantry,decodeSheet as dec,makeAtlas,poseTexture,characterBatch} from '@shared/character-render'
+const sheet=list=>makeAtlas(T,renderer,list,5120,()=>'png')
+const [fabric,relief]=await Promise.all([sheet(D.textures),sheet(D.normals)])
 const shadeMap={value:null},lightMatrix={value:new M()}
-const clips=D.clips,bind=dec(D.bind),bones=D.parents.map(()=>new M())
-const poseWriter=createPoseWriter(D.parents,bind,[20,21],bones.map(m=>m.elements))
+const clips=D.clips,{bind,bones,poseWriter}=bindInfantry(D,M)
+
 function evaluatePose(data,row,offset=0){
  poseWriter.write(dataTarget,row,data,offset)
 }
-function tex(data,n){const t=new T.DataTexture(data,232,n,T.RGBAFormat,T.FloatType);t.needsUpdate=true;return t}
+const tex=(data,n)=>poseTexture(T,data,n)
 const duo=new Float32Array(2*58*16),duoTex=tex(duo,2),dataTarget=duo
 for(const c of Object.values(clips))c.data=dec(c.data)
 function sample(name,t,out){
@@ -96,26 +88,7 @@ float shadow(vec3 n){
 ${surfaceModel}`
 const batches=[],geos=D.meshes.map(m=>[dec(m.data),dec(m.indices,Uint16Array)])
 function batch(geometry,hero=true,full=true){
- const g=new T.InstancedBufferGeometry(),[data,index]=geometry
- const buf=new T.InterleavedBuffer(data,24)
- for(const [name,size,offset] of [['position',3,0],['normal',3,3],['uv',2,6],['joints',4,8],['weights',4,12],['sheet',1,16],['dye',3,17],['basis',4,20]])
-  g.setAttribute(name,new T.InterleavedBufferAttribute(buf,size,offset))
- g.setIndex(new T.BufferAttribute(index,1))
- const attr=()=>new T.InstancedBufferAttribute(new Float32Array((hero?2:1000)*4),4).setUsage(T.DynamicDrawUsage)
- const body=attr(),motion=attr();g.setAttribute('body',body);g.setAttribute('motion',motion)
- const mat=new T.ShaderMaterial({uniforms:{frames:{value:duoTex},fabric:{value:fabric},relief:{value:relief},shadeMap,lightMatrix,mist:{value:atmosphere},ink,keyDirection:{value:keyDirection},fieldMode:{value:0},haze:{value:.01}},
-  defines:{...(hero?{HERO:1}:{}),...(full?{FULL:1}:{})},side:T.DoubleSide,vertexShader,fragmentShader})
- const obj=new T.Mesh(g,mat);obj.frustumCulled=false;scene.add(obj)
- {
-  obj.onBeforeRender=()=>{shadeMap.value=sun.shadow.map?.depthTexture??null;lightMatrix.value=sun.shadow.matrix}
-  obj.castShadow=true
-  obj.customDepthMaterial=new T.ShaderMaterial({uniforms:mat.uniforms,defines:mat.defines,vertexShader,
-   fragmentShader:`#include <packing>
-   void main(){gl_FragColor=vec4(1.);}`})
- }
- const b={g,mat,body,motion,push(a,y,x1,x2,t,ride=false){
-  const i=g.instanceCount++
-  body.setXYZW(i,a.x,y,a.z,a.yaw);motion.setXYZW(i,x1,x2,t,a.team+(ride?2:0))
- }}
+ const uniforms={frames:{value:duoTex},fabric:{value:fabric},relief:{value:relief},shadeMap,lightMatrix,mist:{value:atmosphere},ink,keyDirection:{value:keyDirection},fieldMode:{value:0},haze:{value:.01}}
+ const b=characterBatch(T,scene,geometry,hero,full,uniforms,vertexShader,fragmentShader,()=>sun)
  batches.push(b);return b
 }

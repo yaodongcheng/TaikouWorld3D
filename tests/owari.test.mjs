@@ -4,7 +4,7 @@ import {createSweep} from '@astra/engine/geometry'
 import travel from '../src/web/world/travel.js'
 import {world,swept} from '../src/web/sim/world.mjs'
 import {day,validate,troops} from '../src/web/sim/scenario.mjs'
-import {decide,history} from '../src/web/sim/plans.mjs'
+import {decide,history} from '../src/ai/owari.mjs'
 import {remember} from '../src/web/sim/signals.mjs'
 
 function grid(width=22,height=16){

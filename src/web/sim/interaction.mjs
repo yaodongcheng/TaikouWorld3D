@@ -1,9 +1,15 @@
+import {placeCharacterCamera} from '@shared/character-control'
 import * as T from 'three'
 import {createViewRig} from '@astra/engine/controls'
+import {createGamepadReader} from '@astra/engine/input'
+import {createEventTrace} from '@astra/engine/simulation'
 import {mountField} from 'dojo-field'
 import {createDojoMeters} from 'dojo-meters'
 import {utterance} from '@owari/utterance'
 import {fighter} from '@combat/melee'
+import {dojoSound,registerCues} from '@combat/sound'
+import {createAudioMixer} from '@astra/engine/audio'
+import {createDuelEffects} from '@combat/effects'
 
 const pos=a=>[a.x,a.y,0]
 function make(tag,parent,style,text){
@@ -13,8 +19,57 @@ function make(tag,parent,style,text){
   parent.append(el)
   return el
 }
-export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,forest,sun,scene,assets,clock}){
+export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,forest,sun,scene,assets,clock,clearance}){
   const hud=make('div',host,'adventure career ow-live')
+  const {tracks,cues}=assets.combatAudio
+  const effects=createDuelEffects(scene)
+  let impulse=0
+  let ac,mixer,age
+  function unlock(){
+    if(!window.AudioContext)return
+    if(!ac){
+      ac=new AudioContext()
+      mixer=createAudioMixer(ac,{capacity:12})
+      registerCues(ac,mixer,cues)
+    }
+    if(ac.state==='suspended')mixer.unlock()?.catch(()=>{})
+  }
+  function bindSound(){
+    age=0
+    function play(cue,opts){
+      if(mixer?.play(cue,opts))combat.trace?.record(age,'sound',{cue,group:opts.group})
+    }
+    const local=dojoSound(tracks,play)
+    Object.assign(combat.feedback,{
+      tracks,
+      step:b=>local.step(b,age),
+      emit(event,b,v){
+        if(event==='blade'){
+          effects.feedback(event,b,v)
+          combat.trace?.record(age,'blade',{id:b.id,instance:v.act.instance})
+        }else local.feedback(event,b,v,[b.x,-b.z,1],age)
+      },
+      charged:p=>combat.trace?.record(age,'charged',{id:p.id}),
+      roll:a=>local.feedback('roll',a,null,[a.x,a.y,1],age),
+      contact(exchange,b,hit,act){
+        const p=hit?.point,position=p?[p.x,-p.z,p.y]:[b.x,b.y,1]
+        const event=exchange.perfect?'deflect':exchange.guarded?'block':b.side>0?'hurt':'hit'
+        effects.feedback(event,b,hit)
+        impulse=Math.max(impulse,exchange.stop*.009)
+        combat.trace?.record(age,'impact',{event,instance:act.instance,target:b.id,stop:exchange.stop,position})
+        if(exchange.perfect)play('deflect',{position,priority:4,group:'contact'})
+        else local.feedback(exchange.guarded?'block':b.side>0?'hurt':'hit',b,{...hit,heavy:act.heavy},position,age)
+        for(const a of exchange.broken||[])local.feedback('guardBreak',a,hit,[a.x,a.y,1],age)
+        if(!b.hp)play('fall',{position,volume:.46,priority:1,group:'reaction'})
+      }
+    })
+    if(navigator.userActivation?.hasBeenActive)unlock()
+  }
+  if(new URLSearchParams(location.search).get('trace')==='1'){
+    combat.trace=createEventTrace(1024)
+    window.owariTrace=()=>combat.trace.snapshot()
+    window.owariAudio=()=>mixer?.stats
+  }
   const equipment=make('div',hud,'equipment')
   const field=mountField(equipment,{katana:true})
   const shadow=equipment.shadowRoot
@@ -45,6 +100,7 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
     field.view(overhead)
   }
   function reset(){
+    mixer?.clear()
     keys.clear();pulse.clear();drag=modifier=null;stick=[0,0]
     field.pick(false)
     previous=0;destination=null;sprint=false
@@ -71,6 +127,9 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
     answers.children[index].focus()
   }
   function leave(reason){
+    mixer?.clear()
+    effects.clear()
+    if(camp)sim.stow(actors[0])
     running=false
     host.hidden=true
     sim.play('map')
@@ -101,7 +160,7 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
       camp?['返回沙盘',()=>leave('return')]:['收队',()=>{skip=true}]],close,index)
   }
   function finish(r){
-    dialog('东丘前线 · '+r.outcome,'命中 '+r.hits+' 次，格挡 '+r.parries+' 次，其中弹反 '+r.deflects+' 次。织田军负伤 '+r.losses.oda+' 人，今川军负伤 '+r.losses.ima+' 人。'+
+    dialog('东丘前线 · '+r.outcome,'命中 '+r.hits+' 次，格挡 '+r.parries+' 次（我方 '+r.alliedBlocks+'，敌方 '+r.enemyBlocks+'），其中弹反 '+r.deflects+' 次。织田军负伤 '+r.losses.oda+' 人，今川军负伤 '+r.losses.ima+' 人。'+
       (r.outcome==='负伤'?'近侍将你救下，本队将在本轮撤离。':'邻队仍在交锋。'),[['返回军阵',()=>leave('return')]],null)
   }
   goal.onclick=()=>menu()
@@ -148,6 +207,7 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
   const keyAction=code=>code==='KeyF'?'ok':map.keys[code]||map.battle[code]||({KeyE:'modifier',KeyC:'walk'})[code]
   function key(e){
     if(!running||e.altKey||e.ctrlKey||e.metaKey)return
+    unlock()
     const action=keyAction(e.code)
     if(!action)return
     e.preventDefault()
@@ -163,8 +223,13 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
   })
   window.addEventListener('blur',()=>{if(running)reset()})
   document.addEventListener('visibilitychange',()=>{if(running)reset()})
+  const fieldDevice=createGamepadReader()
   function pad(dt){
-    const device=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected)
+    const {device,changed,disconnected}=fieldDevice(navigator)
+    if(changed||disconnected){
+      buttons.clear()
+      if(padActive){modifier=null;field.pick(false);stick=[0,0];padActive=false}
+    }
     const axis=i=>Math.abs(device?.axes[i])>.2?device.axes[i]:0
     const pressed=i=>!!device?.buttons[i]?.pressed
     const wasMenu=!panel.hidden
@@ -201,6 +266,7 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
   canvas.oncontextmenu=e=>e.preventDefault()
   canvas.onwheel=e=>{e.preventDefault();if(panel.hidden)rig.zoom(e.deltaY<0?.82:1.22)}
   canvas.onpointerdown=e=>{
+    if(running)unlock()
     if(!panel.hidden)return
     padActive=false
     canvas.setPointerCapture(e.pointerId)
@@ -234,6 +300,7 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
   })
   function step(dt){
     if(!panel.hidden||!running)return
+    age++
     const down=(action,index)=>keys.has(action)||pulse.has(action)||buttons.has(index)
     let [x,y]=rig.move(+keys.has('east')-keys.has('west')+stick[0],+keys.has('north')-keys.has('south')+stick[1])
     const player=actors[0],walk=keys.has('walk')
@@ -268,8 +335,10 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
       combat.sample(actors,true)
       if(Math.floor(time)>sim.time-start)sim.advance(1,{inspect:true})
     }else{
+      effects.tick()
       const f=sim.fight({x,y,lock:pursue||lock,walk,sprint,stance:field.read()[3],attack:!!pursue||down('light',5),
         guard:down('offhand',4),heavy:down('heavy',7),skill:down('ability',6),
+        tap:pulse.has('light')||pulse.has('heavy')||pulse.has('ability'),charge:keys.has('heavy')||buttons.has(7),
         roll:pulse.has('roll'),use:pulse.has('use'),leave:skip},combat)
       actors=f.actors
       if(f.result)finish(f.result)
@@ -281,10 +350,14 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
     const a=actors[0]
     if(lock&&!actors.some(b=>b.id===lock&&b.hp))select()
     const target=actors.find(b=>b.id===lock)
-    const {eye,center}=rig.step(dt,pos(visible[0]),target?pos(visible[actors.indexOf(target)]):null)
-    camera.position.set(eye[0],eye[2],-eye[1])
-    camera.lookAt(center[0],center[2],-center[1])
+    const view=rig.step(dt,pos(visible[0]),target?pos(visible[actors.indexOf(target)]):null)
+    placeCharacterCamera(camera,view,Math.sin(age*2.4)*impulse)
+
+    impulse*=Math.exp(-dt*21)
+
     camera.updateMatrixWorld()
+    const right=camera.matrixWorld.elements
+    mixer?.listen([a.x,a.y,1],[right[0],-right[2],right[1]])
     person.hidden=true
     partner=0
     let best=Infinity
@@ -328,6 +401,7 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
     field.vitals(a.hp,a.max,Math.ceil(a.stamina),a.medicine)
     pressure.hidden=camp||!panel.hidden
     if(!camp)meters.paint(pressure,null,1-a.stamina/100,!!a.broken)
+    effects.draw(camera,!camp)
     renderer.render(scene,camera)
   }
   function loop(now){
@@ -345,19 +419,22 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
   }
   return {key,run(game,front,done){
     sim=game;report=done;camp=!front
-    actors=front?.actors||[fighter('oda',1,0,-5,8),fighter('zen',1,0,2,4),fighter('guard',1,3,3,4)]
+    actors=front?.actors||[sim.campActor(),fighter('zen',1,0,2,4),fighter('guard',1,3,3,4)]
+    effects.clear();impulse=0
     if(camp){
       actors[1].dir=actors[2].dir=Math.PI
       sim.play('field')
       overhead=false
-      field.equip([0,0,0,2000])
     }
+    field.equip([0,0,0,actors[0].stance])
+    combat.trace?.clear()
+    bindSound()
     combat.reset(actors,camp)
     for(const obj of fort)obj.visible=camp
     for(const obj of forest)obj.visible=!camp
     scene.fog.density=camp?.023:.038
     sun.position.set(camp?-19:14,24,10)
-    rig=createViewRig({distance:4.8,pitch:.29,height:1.36,shoulder:.65,overheadDistance:13.4})
+    rig=createViewRig({distance:4.8,pitch:.29,height:1.36,shoulder:.65,overheadDistance:13.4,obstruction:clearance[+camp]})
     rig.setMode(overhead?'overhead':'follow')
     field.view(overhead)
     start=sim.time;time=0;skip=false;lock=null

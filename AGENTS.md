@@ -2,6 +2,14 @@
 
 **当前任务状态看[项目进度](docs/PROGRESS.md)顶部。** 先核对用户最新指令和工作范围。管理审计只检查、记录和复现，不在核查中自行恢复已暂停的功能开发。涉及项目管理强化时先读[任务书与功能快照](docs/MANAGEMENT-HANDOFF.md)。交接前更新进度顶部的当前目标、暂停范围、未关闭项入口和下一步，长期定稿写回仓库。
 
+**先检索再动工。** 在根目录运行 `npm run project`。每次设计修改、开发和重构先用 `npm run project -- find 玩家用语` 和 `npm run project -- plan 关键词` 查[能力登记](docs/registry.json)、原型、交互和资源锁。无匹配仍须搜索源码、构建、旧稿及 Astra。开发者主动给出原入口、目标、沿用部分、要抽出的规则和真正缺口。不要等用户点名旧原型。
+
+**改一处要追到所有使用者。** 按[整合顺序](docs/ARCHITECTURE.md#技术原型与交互整合顺序)，改前用 `npm run project -- impact 相对文件路径`，交接用 `npm run project -- impact` 对照工作树。区分既有改动。原入口先留行为用例，再改唯一实现并逐个验证调用方。新增文件、模式、交互、构建分支或资源组同次更新现有登记与测试。动态入口也要核对确认、取消和恢复。禁止为通过检查删除参照或绕过未接项。按目标分别保留证据，缺口留在专项清单。不要把本机素材、生成包或私人路径写入登记。
+
+**统一须验证迁移。** 用 `npm run project -- reuse` 反查跨入口技术与同名接口，用 `find` 查 Astra 待办。按[迁移批次](docs/ARCHITECTURE.md#如何从两套实现迁到一套)核对原行为、共同调用、旧分支退出和目标成品。涉及手柄先运行 `node tools/audit-input.mjs`，正式入口用 Astra `createGamepadReader`。改 AI、动画或判定先运行 `npm run project -- layers`，检查普通兵、精英和个人战。分开核对选敌频率、动画事件、命中、显示和伤亡回写，验证换档不能重置动作或重算伤害。单入口通过不能替另一处签收。
+
+**复用是交付条件。** 改前运行 `npm run review:reuse -- 路径或关键词`，查[复用核对](docs/ARCHITECTURE.md#复用核对)。沿用已有公共实现，策略不同在公共库分策略。改后跑 `npm run review:reuse`、`npm run test:core` 和涉及的实包回归。增加公共入口同步登记 `公共调用`、唯一归属和行为测试。核对结果写入现有交接，已有 PR 时按工具给出的格式记录。不得通过改名、空调用、降低检查或删登记绕过。
+
 **定稿优先。** 每次开工先读[定稿与验收索引](docs/design/BASELINE.md)，定位本次涉及的已定规则、共用实现和验证路径，再读下列正文。新场景、原型和重构同样适用。先查实装再改，禁止用临时简版替代已有方案。发现偏差在任务范围内直接纠正。仅新增或改变重大玩法时与用户讨论，已有决定勿反复询问。新定稿要同步索引、正文、进度和可执行回归。
 
 **按目标入口验收。** 接入现有系统时，先从原入口枚举玩家行为、NPC 主动决策、资源、状态、动作与碰撞、响应、音画、操作和回写。逐项登记目标入口证据、差异和未验项。组件同源、注入接触的测试或源场景通过均不能证明目标场景已接通。不得要求用户逐项找漏。个人战斗额外运行 `node tools/audit-combat.mjs`，未关闭项照实交接，不能以 `npm run test:combat` 通过替代完整接入审计。
@@ -10,12 +18,16 @@
 
 涉及个人战斗先读[战斗模块与责任边界](src/combat/README.md)和[道馆到尾张的逐项审计](docs/COMBAT-AUDIT.md)。通用近战规则归 src/combat，场景负责名册、场地、目标、输入、表现和世界回写。改动共用行为运行 npm run test:combat（含道馆浏览器检查），新增入口同时补[依赖与行为回归](tests/combat.test.mjs)。新能力按上级约定先查 Astra。
 
-改动个人现场必须执行索引中的无资源回归和本机实玩检查，尾张运行 `npm run test:owari:play`，按玩家画面和输入结果交接。只通过日志、构建或脚本检查不能宣称已可玩。缺素材、设备或未验项如实写明。
+交接运行 `npm run test:core`（含登记、依赖和反例），再跑 `npm run project` 检查下一会话能否接手。军令接入在有匹配成品的工作站补 `npm run audit:orders`。只读核查保留失败包，禁止为了核查重建覆盖。改动个人现场必须执行索引中的无资源回归和本机实玩检查，尾张运行 `npm run test:owari:play`，按玩家画面和输入结果交接。只通过日志、构建或脚本检查不能宣称已可玩。缺素材、设备或未验项如实写明。
 
 1. 先读 [README.md](README.md)、[顶层设计与文档规则](docs/design/README.md)、[世界仿真技术约定](docs/design/SIMULATION.md)、[当前进度](docs/PROGRESS.md)。这些入口在仓库内，不能依赖聊天记录或本机记忆。用户最新明确要求优先。
 2. 开展玩法、历史、AI、沙盘、关卡、战斗与调试工作前，再读 [同局接管](docs/design/LIVING-HISTORY.md)、[历史引导与开发顺序](docs/design/HISTORY-PLAN.md)、[事件数据](docs/design/BATTLE-RULES.md)、[实玩推演](docs/design/TWO-BATTLES.md)及[史料与现状](docs/design/BATTLE-EVIDENCE.md)。旧总案和原型只供追溯。清洲急递、买布已废弃，禁止继续扩展。
 3. 区分用户已定规则、待验证提案和代码实况。新增或改变顶层规则时，同步更新设计索引、受影响的技术正文和进度，核对相对链接。不得把提案或纸面推演写成已实现功能。
 4. 主游戏维护一个发行包，内置仿真调试界面，正常游玩默认隐藏。开发者可在同一世界切换全知与人物所知。全局历史规划与人物规划按双层 GOAP 思路设计，历史引导只促成机会，不改写玩家决定与真实结果。
+
+**AI 策略统一归游戏公共库 src/ai。** 先查 `npm run project -- ai` 与[职责边界](docs/ARCHITECTURE.md#公共-ai-与场景边界)。不同身份、兵种和任务允许不同策略。场景提供可知信息、地形、时间和动作执行，禁止在场景内另建决策循环。策略改动同时验证无场景决策、原入口和目标入口。不得让显示档位参与 AI 决策。
+
+涉及战斗、兵种、角色动画、AI 或 LOD 时，加跑 `npm run project -- layers`，按[战斗分层](docs/ARCHITECTURE.md#战斗公共底座与分层验证)复核道馆、尾张、阵前精英、整军与烬关。逐层区分实际调用、共享数据与尚未接入的规则。纯镜头变化与仿真接管分开验收，不能用画面换模证明 AI、判定或伤亡已共用。四包核对用 `node tools/audit-combat.mjs --labs`。军团用 `npm run audit:armies`，同时保留练习胜利与敌方 AI 开启的 --contact 回归。涉及人物交接时对照战前、战中和回写后的身份与消耗，拒绝同一时段重复记伤。
 
 ## 构建与发行
 
@@ -32,8 +44,11 @@ Use npm run build for previews, npm run candidate and npm run check for validati
 
 ## 太阁世界美术与交互
 
+- 新功能、原型和改版先运行 `npm run project -- ui 关键词`、`npm run project -- 3c`，按[界面与角色控制](docs/ARCHITECTURE.md#界面与角色控制)找最接近的玩家决策、内容、焦点、返回路径和真实组件。先用现有组件做代表场景。新增入口在登记表关联范例及差异，禁止在场景内另做同类面板、HUD、输入读取器、跟随相机或采样器。找不到同类界面时记录拟沿用的语言和组件，重大方向再讨论。
+- 复验清洲界面先 `npm run build -- --career`，再 `npm run audit:ui`。涉及道馆、尾张或军团时按范围再跑各自实包回归。按真实读数与交互验收，原图、原型、自动测试与玩家验收分开。
+
 - 后续设计或修改界面、场景、剧情镜头和战斗显示时，先读[项目美术设计语言](docs/design/VISUAL-LANGUAGE.md)和[顶层设计第六章](docs/design/README.md#界面美术设计原则)，对照清洲篇已选画面。旧版未通过提案和织丰原色试稿只供追溯。
-- 贯彻「从古书走进战国」。查阅与比较用和纸、靛色书衣和绘札，空间、人物关系与动作交给三维场面。优先复用[无字图集](assets/career/README.md)、通用对白与道馆常驻 HUD。保持信息完整，精简重复文字和常规按键说明。用实际项目场景或中性背景评审。
+- 贯彻「从古书走进战国」。查阅与比较用和纸、靛色书衣和绘札，空间、人物关系与动作交给三维场面。优先复用[无字图集](assets/career/README.md)、通用对白与道馆常驻 HUD。通用对白、现场控件、架势盘与表盘取自 [src/web/shared](src/web/shared/visit-field.js)。同时影响清洲、尾张或道馆的改动运行 `node tools/audit-combat.mjs --labs --career` 核成品。保持信息完整，精简重复文字和常规按键说明。用实际项目场景或中性背景评审。
 
 ## 可玩场景与动作
 
@@ -49,7 +64,7 @@ Use npm run build for previews, npm run candidate and npm run check for validati
 
 - 先查对应场景的构建脚本。空间混音复用 Astra 的 `@astra/engine/audio`。保留各场景现有选源，程序合成音色优化暂缓。
 - [阵前](labs/front/README.md) 的 `labs/front/forge.py` 生成原创音效，`build.py` 打包 `original/*.wav`（22 类、66 条）。`research/` 仅供本机参考试听。
-- [烬关](labs/emberfall/README.md#本机音包版) 在本机优先沿用《只狼》选段。`labs/emberfall/build.py` 只按 `local-audio/manifest.json` 校验和打包 15 类、32 条采样。近战选短格挡、刀甲碰撞，避免长尾敲击声。缺失时查 [素材恢复](labs/README.md)，不要静默回退到 `original/`。
+- [烬关](labs/emberfall/README.md#本机音包版) 在本机优先沿用《只狼》选段。`labs/emberfall/build.py` 只按 `local-audio/manifest.json` 校验和打包 15 类、32 条采样。近战选短格挡、刀甲碰撞，避免长尾敲击声。缺失时查 [素材恢复](labs/README.md#新检出与素材恢复)，不要静默回退到 `original/`。
 - [元素实战](labs/elements/README.md) 的道馆用 `prepare-sound.py` 从上述总库选出本机小音包，沿用旧弹反、倒地等声音。十人战场在存在 `ninja.local.json` 时仍从《阵前》读取 blade、armor、evade、fall、charge、break 六条 0 号合成音。修改前核对实际入口。
 - 本机音频、试听、混音和内嵌成品留在 Git 之外。《只狼》选段仅限本机研究与演示，对外发布前替换为原创或已获授权的音源并复核构建内容。
 

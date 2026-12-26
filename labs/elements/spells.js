@@ -3,8 +3,8 @@ import * as Q from 'three.quarks'
 import {emitterConfig} from '@astra/engine/fx'
 import {createEffectPlayer} from '@astra/engine/effects'
 
-const number=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max
-const vector=(v,n,min,max)=>Array.isArray(v)&&v.length===n&&v.every(x=>number(x,min,max))
+import {range as number,vector} from './atlas.js'
+
 const phases=['charge','flight','hit']
 export function createSpells(scene,bank,layer){
   const batch=new Q.BatchedRenderer(),systems=new Set(),shots=new Map(),assets=new Map()

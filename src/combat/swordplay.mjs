@@ -1,4 +1,25 @@
 import {nextCut} from './armory.mjs'
+export function evadeDirection(yaw,facing){
+  const quadrant=(Math.round((yaw-facing)/(Math.PI/2))%4+4)%4
+  return {name:['roll','stepLeft','stepBack','stepRight'][quadrant],
+    id:[1090,1092,1091,1093][quadrant],yaw:yaw-quadrant*Math.PI/2}
+}
+
+export function chargeStep(act,tempo,bonus,onFull){
+  const prev=act.frame
+  if(!act.hold||prev<5||prev>=act.on-2||act.charged)return tempo
+  act.charge=(act.charge??0)+1
+  if(act.charge>=24){
+    act.charged=true;act.damage+=bonus
+    onFull()
+  }
+  return Math.min(.22,(act.on-2-prev)*.5)
+}
+export function branch(prev,type,count,compatible){
+  const linked=!!(compatible&&prev?.attack&&!prev.final&&prev.frame<=prev.close)
+  const index=linked&&prev.type===type?prev.index+1:0
+  return {index,linked,final:index===count-1}
+}
 
 // Commands can outlive the input tick, but never the attack they came from.
 export function queueCut(p,orders,age,buffer,broken,type,focus,valid){
@@ -35,10 +56,8 @@ export function beginCut(duel,p,type,skill,opener,at,executeTarget){
   const heavy=type==='heavy'||type==='iai'
   const prev=p.action,kit=p.kit,normal=type==='light'||type==='heavy'
   const count=normal?(kit?kit.table[kit.stance][Number(heavy)].length:heavy?1:3):1
-  const linked=normal&&prev?.attack&&!prev.final&&prev.frame<=prev.close&&
-    prev.kit===kit&&prev.stance===kit?.stance&&prev.grip===p.gripMode
-  const index=linked&&prev.type===type?prev.index+1:0
-  const final=index===count-1
+  const {index,linked,final}=branch(prev,type,count,normal&&prev?.kit===kit&&
+    prev?.stance===kit?.stance&&prev?.grip===p.gripMode)
   const clip=({iai:'drawCut',offhand:'quickCut',counter:'overheadCut',riposte:'quickCut',heavy:'strong'})[type]??'slash'+Math.min(3,index+1)
   // A high cleave reaches the lowered torso. Contact still requires a real sweep.
   const execute=!!executeTarget

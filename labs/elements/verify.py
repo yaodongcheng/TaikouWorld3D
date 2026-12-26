@@ -1,5 +1,7 @@
 import tempfile,subprocess,os,sys,time,json,base64,urllib.request,websocket
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
+from lab_browser import connect, wait_for_dom
 sys.stdout.reconfigure(encoding='utf-8')
 with tempfile.TemporaryDirectory(prefix='elements-',ignore_cleanup_errors=True) as tmp:
     def open_browser():
@@ -23,17 +25,7 @@ with tempfile.TemporaryDirectory(prefix='elements-',ignore_cleanup_errors=True) 
         call('Emulation.setDeviceMetricsOverride',width=1920,height=1080,deviceScaleFactor=1,mobile=False)
     p=None
     try:
-        def call(method,**params):
-            ws.send(json.dumps(dict(id=1,method=method,params=params)))
-            while True:
-                r=json.loads(ws.recv())
-                if r.get('method')=='Runtime.exceptionThrown':raise Exception(str(r['params']['exceptionDetails'].get('exception',r))[:1200])
-                if r.get('method')=='Runtime.consoleAPICalled' and r['params']['type']=='error':raise Exception(str(r['params']['args'])[-1700:])
-                if 'id' in r:return r['result']
-        def js(expr):
-            v=call('Runtime.evaluate',expression=expr,returnByValue=True,awaitPromise=True)
-            if 'exceptionDetails' in v:raise Exception(str(v)[:500])
-            return v['result'].get('value')
+        call,js=connect(lambda:ws)
         open_browser()
         kama_review=any(arg in sys.argv for arg in ('--kama-loop','--kama-moves'))
         entry='kama' if kama_review else 'kenjutsu' if '--duel' in sys.argv else 'raid' if '--raid' in sys.argv else 'index'
@@ -41,12 +33,7 @@ with tempfile.TemporaryDirectory(prefix='elements-',ignore_cleanup_errors=True) 
         url=Path(f'candidate/{entry}.html').resolve().as_uri()
         if classic:url=Path('candidate/kenjutsu-classic.html').resolve().as_uri()
         call('Page.navigate',url=url)
-        def until(condition,timeout=20):
-            stop=time.monotonic()+timeout
-            while time.monotonic()<stop:
-                if js(condition):return
-                time.sleep(.06)
-            raise RuntimeError(condition+' '+str(js('document.body?.innerText.slice(0,360)')))
+        def until(condition,timeout=20):return wait_for_dom(js,condition,timeout)
         if kama_review:
             from kama_review import record
             record(call,js,until,Path(tmp),'--kama-moves' in sys.argv)

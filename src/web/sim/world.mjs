@@ -1,11 +1,11 @@
 import {createFixedClock} from '@astra/engine/simulation'
 import {createSweep} from '@astra/engine/geometry'
 import {version,day,leaders,ownership,troops,validate,xy,distance,position,route} from './scenario.mjs'
-import {history,decide} from './plans.mjs'
+import {history,decide} from '../../ai/owari.mjs'
 import {signals,remember} from './signals.mjs'
 import {engage,exchange,fielded,strength} from './battle.mjs'
 import {mobilize,validateCorps,staffActions,staffOrder,staffView} from './corps.mjs'
-import {deploy,stepFront,settle} from './personal.mjs'
+import {deploy,stepFront,settle,leader,stow,checkLoadout} from './personal.mjs'
 
 function seed(map,o){
   const w={version,hash:map.hash,now:0,branch:o.branch||'main',parent:o.parent||null,random:{battle:o.seed??1560},
@@ -43,7 +43,12 @@ export function check(w,map){
       u.battle&&(!w.battles[u.battle]?.units.includes(id)||u.path))throw Error('队伍状态异常')
     persons.push(...u.roll)
     if(!u.known||!u.holdings||u.boss!==boss||u.side!==side||!u.roll.includes(id))throw Error('名册损坏')
-    for(let i=0;i<n;i++)if(w.people[i?id+'-'+i:id]?.home!==id)throw Error('身份记录损坏')
+    for(let i=0;i<n;i++){
+      const person=w.people[i?id+'-'+i:id]
+      if(person?.home!==id)throw Error('身份记录损坏')
+      checkLoadout(person.personal)
+      if(person.personal?.hp===0&&!person.wound)throw Error('亲战状态损坏')
+    }
   }
   for(const [i,m] of w.mail.entries()){
     if(m.id!=='m'+(i+1)||!w.units[m.to]||!w.units[m.from]||!m.path||
@@ -419,6 +424,11 @@ export function world(map,options={},saved=null){
     return elapsed
   }
   return {advance,act,request,pause,frame,rate,reset,enterFront,fight,
+    campActor(){return leader(w)},
+    stow(a){
+      if(field||w.play!=='field'||a.id!=='oda')throw Error('当前不在砦外')
+      stow(w,a)
+    },
     speed(v){if(![1,2,4].includes(v)||w.play==='field')return false;w.speed=v;reset();return true},
     play(mode){if(!['field','map'].includes(mode))throw Error('模式');w.play=mode;w.speed=1;reset()},
     save(){if(field)throw Error('请先结束亲战');check(w,map);return JSON.stringify(w)},

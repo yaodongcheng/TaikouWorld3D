@@ -112,6 +112,10 @@ const windows={
     4300:[18,33,37],4310:[9,28,32],4320:[12,36,40],4330:[25,42,59],5010:[10,111,128]
   }
 }
+// Physical windows are also the fallback for asset-free simulation. A build
+// compares this order to the actual dojo catalog before packing clips.
+export const katanaBranches=Object.fromEntries(order.map(stance=>[stance,[100,300].map(offset=>
+  Object.keys(windows[3664]).map(Number).filter(id=>id>=stance+offset&&id<stance+offset+100))]))
 export function strikeTiming(motion){
   const end=motion.n-1,row=windows[motion.row[2]]?.[motion.id]
   // Extra laboratory takes are standalone. Never infer windows from audio.

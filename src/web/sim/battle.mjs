@@ -2,6 +2,25 @@ import {createRandom} from '@astra/engine/simulation'
 import {xy} from './scenario.mjs'
 
 export const fielded=(w,u)=>u.roll.filter(id=>!w.people[id].wound)
+// Validate the entire transfer before publishing the first loss. The
+// strategic round and the physical encounter write the same named ledger.
+export function commitWounds(w,b,ids){
+  const losses={oda:0,ima:0},seen=new Set(),owners=new Map()
+  for(const id of b.units)for(const person of w.units[id].roll){
+    if(owners.has(person)||!Object.hasOwn(losses,w.units[id].side))throw Error('重复伤亡或无效名册 '+person)
+    owners.set(person,w.units[id])
+  }
+  for(const id of ids){
+    const owner=owners.get(id)
+    if(!owner||seen.has(id)||!w.people[id]||w.people[id].wound)throw Error('重复伤亡或无效名册 '+id)
+    seen.add(id)
+    losses[owner.side]++
+  }
+  for(const id of seen)w.people[id].wound=b.id
+  for(const id of b.units)if(b.front[id])b.front[id]=b.front[id].filter(person=>!seen.has(person))
+  for(const side of Object.keys(losses))b.losses[side]+=losses[side]
+  return losses
+}
 export function strength(w,u){
   // The head is one file. The rest filter through the entrance in batches.
   const through=u.formed==null?Infinity:16+Math.floor(Math.max(0,w.now-u.formed)/60)*12
@@ -94,15 +113,11 @@ export function exchange(ctx,b){
     const pressure=power[foe]/Math.max(1,power[u.side])
     const exposure=u.stance==='强攻'?1.35:u.stance==='坚守'?.7:1
     const n=Math.min(ids.length,Math.floor(ids.length*.075*pressure*exposure+rng.next()))
-    for(const person of ids.slice(0,n)){
-      if(w.people[person].wound)throw Error('重复伤亡')
-      w.people[person].wound=b.id
-      hit.push(person)
-    }
-    b.losses[u.side]+=n
+    hit.push(...ids.slice(0,n))
     u.morale=Math.max(0,u.morale-Math.ceil(pressure*3+n))
     u.fatigue=Math.min(100,u.fatigue+(u.stance==='强攻'?10:u.stance==='坚守'?2:3))
   }
+  commitWounds(w,b,hit)
   w.random.battle=rng.state
   b.line+=Math.round(power.oda-power.ima)
   b.round++

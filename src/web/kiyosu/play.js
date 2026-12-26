@@ -135,16 +135,16 @@ function tick(now){
  const inside=nearby()
  if(inside&&rig.mode==='overhead')toggle()
  const floor=walkScene.height?.(x,z)??0
- const {eye,center,shortening}=rig.step(dt,[x,-z,floor])
- const close=inside||shortening>1.25
+ const view=rig.step(dt,[x,-z,floor])
+ const close=inside||view.shortening>1.25
  hero.mesh.position.set(x,floor+.04,z);hero.mesh.rotation.y=heading+PI/2
  hero.mesh.visible=!close;hero.pose(metres,advance>.00001)
  if(close){
   camera.position.set(x,floor+1.58,z)
   camera.lookAt(x+Math.cos(rig.yaw),floor+1.5,z-Math.sin(rig.yaw))
  }else{
-  camera.position.set(eye[0],eye[2],-eye[1])
-  camera.lookAt(center[0],center[2],-center[1])
+  placeCharacterCamera(camera,view)
+
  }
  sky.position.copy(camera.position)
  walkScene.update(now,x,z)

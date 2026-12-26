@@ -52,7 +52,7 @@ const altitude=a=>a.role==='archer'?5.51:a.role==='winch'?0:height(a.x,a.z)
 const placeOf=(a,lift=0)=>xyz(a.x,altitude(a)+lift,a.z)
 function hurt(a,amount){
  if(!a.hp)return
- a.hp=Math.max(0,a.hp-amount)
+ applyDamage(a,amount)
  play(a,a.hp?'hurt':a.id%2?'fallBack':'fallSide',a.hp?.87:Infinity)
  a.drawing=false;a.volley=Infinity;a.speed=0
  if(!a.hp){
@@ -84,34 +84,15 @@ function approach(a,b,dt,range){
   traverse(a,dt,2.82,d-range,dx/d,dz/d)
  }else play(a,a.hand?'pike':'ready')
 }
-function fight(l,dt){
- for(const [front,back] of [['blue','secondBlue'],['red','secondRed']]){
-  const a=l[front],b=l[back]
-  if(!b)continue
-  if(time>=b.until&&b.clip==='hurt')play(b,b.hand?'pike':'ready')
-  if(!a.hp&&time-a.since>1.12){
-   l[front]=b;l[back]=null;l.turn=b.team;l.done=false
-   l.reach=l.blue.hand||l.red.hand?1.91:1.49
-   battle.relief++
-  }
- }
- const {blue,red}=l
- if(!blue.hp||!red.hp){
-  const a=blue.hp?blue:red
-  if(a.hp&&time>=a.until&&!(!blue.hp?l.secondBlue:l.secondRed)){
-   if(!l.done){l.done=true;l.stop=a.z+(a.team?2.4:-2.4)}
-   approach(a,{x:a.x,z:l.stop},dt,.1)
-  }
-  return
- }
- for(const a of [blue,red]){
-  const b=a.team?blue:red
+// Cue throttling, the camera and damage resolution never participate in planning.
+const laneActions={play,approach,rand,between,
+ relieve(){battle.relief++},
+ windup(a){
   if(a.due-time<=.19&&a.due-time>.18&&time>=nextSwing&&camera.position.distanceToSquared(placeOf(a))<24*24){
    cue('blade',placeOf(a,1.2),.5,a.hand?.89:.99);nextSwing=time+.19
   }
-  if(time>=a.due){
-   a.due=Infinity
-   if(Math.hypot(a.x-b.x,a.z-b.z)<l.reach+.41){
+ },
+ contact(a,b){
     const block=b.clip==='guard'
     if(block){play(b,'parry',.43);battle.blocks++}
     else{hurt(b,1);battle.blows++}
@@ -119,18 +100,7 @@ function fight(l,dt){
     if(time>=nextClash){
      cue(block?'parry':b.hp?'armor':'fall',placeOf(b,1),block?.54:.74,between(.91,1.04));nextClash=time+.135
     }
-   }
-  }
-  if(!a.hp||!b.hp||time<a.until)continue
-  approach(a,b,dt,l.reach)
  }
- if(!blue.hp||!red.hp||time<l.next||time<blue.until||time<red.until||
-  Math.hypot(blue.x-red.x,blue.z-red.z)>l.reach+.06)return
- const a=l.turn?red:blue,b=l.turn?blue:red
- play(a,a.hand?'stab':'cut',1.44)
- a.due=time+(a.hand?36:28)/60
- if(rand()<.35)play(b,'guard',.79)
- l.turn=1-l.turn;l.next=time+between(1.59,2.16)
 }
 const arrowStick=new T.InstancedMesh(new T.CylinderGeometry(.019,.014,1,5),standard({color:0x422113}),96)
 const arrowTip=new T.InstancedMesh(new T.ConeGeometry(.042,.17,5),standard({color:0xb2a386,metalness:.47}),96)
@@ -142,21 +112,13 @@ function loose(a){
  const life=.56+Math.hypot(from.x-b.x,from.z-b.z)/31
  const tx=b.x+between(-1,1),tz=Math.max(b.stop,b.z-b.speed*(b.pace??1)*life)+between(-.9,.9)
  const to=xyz(tx,snowFloor(tx,tz)+.09,tz)
- arrows.push({from,to,b,born:time,life,rise:3.5+life*1.93,landed:false})
+ arrows.push({from,to,b,tx,tz,targetId:b.id,born:time,life,rise:3.5+life*1.93,landed:false})
  if(battle.released%5===0)cue('loose',from,.74,.98)
  battle.released++
 }
 function archery(){
  if(time>=nextVolley&&targets.some(t=>!t.hits)){
-  const targetsLeft=reserve.filter(a=>a.hp)
-  if(targetsLeft.length){
-   battle.volleys++
-   for(const [i,a] of guards.entries()){
-    if(!a.hp||time<a.until)continue
-    a.target=targetsLeft[(i*7+11*battle.volleys)%targetsLeft.length]
-    a.volley=time+between(.02,.49)
-   }
-  }
+  battle.volleys=orderVolley(guards,reserve,battle.volleys,time,between)
   nextVolley=time+6.2
  }
  for(const a of guards){
@@ -172,9 +134,10 @@ function archery(){
  }
  for(let i=arrows.length-1;i>=0;i--){
   const r=arrows[i],b=r.b,age=time-r.born
-  if(!r.landed&&age>=r.life){
-   r.landed=true;battle.landed++
-   if(b.hp&&Math.hypot(b.x-r.to.x,b.z-r.to.z)<.71){
+  const landed=landProjectile(r,age,b,.71)
+  if(landed!==null){
+   battle.landed++
+   if(landed){
     battle.arrowHits++;hurt(b,3);cue('armor',r.to,.23,.84)
    }
   }
@@ -224,20 +187,20 @@ function advanceBattle(dt){
  turnWinch()
  for(const a of reserve){
   if(!a.hp||time<a.until)continue
-  if(!battle.started&&a.z<=a.stop+5.5){play(a,a.hand?'pike':'ready');continue}
-  if(a.z>a.stop){
+
+  if(advanceReserve(a,battle.started)){
    if(a.clip!=='run')play(a,'run')
    traverse(a,dt,a.speed,a.z-a.stop,0,-1)
    if(time>nextStep&&a.z>-9){cue('step',placeOf(a),.37,.97);nextStep=time+.23}
   }else play(a,a.hand?'pike':'ready')
  }
  for(const a of troops)if(a.role==='escort'){
-  if(phase==='swing'&&elapsed>.55)play(a,'guard')
-  else if(phase!=='air'||flight>.53)play(a,'pike')
+  const response=escortGuard(phase,elapsed,flight)
+  if(response)play(a,response)
  }
  if(!battle.started)return
  archery()
- for(const lane of lanes)fight(lane,dt)
+ for(const lane of lanes)fightLane(lane,dt,time,laneActions)
  while(contacts.length&&time-contacts[0].born>.29)contacts.shift()
 }
 function company(){

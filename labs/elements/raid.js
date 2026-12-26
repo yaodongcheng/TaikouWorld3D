@@ -1,4 +1,5 @@
 import {createStanceWheel} from './stance-wheel.js'
+import {createGamepadReader} from '@astra/engine/input'
 import {openDojoSave} from './dojo-save.js'
 import {unzlibSync} from 'three/addons/libs/fflate.module.js'
 import {createRack} from './rack.js'
@@ -140,7 +141,8 @@ function createRaid(api,sceneMark=marker){
   let queuedGrip=null
   let entryYaw=null,visitor=null,near=null,coins=40,speech='',speechUntil=0,modifier=null,viewDown=null
   let moveX=0,moveZ=0,stickAim=null,stickFree=true,walk=null,pursue=null,drag=false,repeat=false
-  let wasPad=null,neutral=Array.from(navigator.getGamepads?.()??[]).some(d=>d?.buttons.some(b=>b.pressed)),oldDir='',lastMove=0,swipe=0,swipeAt=0
+  const raidDevice=createGamepadReader()
+  let wasPad=null,neutral=!!raidDevice(navigator).device?.buttons.some(b=>b.pressed),oldDir='',lastMove=0,swipe=0,swipeAt=0
   const holds=new Map(), pressedKeys=new Set()
   const wallPreview=new T.Mesh(new T.BoxGeometry(3.16,.026,.54),new T.MeshBasicMaterial({color:0xffcd74,transparent:true,opacity:.19,depthWrite:false}))
   const rim=new T.LineSegments(new T.EdgesGeometry(wallPreview.geometry),new T.LineBasicMaterial({color:0xffdb91,transparent:true,opacity:.88}))
@@ -737,7 +739,8 @@ function createRaid(api,sceneMark=marker){
       if(now-h.at>=400){holds.delete(id);trigger(h.action+'First')}
     }
     if(viewDown!==null&&now-viewDown>=450){viewDown=null;trigger('view')}
-    const d=Array.from(navigator.getGamepads?.()??[]).find(v=>v?.connected&&v.mapping==='standard')
+    const {device:d,changed,disconnected}=raidDevice(navigator)
+    if((changed||disconnected)&&wasPad!==null){resetInput();heldButtons=[]}
     if(!d){
       if(browsing()){heldButtons=[];studyRack.poll(delta);return}
       if(wasPad!==null&&pad){pad=false;pauseGame()}

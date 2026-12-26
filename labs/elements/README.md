@@ -1,4 +1,4 @@
-# 引火 · Astra 0.11.1 元素试验场
+# 引火 · Astra 0.19.0 元素试验场
 
 个人战斗规则与主游戏共用，见[战斗模块](../../src/combat/README.md)。本目录保留陪练、场景、素材和输入。以前记录中的 duel.js、armory.js、kama.js、locomotion.js 已迁到 src/combat，扩展名改为 .mjs。
 
@@ -79,7 +79,7 @@ npm run build
 npm run check
 ```
 
-- [敌人界面](dojo-hud.js)按用户提供的 335 × 419 截图读出 144 × 24 的血条与架势条颜色、14 × 14 的锁定点颜色。血条的红银分界和金色架势条按实时状态分别绘制。破防变红。
+- [敌人界面](../../src/web/shared/dojo-hud.js)按用户提供的 335 × 419 截图读出 144 × 24 的血条与架势条颜色、14 × 14 的锁定点颜色。血条的红银分界和金色架势条按实时状态分别绘制。破防变红。
 - 旧音效对照使用[道馆本机清单](dojo-local/manifest.json)中的 11 条选段，含挥刀 3 条、斩中 3 条、突刺 2 条、短格挡 3 条。另从[《烬关》本机清单](../emberfall/local-audio/manifest.json)读取弹反、倒地、衣甲和碎石共 7 条。两套都保留完美弹反原 parry-0 的采样、增益和音高。十人战场保留原合成音。
 - 恢复材料时先按[公共说明](../README.md#新检出与素材恢复)恢复《烬关》及原音包。确认本机清单的 source 指向原音包目录。若缺 dojo-local，在本目录用带 NumPy、SciPy、Pillow 的 Python 执行 `python -B prepare-dojo.py "<用户提供的原始 HUD 截图路径>"`，再按上面的步骤生成动作并构建。打包校验清单、SHA-256、声道、采样率和位深。私有输入和内嵌素材的单文件不得分发或入库。
 - `python -B verify.py --duel --shots` 在静音浏览器比对实际启动的音频采样、弹反时参考架势条中央七行的颜色和透明轮廓，检查普通格挡、破防、切镜和再战。最终听感还需在实际播放设备上验收。
@@ -166,7 +166,7 @@ npm run check
 python -B verify.py --shots
 ~~~
 
-从 labs/inputs.json 对照 emberfall 的 cast.json 和 mats.json，缺输入时先从已保存的本机来源恢复该试验的输入。build.mjs 复用邻目录的 surface.js、cast.js 源码、三维人物、三组已有地砖及木石材质，通过 ../three.mjs 内嵌独立锁定的 Three.js r188，校验资产哈希、独立安装路径、锁定版本及包完整性。候选单文件无网络依赖，仅供本机研究。源码依赖相邻试验的姿态布局和着色器变量，更新后需重新做浏览器回归。《引火》单独锁定 Astra 0.11.1、three.quarks 和 quarks.core 0.18.0，其他场景继续独立锁包。
+从 labs/inputs.json 对照 emberfall 的 cast.json 和 mats.json，缺输入时先从已保存的本机来源恢复该试验的输入。build.mjs 复用邻目录的 surface.js、cast.js 源码、三维人物、三组已有地砖及木石材质，通过 ../three.mjs 内嵌独立锁定的 Three.js r188，校验资产哈希、独立安装路径、锁定版本及包完整性。候选单文件无网络依赖，仅供本机研究。源码依赖相邻试验的姿态布局和着色器变量，更新后需重新做浏览器回归。《引火》单独锁定 Astra 0.19.0、three.quarks 和 quarks.core 0.18.0，其他场景继续独立锁包。
 
 world.js 按 60 Hz 维护地表、角色和木箱，表格分别描述地表变化、接触、状态变换及反向传播。网格 64 × 40，每格 0.32 米，每步接收至多 1024 个队列事件，延时传播至多 64 跳。scene.js 按批次槽上传状态。play.js 从当前姿态行重建骨骼挂点并复用同一粒子池。Three.js 的 (x,y,z) 对应引擎 (x,−z,y)。
 

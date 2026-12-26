@@ -1,5 +1,7 @@
 import tempfile,subprocess,os,sys,time,json,base64,urllib.request,websocket
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
+from lab_browser import connect, wait_for_stats
 with tempfile.TemporaryDirectory(prefix='arena-',ignore_cleanup_errors=True) as tmp:
     p=subprocess.Popen([os.environ['ProgramFiles']+'/Google/Chrome/Application/chrome.exe','--headless','--mute-audio','--no-first-run','--no-default-browser-check','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+tmp,'about:blank'],creationflags=subprocess.CREATE_NO_WINDOW,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     try:
@@ -9,17 +11,7 @@ with tempfile.TemporaryDirectory(prefix='arena-',ignore_cleanup_errors=True) as 
             time.sleep(.1)
         tabs=json.load(urllib.request.urlopen('http://127.0.0.1:'+port.read_text().splitlines()[0]+'/json/list'))
         ws=websocket.create_connection(next(t for t in tabs if t['type']=='page')['webSocketDebuggerUrl'],suppress_origin=True,timeout=70,enable_multithread=False)
-        def call(method,**params):
-            ws.send(json.dumps(dict(id=1,method=method,params=params)))
-            while True:
-                r=json.loads(ws.recv())
-                if r.get('method')=='Runtime.exceptionThrown':raise Exception(str(r['params']['exceptionDetails'].get('exception',r))[:740])
-                if r.get('method')=='Runtime.consoleAPICalled' and r['params']['type']=='error':raise Exception(str(r['params']['args'])[:3200])
-                if 'id' in r:return r['result']
-        def js(expr):
-            v=call('Runtime.evaluate',expression=expr,returnByValue=True,awaitPromise=True)
-            if 'exceptionDetails' in v:raise Exception(str(v)[:500])
-            return v['result'].get('value')
+        call,js=connect(lambda:ws)
         call('Runtime.enable')
         call('Network.enable')
         call('Network.emulateNetworkConditions',offline=True,latency=0,downloadThroughput=0,uploadThroughput=0)
@@ -38,13 +30,7 @@ with tempfile.TemporaryDirectory(prefix='arena-',ignore_cleanup_errors=True) as 
 
         def read(id):return js("document.getElementById('"+id+"').innerText")
         def stats():return js('siegeStats()')
-        def until(fn,timeout=15):
-            deadline=time.monotonic()+timeout
-            while time.monotonic()<deadline:
-                value=stats()
-                if fn(value):return value
-                time.sleep(.04)
-            raise AssertionError(stats())
+        def until(fn,timeout=15):return wait_for_stats(stats,fn,timeout)
         # Only tap the demo's own stereo output in this separate test profile.
         # No microphone, system loopback, speaker playback or page file edits.
         js("""(()=>{

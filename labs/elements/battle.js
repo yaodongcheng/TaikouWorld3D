@@ -1,11 +1,13 @@
+import {placeCharacterCamera} from '@shared/character-control'
 import {createDojoMeters} from './dojo-hud.js'
+import {createGamepadReader as createBattleReader} from '@astra/engine/input'
 import {createDojoView} from './dojo-view.js'
 import {createDuelEffects} from './dojo-fx.js'
 import {createDuel} from '../../src/combat/duel.mjs'
 import {createArena,slots} from './arena.js'
 import {arts} from './world.js'
 import {createAudioMixer} from '@astra/engine/audio'
-import {dojoSound} from './dojo-sound.js'
+import {dojoSound,registerCues} from './dojo-sound.js'
 let battle=null
 const dojoView=createDojoView()
 const combat=(()=>{
@@ -49,14 +51,7 @@ const combat=(()=>{
     }
     if(battle.duel&&!dojoLoaded){
       // Synchronous PCM registration keeps the first cut audible after starting.
-      for(const [key,list] of Object.entries(D.dojoSounds)){
-        if(!tracks&&key.startsWith('nioh/'))continue
-        mixer.register('dojo/'+key,list.map(data=>{
-          const pcm=dec(data,Int16Array),b=ac.createBuffer(1,pcm.length,32000),out=b.getChannelData(0)
-          for(let i=0;i<pcm.length;i++)out[i]=pcm[i]/32768
-          return b
-        }))
-      }
+      registerCues(ac,mixer,D.dojoSounds,'dojo/',key=>tracks||!key.startsWith('nioh/'))
       dojoLoaded=true
     }else if(!battle.duel&&!legacyLoaded){
       legacyLoaded=true
@@ -287,10 +282,11 @@ const combat=(()=>{
     if(battle.target&&!top())battle.lock(Math.sign(e.deltaY))
     else battle.rig.zoom(Math.exp(e.deltaY*.00084))
   }
+  const battleDevice=createBattleReader()
   function poll(delta){
     if(raid)return raid.poll(delta)
-    let pad
-    try{pad=Array.from(navigator.getGamepads?.()??[]).find(v=>v?.mapping==='standard')}catch{}
+    const {device:pad,changed}=battleDevice(navigator)
+    if(changed)controls.poll(null,0)
     if(pad?.buttons.some(v=>v.pressed)||pad?.axes.some(n=>Math.abs(n)>.2))gamepad=true
     const [x,y]=controls.poll(pad,delta)
     if(battle&&!paused&&!battle.target)battle.rig.look(x,y)
@@ -336,11 +332,11 @@ const combat=(()=>{
     const midpoint=prev&&previousOrigin&&delta>0&&Math.hypot(origin[0]-prev[0],origin[1]-prev[1])<.65
     const aim=midpoint?[(origin[0]+prev[0])*.5,(origin[1]+prev[1])*.5,0]:origin
     const v=battle.rig.step(paused?0:delta,aim,t?[t.x,-t.z,0]:null)
-    camera.position.set(v.eye[0],v.eye[2],-v.eye[1])
-    if(!paused){shake*=Math.exp(-delta*21);camera.position.y+=Math.sin(now*.16)*shake}
+
+    if(!paused)shake*=Math.exp(-delta*21)
     const fov=(top()?48:52)+Math.min(15,v.shortening*6)+Math.max(0,1.33-camera.aspect)*18
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
-    camera.lookAt(v.center[0],v.center[2],-v.center[1])
+    placeCharacterCamera(camera,v,paused?0:Math.sin(now*.16)*shake)
     if(top())impulse=0
     if(!paused&&impulse>.0002){
       camera.translateX(side*impulse);camera.translateZ(impulse*.68);camera.translateY(impulse*.34)

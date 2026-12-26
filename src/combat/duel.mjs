@@ -1,5 +1,7 @@
-import {canGuard} from './exchange.mjs'
-import {closestSegments} from '@astra/engine/geometry'
+import {canGuard,consumeStrike} from './exchange.mjs'
+import {chargeStep,evadeDirection} from './swordplay.mjs'
+import {sweepBlade,sweepSegment,defenderTravel} from './blade.mjs'
+export {sweepBlade}
 import {crossed,overlapsWindow} from '@astra/engine/timeline'
 import {samplePose as sampleClip,rootDelta} from '@astra/engine/animation'
 import {rotatePlanar} from '@astra/engine/motion'
@@ -27,68 +29,18 @@ const moves={
 }
 const singleAngle={slash1:0,slash2:.6,slash3:.46,strong:.34}
 const leftAngle={slash1:-.37,slash2:-.74,slash3:-.38,strong:-.28}
-const capsules=[
-  [10,11,.155,'head'],[9,10,.216,'chest'],[1,9,.213,'body'],
-  [14,16,.102,'arm'],[15,17,.102,'arm'],[16,18,.088,'arm'],[17,19,.088,'arm'],
-  [2,4,.126,'leg'],[3,5,.126,'leg'],[4,6,.097,'leg'],[5,7,.097,'leg']
-]
 const V=()=>new Vector3(),one=new Vector3(1,1,1)
 const clamp=t=>Math.max(0,Math.min(t,1))
 const dist=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z)
 const angle=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z)
 const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x))
-// Keep the shared defender subdivision grid, guard tie order and authored folded-link cutoff.
-const r=V(),nearest={}
-const edgeA=V(),edgeB=V(),capA=V(),capB=V()
-const speed=(a,b)=>Math.max(a.base.distanceTo(b.base),a.tip.distanceTo(b.tip))
-function defenderTravel(body0,body1,guard){
-  let travel=0
-  for(let k=1;k<20;k++)travel=Math.max(travel,body0.j[k].distanceTo(body1.j[k]))
-  if(guard)travel=Math.max(travel,speed(body0,body1))
-  return travel
-}
-export function sweepBlade(old,now,body0,body1,guard=false){
-  return sweepSegment(old.base,old.tip,now.base,now.tip,body0,body1,guard,defenderTravel(body0,body1,guard))
-}
-// Subdivide relative motion including the defender, not elapsed render frames.
-function sweepSegment(a0,b0,a1,b1,body0,body1,guard,travel,chainJoint=0,until=1){
-  const radiusEdge=chainJoint?kamaChain.radius:.024
-  const steps=Math.max(1,Math.ceil((travel+Math.max(a0.distanceTo(a1),b0.distanceTo(b1)))/.035))
-  for(let step=0;step<=steps*until;step++){
-    const t=step/steps
-    edgeA.lerpVectors(a0,a1,t);edgeB.lerpVectors(b0,b1,t)
-    if(chainJoint&&edgeA.distanceToSquared(edgeB)<kamaChain.minLength**2)continue
-    for(let i=guard?-1:0;i<capsules.length;i++){
-      let part='blade',radius=.042+radiusEdge
-      if(i<0){
-        capA.lerpVectors(body0.base,body1.base,t);capB.lerpVectors(body0.tip,body1.tip,t)
-      }else{
-        const [j,k,radiusBody,label]=capsules[i]
-        part=label;radius=radiusBody+radiusEdge
-        capA.lerpVectors(body0.j[j],body1.j[j],t);capB.lerpVectors(body0.j[k],body1.j[k],t)
-      }
-      if(closestSegments(nearest,edgeA,edgeB,capA,capB).distanceSq>radius*radius)continue
-      const point=new Vector3(nearest.ax,nearest.ay,nearest.az)
-      const velocity=b1.clone().sub(b0)
-      if(chainJoint){
-        // The two ends can move in opposite directions. Use the speed of
-        // the contact point for recoil and impact effects.
-        const fraction=edgeA.distanceTo(point)/edgeA.distanceTo(edgeB)
-        velocity.lerp(r.subVectors(a1,a0),1-fraction)
-        return {point,part,t,velocity,chainJoint}
-      }
-      return {point,part,t,velocity}
-    }
-  }
-  return null
-}
 export function sweepChain(old,now,body0,body1,guard=false,hit=null){
   const travel=defenderTravel(body0,body1,guard)
   for(let i=1;i<now.length&&hit?.t!==0;i++){
     const a=old[i-1],b=old[i],c=now[i-1],d=now[i]
     // Folded bones coincide inside the grip. Only visible lengths can hit.
     if(a.distanceToSquared(b)<kamaChain.minLength**2&&c.distanceToSquared(d)<kamaChain.minLength**2)continue
-    const touch=sweepSegment(a,b,c,d,body0,body1,guard,travel,kamaChain.first+i,hit?.t??1)
+    const touch=sweepSegment(a,b,c,d,body0,body1,guard,travel,kamaChain.first+i,hit?.t??1,kamaChain)
     if(touch&&(!hit||touch.t<hit.t))hit=touch
   }
   return hit
@@ -98,6 +50,7 @@ function makeRig(){
   return {current:snapshot(),last:snapshot(),ready:false,pose:new Float32Array(392),from:new Float32Array(392),fade:0}
 }
 export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
+  let instance=0
   function strike(mode,clip){
     if(!study&&mode==='single'&&clips['cat_single_'+clip])return clips['cat_single_'+clip]
     return mode&&clips['kk_'+mode+'_'+clip]
@@ -203,7 +156,10 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
     }
     const guarding=a.guardPose&&!a.action&&a.clip!=='guard'&&gait?.kind!=='guardWalk'
     if(guarding){
-      const c=a.kit?.pack.get(2061)??clips.guard,k=392*(Math.floor(a.pose)%c.n)
+      // Field actors carry the same weapon profile on their gait, not a dojo kit.
+      const c=(a.kit??gait?.profile)?.pack.get(2061)??clips.guard
+      if(!c?.n)throw Error('Missing guard overlay 2061 for '+a.clip)
+      const k=392*(Math.floor(a.pose)%c.n)
       mixPose(samples,samples,c.data.subarray(k,k+392),1,upper)
     }
     if(adjust)adjust(samples,a)
@@ -294,7 +250,7 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
   }
   function attack(a,clip,focus,damage,heavy=false,motion=null){
     const [on,off,dodge,chain,move,end,rate,stride]=moves[clip]
-    a.action={name:clip,frame:0,attack:true,focus,damage,heavy,on,off,dodge,link:chain,move,end,
+    a.action={instance:++instance,name:clip,frame:0,attack:true,focus,damage,heavy,on,off,dodge,link:chain,move,end,
       rate:a.team?(clip==='quickCut'?1.03:clip==='strong'?.89:.73):rate,stride,spent:false,chain:false,open:false}
     if(motion){
       Object.assign(a.action,strikeTiming(motion),{motion})
@@ -313,10 +269,9 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
   }
   function roll(a,dir){
     const yaw=Math.hypot(dir.x,dir.z)>.1?Math.atan2(dir.x,dir.z):a.yaw+Math.PI
-    const quadrant=(Math.round(wrap(yaw-a.yaw)/(Math.PI/2))+4)%4
-    const name=['roll','stepLeft','stepBack','stepRight'][quadrant]
+    const {name,yaw:orientation}=evadeDirection(yaw,a.yaw)
     a.action={name,roll:true,frame:0,rate:1.32,end:51,move:39,dodge:41,link:34,stride:.71,safe:false}
-    a.yaw=yaw-quadrant*Math.PI/2
+    a.yaw=orientation
   }
   function recoil(a,source,hit,heavy=false,kind='hit'){
     const forward=angle(source,a)
@@ -361,7 +316,7 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
       a.uploaded=-1
     }
   }
-  function step(a,b,emit){
+  function step(a,b,emit,committedFrame){
     const act=a.action,prev=act.frame
     let tempo=act.attack&&prev>=act.on-1&&prev<=act.off?1:act.rate
     if(act.broken){
@@ -370,14 +325,7 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
       const t=act.elapsed=(act.elapsed??0)+1
       tempo=(t<=16?t:t<=50?16+(t-16)*.5:t-17)-prev
     }
-    if(act.hold&&prev>=5&&prev<act.on-2&&!act.charged){
-      act.charge=(act.charge??0)+1
-      tempo=Math.min(.22,(act.on-2-prev)*.5)
-      if(act.charge>=24){
-        act.charged=true;act.damage+=16
-        emit('charged',a)
-      }
-    }
+    tempo=committedFrame==null?chargeStep(act,tempo,16,()=>emit('charged',a)):committedFrame-prev
     const f=act.frame=Math.min(prev+tempo,act.end)
     const root=(act.motion??(a.kit&&readyMotion(a.kit,act.name))??clips[act.name]).root
     if(act.attack){
@@ -418,7 +366,7 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
   }
   // Multi-combatant scenes bake each body once, then compare pairs against
   // the same two snapshots. Rebaking per pair destroys the swept interval.
-  function contacts(p,e,guard,line,resolve,emit,poses=null){
+  function contacts(p,e,guard,line,resolve,emit,poses=null,candidates=null){
     if(!p.hp||!e.hp)return
     const A=poses?poses.get(p):bake(p),B=poses?poses.get(e):bake(e)
     // FX marks are independent of sound and collision. Contacts keep their
@@ -448,10 +396,18 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
       return {a,b,act,hit}
     }
     const x=check(p,e,A,B,e.bracing),y=check(e,p,B,A,guard)
+    if(candidates){
+      if(x)candidates.push(x)
+      if(y)candidates.push(y)
+      return
+    }
     const first=x&&y?x.hit.t<=y.hit.t?x:y:x||y
     if(!first)return
+    commit(first,resolve)
+  }
+  function commit(first,resolve){
     const {act,a,b,hit}=first
-    act.spent=true
+    if(a.action!==act||!a.hp||!b.hp||!consumeStrike(act))return
     hit.attacker=a.id;hit.defender=b.id;hit.frame=act.frame;hit.segment=act.index??0
     hit.heavy=act.heavy;hit.thrust=act.name==='strong'&&(!a.kit||a.kit.key==='yari')
     hit.weapon=a.kit?.key??'katana'
@@ -462,6 +418,6 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
     }
     resolve(a,b,act,hit)
   }
-  return {attack,roll,recoil,impact,step,contacts,bake}
+  return {attack,roll,recoil,impact,step,contacts,commit,bake}
 }
 const bladeMarks={2100:[16,24],3100:[26,31],4100:[12,18]}

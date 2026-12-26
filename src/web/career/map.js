@@ -1,4 +1,5 @@
-import {radialStick as careerStick} from '@astra/engine/input'
+import {menuButton} from '@shared/character-control'
+import {radialStick as careerStick,createGamepadReader} from '@astra/engine/input'
 
 function careerProfiles(){
  // Keep the original save indices and starting funds separate from the transcribed text.
@@ -591,23 +592,24 @@ function careerEdition(g){
  const key=key=>(document.activeElement||body).dispatchEvent(new KeyboardEvent('keydown',{key,code:key,bubbles:true,cancelable:true}))
  let before=[],held='',repeat=0,previous=0,combo=0,stream=false
  const stop=()=>{if(stream)send({stop:true});stream=false}
+ const careerDevice=createGamepadReader()
  function gamepad(now){
   requestAnimationFrame(gamepad)
   const dt=Math.min(.06,(now-previous)/1000);previous=now
-  let p
-  try{p=Array.from(navigator.getGamepads?.()||[]).find(b=>b?.mapping==='standard')}catch{}
+  const {device:p,changed}=careerDevice(navigator)
+  if(changed){before=[];held='';combo=0}
   if(!p||document.hidden||!document.hasFocus()){
    stop();before=p?p.buttons.map(b=>b.pressed):[];held='';combo=0;return
   }
   const down=p.buttons.map(b=>b.pressed),edge=i=>down[i]&&!before[i]
   const [lx,ly]=careerStick(p.axes[0],p.axes[1],.22),[rx,ry]=careerStick(p.axes[2],p.axes[3],.22)
-  const dpad=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].find((_,i)=>down[12+i])
+  const {key:dpad,index:directionIndex}=menuButton(p,true)
   const arrow=dpad||(Math.max(Math.abs(lx),Math.abs(ly))>.55?(Math.abs(ly)>Math.abs(lx)?ly<0?'ArrowUp':'ArrowDown':lx<0?'ArrowLeft':'ArrowRight'):'')
   const dir=arrow&&(arrow!==held||now>repeat)?arrow:''
   if(dir)repeat=now+(held===dir?140:370)
   held=arrow
   const [a,b,x,y,lb,rb]=[0,1,2,3,4,5].map(edge),menu=edge(9),edgeFast=edge(7)
-  const tap=dpad&&!before[12+['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(dpad)]
+  const tap=dpad&&!before[directionIndex]
   before=down
   if(g.dojo){
    combo=down[8]&&down[9]?combo+dt:0

@@ -1,5 +1,7 @@
 import tempfile,subprocess,os,sys,time,json,base64,urllib.request,websocket
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[3]/'tools'))
+from lab_browser import connect, wait_for_dom
 sys.stdout.reconfigure(encoding='utf-8')
 with tempfile.TemporaryDirectory(prefix='night-ui-',ignore_cleanup_errors=True) as tmp:
     p=subprocess.Popen([os.environ['ProgramFiles']+'/Google/Chrome/Application/chrome.exe','--headless','--mute-audio','--no-first-run','--no-default-browser-check','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+tmp,'about:blank'],creationflags=subprocess.CREATE_NO_WINDOW,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -15,28 +17,13 @@ with tempfile.TemporaryDirectory(prefix='night-ui-',ignore_cleanup_errors=True) 
         else:raise RuntimeError('Chrome did not publish its DevTools port')
         tabs=json.load(urllib.request.urlopen('http://127.0.0.1:'+lines[0]+'/json/list'))
         ws=websocket.create_connection(next(t for t in tabs if t['type']=='page')['webSocketDebuggerUrl'],suppress_origin=True,timeout=70)
-        def call(method,**params):
-            ws.send(json.dumps(dict(id=1,method=method,params=params)))
-            while True:
-                r=json.loads(ws.recv())
-                if r.get('method')=='Runtime.exceptionThrown':raise Exception(str(r['params']['exceptionDetails'].get('exception',r))[:1200])
-                if r.get('method')=='Runtime.consoleAPICalled' and r['params']['type']=='error':raise Exception(str(r['params']['args'])[-1700:])
-                if 'id' in r:return r['result']
-        def js(expr):
-            v=call('Runtime.evaluate',expression=expr,returnByValue=True,awaitPromise=True)
-            if 'exceptionDetails' in v:raise Exception(str(v)[:500])
-            return v['result'].get('value')
+        call,js=connect(lambda:ws)
         call('Runtime.enable')
         call('Network.enable')
         call('Network.emulateNetworkConditions',offline=True,latency=0,downloadThroughput=0,uploadThroughput=0)
         call('Emulation.setDeviceMetricsOverride',width=1920,height=1080,deviceScaleFactor=1,mobile=False)
         call('Page.navigate',url=Path(__file__).resolve().with_name('index.html').as_uri())
-        def until(condition,timeout=20):
-            stop=time.monotonic()+timeout
-            while time.monotonic()<stop:
-                if js(condition):return
-                time.sleep(.06)
-            raise RuntimeError(condition+' '+str(js('document.body?.innerText.slice(0,360)')))
+        def until(condition,timeout=20):return wait_for_dom(js,condition,timeout)
         until("document.readyState==='complete' && !!document.querySelector('.cross')")
         def frame():
             js("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))")

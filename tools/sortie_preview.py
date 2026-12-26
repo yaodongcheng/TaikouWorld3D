@@ -39,8 +39,10 @@ def build_sortie(root):
         return source
     for name in towns:
         modules['towns/'+name] = resolve(read('../towns/'+name+'.mjs'),'./')
+    modules['@ai/dispatch'] = (root/'src/ai/dispatch.mjs').read_text('utf8')
     for name in ('rules', 'quarter', 'view'):
         modules['sortie/'+name] = resolve(read(name+'.mjs'),'../towns/').replace(
+            "from '../../ai/dispatch.mjs'", "from '@ai/dispatch'").replace(
             "from './rules.mjs'", "from 'sortie/rules'").replace("from './quarter.mjs'", "from 'sortie/quarter'")
     imports = {k: uri('text/javascript', v.encode()) for k,v in modules.items()}
     html = read('page.html').replace('__EVENT__',event.replace('<',r'\u003c')).replace('__CRAFT__',craft)

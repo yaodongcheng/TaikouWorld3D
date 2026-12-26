@@ -157,8 +157,8 @@ function group(air,entry,depth){
   }}
 }
 
-const range=(x,lo,hi)=>Number.isFinite(x)&&x>=lo&&x<=hi
-const vector=(x,n,lo,hi)=>Array.isArray(x)&&x.length===n&&x.every(v=>range(v,lo,hi))
+export const range=(x,lo,hi)=>Number.isFinite(x)&&x>=lo&&x<=hi
+export const vector=(x,n,lo,hi)=>Array.isArray(x)&&x.length===n&&x.every(v=>range(v,lo,hi))
 export function createAtlasLayer(air,entries,depth={}){
   const groups=new Map(entries.map(entry=>[entry.id,group(air,entry,depth)]))
   let count=0,dropped=0,budget=limit

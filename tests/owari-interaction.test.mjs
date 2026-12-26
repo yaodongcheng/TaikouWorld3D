@@ -30,6 +30,31 @@ function bout(){
   const f={actors:[p,e],limit:55,t:0,hits:0,parries:0}
   return {p,e,f,tick:(input={},n=1)=>{while(n--)melee(f,input,1/60,fixtureContact)}}
 }
+test('a late tap survives to the next branch, holding guard or releasing auto cancels it',()=>{
+  for(const kind of ['tap','release','guard']){
+    const {tick,p,e}=bout()
+    e.y=20
+    tick({attack:true})
+    tick({},22)
+    if(kind!=='release')tick({attack:true,tap:true})
+    else tick()
+    tick({guard:kind==='guard'},11)
+    if(kind==='tap')assert.equal(p.cut.id,2110)
+    else assert.equal(p.cut,null)
+  }
+})
+test('roll directions and an exposed target are bound to the selected action',()=>{
+  for(const [x,y,id] of [[0,1,1090],[0,-1,1091],[-1,0,1092],[1,0,1093]]){
+    const {p,tick}=bout()
+    tick({x,y,roll:true})
+    assert.equal(p.rollClip,id)
+  }
+  const {p,e,tick}=bout()
+  e.broken=1.15
+  tick({attack:true})
+  assert.equal(p.cut.id,3300)
+  assert.equal(p.cut.execute,true)
+})
 test('katana contact respects the dojo frames, stance, heavy attack and iai',()=>{
   for(const [input,on,damage] of [[{attack:true},12,2],[{heavy:true},22,3],[{stance:3000,attack:true},23,3],[{stance:4000,attack:true},10,1],[{skill:true},32,5]]){
     const {p,e,tick,f}=bout()

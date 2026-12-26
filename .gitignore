@@ -71,3 +71,6 @@ __pycache__/
 !/vendor/astra-engine-0.17.1.tgz
 !/vendor/astra-engine-0.18.0.tgz
 !/vendor/astra-resource-kit-1.1.0.tgz
+
+!/vendor/astra-engine-0.21.0.tgz
+!/vendor/acorn-8.15.0.tgz

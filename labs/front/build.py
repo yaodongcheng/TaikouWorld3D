@@ -1,17 +1,7 @@
 from pathlib import Path
 import base64,json,subprocess,sys,tempfile
-def engine(name):
-    script="import {fileURLToPath} from 'node:url';console.log(fileURLToPath(import.meta.resolve(process.argv[1])))"
-    resolved=Path(subprocess.check_output(['node','--input-type=module','-e',script,'@astra/engine/'+name],encoding='utf8').strip()).resolve()
-    local=Path('node_modules/@astra/engine').resolve()
-    if not resolved.is_relative_to(local) or not local.is_relative_to(Path.cwd().resolve()):
-        raise RuntimeError('Run npm ci --offline --ignore-scripts in this lab first')
-    installed=json.loads((local/'package.json').read_text(encoding='utf8'))['version']
-    locked=json.loads(Path('package-lock.json').read_text(encoding='utf8'))['packages']['node_modules/@astra/engine']['version']
-    if installed!=locked:raise RuntimeError('Installed Astra does not match this lab lock')
-    return resolved
-def read(p):return Path(p).read_text(encoding="utf8")
-def url(p):return "data:text/javascript;base64,"+base64.b64encode(Path(p).read_bytes()).decode()
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from army_build import engine, read, url, render_imports
 import wave
 bank={}
 for f in sorted(Path("original").glob("*.wav")):
@@ -20,11 +10,16 @@ for f in sorted(Path("original").glob("*.wav")):
         bank.setdefault(f.stem.split("-")[0],[]).append(base64.b64encode(w.readframes(w.getnframes())).decode())
 files='surface actors rules combat controls camera habitat court gear mix fx grade army front pad main'
 js='\n'.join(read(p+'.js') for p in files.split())
+js="import {weapon,armyWeapon} from '"+url(Path('../../src/combat/weapon-mesh.mjs'))+"'\n"+js
+js="import {sweepBlade,sweepEdges,sweepSphere as sweep} from '"+url(Path('../../src/combat/blade.mjs'))+"'\n"+js
+js="import {eliteDecision} from '@ai/elite'\nimport {formationStep,chooseThreat} from '@ai/army'\n"+js
+for module,symbols in [('exchange','applyDamage,defenseResult,guardFacing,recordExchange,consumeStrike,landProjectile'),('spatial','proximity')]:
+    js="import {"+symbols+"} from '"+url(Path('../../src/combat')/(module+'.mjs'))+"'\n"+js
 # Bind standalone public modules once for the shared script.
 for name,symbols in {
     'simulation':'createFixedClock,createRandom,createEventTrace',
-    'input':'createCommandBuffer,radialStick,triggerPressed',
-    'geometry':'createSweep',
+    'input':'createCommandBuffer,radialStick,triggerPressed,createGamepadReader',
+
     'navigation':'createSpatialGrid',
     'motion':'turnTowards',
 }.items():
@@ -32,9 +27,13 @@ for name,symbols in {
 data=json.loads(read('assets.json'))
 for k,v in json.loads(read('moves.json')).items():
     if 'window' in v:data['clips'][k]['window']=v['window']
-# One pinned, self-contained core/renderer pair for all labs.
-three=subprocess.check_output(['node','--input-type=module','-e',
-    "import {imports} from '../three.mjs';process.stdout.write(JSON.stringify({imports}))"],encoding='utf8')
+bindings=render_imports()
+bindings['imports']['@combat/spatial']=url(Path('../../src/combat/spatial.mjs'))
+for module in ('army','elite','tactics'):
+    code=read('../../src/ai/'+module+'.mjs').replace("from './tactics.mjs'", "from '@ai/tactics'").replace("from '../combat/spatial.mjs'", "from '@combat/spatial'")
+    bindings['imports']['@ai/'+module]="data:text/javascript;base64,"+base64.b64encode(code.encode()).decode()
+bindings['imports']['@astra/engine/geometry']=url(engine('geometry'))
+three=json.dumps(bindings,separators=(',',':'))
 html=read('page.html').replace('__IMPORTS__',three).replace('__SCRIPT__',js.replace('MATERIAL_BANK',read('mats.json')).replace('SOUND_BANK',json.dumps(bank)).replace('AUDIO_URL',url(engine('audio'))).replace('ANIM_URL',url(engine('animation'))).replace('ASSETS_JSON',json.dumps(data,separators=(',',':'))))
 target=Path('candidate/index.html')
 if '--verify' in sys.argv:

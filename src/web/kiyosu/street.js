@@ -1,3 +1,4 @@
+import {placeCharacterCamera} from '@shared/character-control'
 import * as T from 'three'
 import {createViewRig} from '@astra/engine/controls'
 import {createPoseWriter,samplePose} from '@astra/engine/animation'

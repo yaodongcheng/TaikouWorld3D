@@ -1,10 +1,9 @@
 import * as T from 'three'
 import {fieldCombat} from '@combat/pose'
 import {createPoseWriter} from '@astra/engine/animation'
-import {weapon} from '@owari/gear'
+import {weapon} from '@combat/weapon-mesh'
 
-const decode=(s,Type=Float32Array)=>new Type((Uint8Array.fromBase64?Uint8Array.fromBase64(s):
-  Uint8Array.from(atob(s),c=>c.charCodeAt(0))).buffer)
+import {decodeSheet as decode} from '@shared/character-render'
 function attribute(geometry,data,name,size,start){
   geometry.setAttribute(name,new T.InterleavedBufferAttribute(data,size,start))
 }
@@ -55,11 +54,11 @@ async function model(source,tex){
   }
   return {geom,materials,floor}
 }
-export async function fieldFigures(scene,pack,tex){
+export async function fieldFigures(scene,pack,tex,line){
   const [oda,foot]=await Promise.all([model(pack.oda,tex),model(pack.foot,tex)])
   const bind=decode(pack.bind)
   for(const clip of Object.values(pack.clips))clip.data=decode(clip.data)
-  const combat=fieldCombat(pack.clips,pack.parents)
+  const combat=fieldCombat(pack.clips,pack.parents,line)
   const sword=katana()
   const opposing=foot.materials.map((m,i)=>{
     const mat=m.clone()

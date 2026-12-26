@@ -1,27 +1,23 @@
-let pad=null,showPad=false,usingPad=false,padMsg='',padKey='',pressedLast=new Set()
+let pad=null,showPad=false,usingPad=false,padMsg='',pressedLast=new Set()
+const frontDevice=createGamepadReader()
 const padNames=['A','B','X','Y','LB','RB','LT','RT','视图','菜单','LS','RS','↑','↓','←','→']
 function padActivity(p){
  return p.buttons.some(b=>b.pressed||b.value>.36)||p.axes.some(a=>Math.abs(a)>.25)
 }
 function readPad(dt){
- let all=[]
- try{all=Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.connected)}
- catch{padMsg='当前浏览器阻止了 Gamepad API'}
- const list=all.filter(p=>p.mapping==='standard'&&p.axes.length>=4&&p.buttons.length>=16)
- const active=list.find(p=>p.index===pad?.index&&p.id===pad?.id)
- const next=active&&padActivity(active)?active:list.find(padActivity)||active||list[0]
- if(pad&&!active){
+ const {device,changed,disconnected,unsupported,unavailable}=frontDevice(navigator)
+ if(disconnected){
   controls.poll(null,0)
   if(usingPad&&!paused)pause(true)
   padMsg='手柄断开';usingPad=false
  }
- pad=next
+ pad=device
  if(!pad){
-  if(all.length)padMsg='非标准手柄，请切换到 Xbox 模式'
+  if(unsupported)padMsg='非标准手柄，请切换到 Xbox 模式'
+  if(unavailable)padMsg='当前浏览器阻止了 Gamepad API'
   return controls.poll(null,dt)
  }
- const key=pad.index+'|'+pad.id
- if(key!==padKey){controls.poll(null,0);pressedLast.clear();padKey=key}
+ if(changed){controls.poll(null,0);pressedLast.clear()}
  if(padActivity(pad))usingPad=true
  if(!document.hasFocus())return controls.poll(null,0)
  const out=controls.poll(pad,dt)

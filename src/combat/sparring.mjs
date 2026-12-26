@@ -1,8 +1,8 @@
 // Single-opponent rules. The caller supplies the opponent, clock and scene effects.
-import {resolveContact} from './exchange.mjs'
+import {resolveContact,recordExchange} from './exchange.mjs'
 import {bearing,distance,wrap} from './spatial.mjs'
 
-export function createSparring({p,duel,emit,line,broken,kill,scored,defense,escape,
+export function createSparring({p,duel,emit,line,broken,kill,scored,defense,escape,trace,
                                 freeze,now,stopGuard,clearOrder,interrupt,observe}){
   function canExecute(enemy){
     return broken(enemy)&&!enemy.punished&&distance(p,enemy)<2.1&&
@@ -11,11 +11,13 @@ export function createSparring({p,duel,emit,line,broken,kill,scored,defense,esca
   function contact(a,b,act,hit){
     const {guard,guardTime}=defense()
     const defender=b===p
+    const before=b.hp
     const outcome=resolveContact(a,b,act,{
       guard:defender?guard:b.bracing,angle:bearing(b,a)-b.yaw,
       guardTicks:defender?guardTime:b.braceAge,exposed:broken(b),passive:p.kit?.passive,
       escape:()=>defender&&escape(a)
     })
+    if(trace)recordExchange(trace,now(),60,a.id,b.id,act,hit,outcome.result,before-b.hp)
     if(outcome.result==='escape')return
     hit.result=outcome.result
     freeze(outcome.stop)

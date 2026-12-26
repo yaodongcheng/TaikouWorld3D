@@ -55,6 +55,7 @@ def scene_modules(root, public_entries):
 def walking_inputs(root, local_cast):
     web = root / 'src/web/kiyosu'
     modules = scene_modules(root, ('controls','animation'))
+    modules['@shared/character-control'] = (web.parent/'shared/character-control.mjs').read_text('utf8')
     raw = (root/'labs/front/mats.json').read_bytes()
     if hashlib.sha256(raw).hexdigest()!=json.loads((root/'labs/inputs.json').read_bytes())['front']['inputs']['mats.json']:
         raise ValueError('Unexpected materials')

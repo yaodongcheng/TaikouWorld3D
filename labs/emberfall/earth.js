@@ -24,24 +24,8 @@ const trackBytes=tracks.bytes
 const trackMap=new T.DataTexture(trackBytes,512,512,T.RedFormat)
 trackMap.minFilter=trackMap.magFilter=T.LinearFilter
 trackMap.needsUpdate=true
-await Promise.all(Object.values(library).map(async set=>{
- for(const key of ['color','armh','normal']){
-  const img=new Image()
-  img.src=set[key];await img.decode()
-  const t=new T.Texture(img)
-  t.wrapS=t.wrapT=T.RepeatWrapping
-  if(key==='color')t.colorSpace=T.SRGBColorSpace
-  t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())
-  t.needsUpdate=true
-  set[key]=t
- }
-}))
-function finishMaterial(set,options={}){
- const {color,normal,armh}=library[set]
- const m=new T.MeshStandardMaterial({map:color,normalMap:normal,roughnessMap:armh,metalnessMap:armh,metalness:1,roughness:1,...options})
- m.normalScale.setScalar(.78)
- return m
-}
+import {prepareMaterials} from '@shared/character-render'
+const finishMaterial=await prepareMaterials(T,renderer,library)
 // Modified in the standard light pass, preserving PCF, environment and output space.
 function groundMaterial(){
  const m=finishMaterial('brown_mud_03')

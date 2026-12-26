@@ -191,6 +191,30 @@ test('vanguard can arrive first, player can relieve it, fight, withdraw and fini
   assert.deepEqual(save(resume(save(g))),save(g))
 })
 
+test('one leader keeps stance, supplies and wounds across camp, deployment and save',()=>{
+  const g=atZen()
+  g.play('field')
+  const actor=g.campActor()
+  Object.assign(actor,{stance:4000,hp:6,stamina:64,medicine:1})
+  assert.throws(()=>g.stow({...actor,id:'ima'}))
+  g.stow(actor)
+  g.play('map')
+  const saved=save(g)
+  const corrupt=structuredClone(saved)
+  const invalid=structuredClone(saved)
+  invalid.people['oda-1'].personal={...invalid.people.oda.personal,hp:0}
+  assert.throws(()=>resume(invalid),/亲战状态/)
+  corrupt.people.oda.personal.medicine=99
+  assert.throws(()=>resume(corrupt),/亲战状态/)
+  const resumed=resume(saved)
+  resumed.act('先行');next(resumed)
+  const initial=resumed.enterFront().actors[0]
+  assert.deepEqual([initial.stance,initial.hp,initial.stamina,initial.medicine],[4000,6,64,1])
+  const result=resumed.fight({leave:true,use:true},fixtureContact)
+  assert.equal(result.result.outcome,'收队')
+  assert.equal(resume(save(resumed)).campActor().medicine,0)
+  assert.equal(resume(save(resumed)).campActor().hp,8)
+})
 test('personal combat keeps the active front, elapsed seconds, specific wounds and one settlement across reload',()=>{
   const before=atZen()
   before.act('先行')

@@ -1,18 +1,15 @@
-import {distance,bearing,wrap,direction,towards,advance,pose} from '../../src/combat/spatial.mjs'
-import {drain} from '../../src/combat/exchange.mjs'
+import {distance,bearing,wrap,direction,towards,advance,pose} from '../combat/spatial.mjs'
+import {drain} from '../combat/exchange.mjs'
 import {weightedChoice} from '@astra/engine/motion'
 // Original sparring profiles. Distances are metres, clocks are 60 Hz simulation steps.
 // The planner receives visible actions and resolved contacts, never pending input.
-export const rivals=[
-  {label:'足轻',hp:110,delay:74,pace:.86,guard:5,initiative:1.18,reserve:26},
-  {label:'师范',hp:150,delay:58,pace:1,guard:3,initiative:1,reserve:37},
-  {label:'馆主',hp:240,delay:46,pace:1.13,guard:2,initiative:.77,reserve:52}
-]
+import {rivals,readWindup,defenseMemory,regrouping} from './tactics.mjs'
+export {rivals,readWindup}
 export function assignRival(a,rank){
   const profile=rivals[rank]
-  Object.assign(a,{rank,profile,hp:profile.hp,maxHp:profile.hp,delay:profile.delay,turn:0,
-    reads:0,lastRead:null,readAttack:null,response:null,lastMove:null,plan:null,phase:1,
-    counter:false,regroup:false,breath:0,recoveries:rank===1?1:0,evadeAt:0,guardAt:0,decision:0})
+  Object.assign(a,defenseMemory(rank),{hp:profile.hp,maxHp:profile.hp,delay:profile.delay,turn:0,
+    response:null,lastMove:null,plan:null,phase:1,counter:false,regroup:false,breath:0,
+    recoveries:rank===1?1:0,decision:0})
 }
 export function observe(a,result,age){
   a.response={result,age}
@@ -44,24 +41,6 @@ export function chooseCut(a,p,d,angle,guard,age){
   // Deterministic weighted draw for replayable practice.
   const sample=(++a.decision*.61803398875+rank*.27+age*.013)%1
   return weightedChoice(options,sample)?.name??options[0].name
-}
-export function readWindup(a,p,d,age,clear){
-  const act=p.action
-  if(!act?.attack||act.frame<=(a.rank===2?5:7)||act.frame>=act.on||a.readAttack===act||d>=2.65||!clear)return
-  a.readAttack=act
-  if(a.lastRead==null||age-a.lastRead>150)a.reads=0
-  a.lastRead=age
-  a.reads+=act.heavy?2:1
-  if(a.regroup||age<a.guardAt)return
-  if(a.rank===2&&a.stamina>=34&&age>=a.evadeAt&&d<2.15&&act.heavy){
-    a.evadeAt=age+180
-    return 'sidestep'
-  }
-  if(a.reads>=a.profile.guard&&a.stamina>=12){
-    a.reads=0
-    a.guardAt=age+[192,156,82][a.rank]
-    return 'guard'
-  }
 }
 
 export function partner(a,p,{broken,actionStep,duel,emit,line,age,guard,dt}){
@@ -98,8 +77,7 @@ export function partner(a,p,{broken,actionStep,duel,emit,line,age,guard,dt}){
   if(response==='guard'){
     a.bracing=true;a.braceAge=1;pose(a,'guard',age);return
   }
-  if(a.stamina>=a.profile.reserve)a.regroup=false
-  if(a.stamina<12)a.regroup=true
+  a.regroup=regrouping(a.regroup,a.stamina,a.profile.reserve)
   const exposed=broken(p)&&!p.punished
   if(exposed&&a.delay<100)a.delay=0
   const name=clear&&chooseCut(a,p,d,wrap(yaw-a.yaw),guard,age)
@@ -126,4 +104,36 @@ export function partner(a,p,{broken,actionStep,duel,emit,line,age,guard,dt}){
   }
   if(pace)advance(a,dir,pace*a.profile.pace*dt*a.status.multiplier('speed'))
   pose(a,clip,age)
+}
+
+export function coordinateAttackers(foes,p,active,{attackers,actionStep,age,line,start,emit,dt}){
+  attackers.clear()
+  for(const a of foes)if(a.action?.name==='enemyCut')attackers.reserve(a.id)
+  const ranked=active.sort((a,b)=>distance(a,p)-distance(b,p))
+  for(const [rank,a] of ranked.entries()){
+    if(!a.status.allows('attack')){a.action=null;pose(a,'hurt',9);continue}
+    if(actionStep(a))continue
+    let d=distance(p,a),yaw=bearing(a,p)
+    a.yaw=towards(a.yaw,yaw,.24)
+    if(a.delay>0)a.delay--
+    a.role=rank===0?'lead':rank<3?'flank':'reserve'
+    if(d<1.82&&rank<3&&attackers.available&&!a.delay&&line(a,p)&&p.hp&&
+        (!attackers.used||p.stamina<18||age-(p.lastThreat??0)>=18)){
+      p.lastThreat=age
+      start(a,'enemyCut');a.delay=48+a.slot*3;attackers.reserve(a.id);emit('warn',a);continue
+    }
+    const limit=rank<3?1.39:2.6+rank*.22
+    const sign=a.slot%2?1:-1
+    const step=rank<3?1.96:1.35
+    let motion=d>limit+.16?1:d<limit-.24?-.73:0
+    if(motion&&age>20+a.slot*4){
+      if(!line(a,p))yaw+=sign*1.2
+      else if(rank>=1&&d>2.01)yaw+=sign*(rank<3?.56:.35)
+      advance(a,yaw,step*motion*dt)
+      pose(a,motion>0?'walk':'back',age+a.slot*9)
+    }else{
+      if(rank>=2)advance(a,yaw+sign*Math.PI/2,.009)
+      pose(a,'ready',age+13*a.slot)
+    }
+  }
 }

@@ -4,15 +4,18 @@ from pathlib import Path
 import tempfile,subprocess,shutil,time,json,websocket,urllib.request,os
 field='--field' in sys.argv or os.environ.get('OWARI_FIELD')=='1'
 company='--company' in sys.argv
-play=field or company or os.environ.get('OWARI_PLAY')=='1'
+orders='--orders' in sys.argv
+career='--career' in sys.argv
+play=field or company or orders or os.environ.get('OWARI_PLAY')=='1'
 if (field or company) and not os.environ.get('OWARI_SHOTS'):
  os.environ['OWARI_SHOTS']=tempfile.mkdtemp(prefix='owari-shots-')
  print('Local screenshots',os.environ['OWARI_SHOTS'],flush=True)
-src=Path(__file__).resolve().parents[1]/'dist'/('太阁世界.html' if play else 'world.html')
+src=Path(__file__).resolve().parents[1]/'dist'/('career.html' if career else '太阁世界.html' if play else 'world.html')
 chrome=os.environ.get('CHROME_PATH') or shutil.which('google-chrome') or shutil.which('chromium') or r'C:\Program Files\Google\Chrome\Application\chrome.exe'
 if not __debug__: raise RuntimeError('Run this test without -O')
 with tempfile.TemporaryDirectory(prefix='tk-offline-',ignore_cleanup_errors=True) as td:
- home=Path(td); out=home/'index.html';shutil.copyfile(src,out)
+ home=Path(td); out=home/'index.html'
+ if not career:shutil.copyfile(src,out)
  prof=home/'chrome'
  proc=subprocess.Popen([chrome,'--headless','--no-first-run','--no-default-browser-check','--disable-background-networking','--window-size=1000,650','--remote-debugging-port=0','--user-data-dir='+str(prof),'about:blank'],creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
  sock=None
@@ -57,10 +60,79 @@ with tempfile.TemporaryDirectory(prefix='tk-offline-',ignore_cleanup_errors=True
     folder=Path(os.environ['OWARI_SHOTS'])
     folder.mkdir(exist_ok=True)
     (folder/(label+'.png')).write_bytes(base64.b64decode(c('Page.captureScreenshot')['data']))
+  if career:
+   sys.path.insert(0,str(src.parents[1]/'tools'))
+   from lab_browser import wait_for_dom
+   # The local career preview reads its sibling atlas and street assets.
+
+   c('Emulation.setFocusEmulationEnabled',enabled=True)
+   c('Page.navigate',url=src.as_uri())
+   wait_for_dom(ev,"!!document.getElementById('j-chapter')",45)
+   ev("""document.getElementById('j-chapter').focus()
+   window.mock={index:0,id:'test',mapping:'standard',connected:true,axes:[0,0,0,0],
+     buttons:Array.from({length:18},()=>({pressed:false,value:0}))}
+   Object.defineProperty(navigator,'getGamepads',{value:()=>[mock]});true""")
+   frame="new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))"
+   ev(frame)
+   for button,label in [(13,'j-cards'),(12,'j-chapter')]:
+    ev('mock.buttons[%s].pressed=true'%button)
+    wait_for_dom(ev,"document.activeElement.id==='%s'"%label)
+    ev('mock.buttons[%s].pressed=false'%button)
+    ev(frame)
+   shot('career-title')
+   c('Page.navigate',url=src.with_name('career-street.html').as_uri()+'?instant=1')
+   wait_for_dom(ev,"!!document.body?.dataset.ready&&!!document.getElementById('walkHud')?.shadowRoot",45)
+   ev(frame)
+   hud="""(()=>{const root=document.querySelector('#walkHud').shadowRoot
+    const region=(selector,x,y)=>{
+      const el=root.querySelector(selector),r=el?.getBoundingClientRect()
+      return el?.checkVisibility({opacityProperty:true,visibilityProperty:true})&&r.width>0&&r.height>0&&
+        ((r.left+r.width/2>innerWidth/2)===x)&&((r.top+r.height/2>innerHeight/2)===y)
+    }
+    return root.querySelectorAll('.vitals section em').length===2&&
+      region('.vitals',false,false)&&region('.cross',false,true)&&region('.stanceWheel',true,true)
+   })()"""
+   wait_for_dom(ev,hud)
+   shot('career-walk')
+   for label in ['跟随','斜俯视']:
+    ev("document.getElementById('camera').click()")
+    ev(frame)
+    assert ev("document.getElementById('mode').textContent")==label
+    assert ev(hud),'町内切视角后 HUD 读数或分区异常'
+   assert not errors,errors
+   print('Career menu focus, simulated D-pad, street HUD and both camera modes passed')
+   sys.exit(0)
+  def recall():
+   # One ordinary player run, no inspector, imports or injected world state.
+   ev("act('early');act('ima');act('召回');act('next')")
+   assert ev("q('#ow-log').innerText.includes('签发') && q('#ow-control').innerText.includes('义元')")
+   def answer(expected):
+    ev("""act('tab军团');{
+      const pick=q('[aria-label=部队]');pick.value='wing';pick.onchange()
+    }""")
+    state=ev("""[q('#ow-time').innerText,q('[aria-label=部队]').value,
+                 q('.ow-answer').innerText,q('.ow-answer').getBoundingClientRect().width]""")
+    print('义元',state,flush=True)
+    assert state[1]=='wing' and state[2].endswith('· '+expected) and state[3]>0,state
+    return state
+   pending=answer('待回执')
+   shot('recall-pending')
+   ev("act('save');act('next')")
+   received=answer('受令')
+   shot('recall-received')
+   ev("act('load')")
+   assert answer('待回执')==pending
+   ev("act('next')")
+   assert answer('受令')==received
   if play:
-   open_map('')
+   open_map('?trace=1' if field else '')
    assert ev("q('#owari').classList.contains('reading')")
    shot('title')
+   if orders and not (company or field):
+    recall()
+    assert not errors,errors
+    assert not [u[:200] for u in reqs if not u.startswith((out.as_uri(),'data:','blob:'))]
+    sys.exit(0)
    if company or field:
     ev("act('oda')")
     time.sleep(.6)
@@ -110,7 +182,9 @@ with tempfile.TemporaryDirectory(prefix='tk-offline-',ignore_cleanup_errors=True
     until("q('.partner')?.innerText?.includes('队将')")
     ev("""window.h=s=>q('.equipment').shadowRoot.querySelector(s)
     window.padButton=-1
-    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[{connected:true,axes:[0,0,0,0],
+    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[
+      {connected:true,id:'idle',index:0,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},()=>({pressed:false}))},
+      {connected:true,id:'active',index:1,mapping:'standard',axes:[0,0,0,0],
       buttons:Array.from({length:18},(_,i)=>({pressed:i===padButton}))}]});true""")
     assert ev("!!h('.cross') && h('.stanceWheel').dataset.stance==='2000' && h('.vitals em').innerText==='8 / 8'")
     assert ev("!q('.live-help,.live-life,.live-talk') && !h('.fieldTips')")
@@ -181,7 +255,9 @@ with tempfile.TemporaryDirectory(prefix='tk-offline-',ignore_cleanup_errors=True
     tap('Q')
     key('W',True)
     time.sleep(.85)
-    key('W',False);mouse('right',True)
+    mouse('right',True)
+    time.sleep(.25)
+    key('W',False)
     shot('swords')
     until("parseInt(h('.vitals section:last-child em').innerText)<99",10)
     mouse('right',False);mouse('left',True)
@@ -192,6 +268,13 @@ with tempfile.TemporaryDirectory(prefix='tk-offline-',ignore_cleanup_errors=True
     assert ev("!q('.words').innerText.includes('命中 0') && !q('.words').innerText.includes('格挡 0')")
     print(ev("q('.court').innerText"),flush=True)
     shot('result')
+    assert ev("""owariTrace().some(({kind,data})=>kind==='exchange'&&data.hz===60&&
+      data.attacker!=null&&data.target!=null&&data.instance>0&&data.damage>0)""")
+    assert ev("owariAudio()?.played>0 && owariAudio().active===0")
+    assert ev("""owariTrace().some(e=>e.kind==='blade') && owariTrace().some(
+      e=>e.kind==='impact'&&e.data.stop>0&&e.data.position.every(Number.isFinite))""")
+    assert ev("""['swing','contact','step'].every(group=>owariTrace().some(
+      e=>e.kind==='sound'&&e.data.group===group))""")
     ev("q('.answers button').click()")
     until("q('#ow-theater').hidden && q('#ow-info').innerText.includes('接敌')")
     shot('after')
@@ -218,6 +301,9 @@ with tempfile.TemporaryDirectory(prefix='tk-offline-',ignore_cleanup_errors=True
    assert ev("q('#ow-time').innerText.startsWith('04')")
    ev("act('menu');act('early');act('ima');act('召回');act('next')")
    assert ev("q('#ow-log').innerText.includes('签发') && q('#ow-control').innerText.includes('义元')")
+   if field:
+    ev("act('menu')")
+    recall()
   open_map('?owari=1')
   assert ev("q('.ow-head').hidden && !q('#ow-log').innerText.includes('今川外队')")
   shot('player')

@@ -30,7 +30,7 @@ WASD 行走，Shift 快走，拖动鼠标转向，滚轮缩放。轻按 E 查看
 ## 来源与边界
 
 - [图集清单](../../assets/world/visit-sprites.json) 对应本机 `input/织丰UI图集` 的四张原图。按文件摘要、图块名和矩形校验后裁出 17 块沙盘素材与 1 块任务底纹。沙盘省去单独的商店背景和装饰剪影。
-- [街道接入](../../src/web/kiyosu/visit-field.js) 与剑术道馆普通切磋共用 [装配规则](../ui/night-raid/loadout.js)、[界面组件](../ui/night-raid/review.js)、原样式表、[架势盘](../../labs/elements/stance-wheel.js) 和段位定义。图标沿用原图集和网格，构建时缩至单格 156 像素。未打包道馆场景、人物立绘、动作库或音频。
+- [街道接入](../../src/web/shared/visit-field.js) 与剑术道馆普通切磋共用 [装配规则](../ui/night-raid/loadout.js)、[界面组件](../ui/night-raid/review.js)、原样式表、[架势盘](../../src/web/shared/stance-wheel.js) 和段位定义。图标沿用原图集和网格，构建时缩至单格 156 像素。未打包道馆场景、人物立绘、动作库或音频。
 - 这次预览只验证清洲町、快捷栏和选段反馈。快走按实际位移驱动气力显示，生命初值固定。换装和选段只改变界面，角色没有换模、拔刀或攻击。采购为当页示例，不结算正式时间和库存，不读写道馆存档。
 - 在工程根目录运行 `npm run build -- --world-visit`。输出 `dist/visit.html` 和 `dist/visit-street.html`，需放在同一目录。前者包含现有完整地图，后者进町时加载。原始图集与两个预览文件仅供本机评审，不进入发布包。
 

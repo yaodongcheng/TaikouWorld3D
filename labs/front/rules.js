@@ -211,6 +211,12 @@ function pose(a){
  evaluatePose(a.pose,a.team)
  const world=new M().makeRotationY(a.yaw).setPosition(a.at)
  const joint=(i,y=0)=>new V(0,y,0).applyMatrix4(bones[i]).applyMatrix4(world)
+ {
+  const next=a.previousBody??{j:Array.from({length:20},()=>new V())}
+  a.previousBody=a.contactBody
+  for(let i=0;i<20;i++)next.j[i].setFromMatrixPosition(bones[i]).applyMatrix4(world)
+  a.contactBody=next
+ }
  a.feet=[joint(6),joint(7)]
  a.old=a.blades
  a.blades=(a.arm.dual?[21,20]:[21]).map(i=>[a.arm.base,a.arm.length].map(z=>new V(a.w===3&&z===a.arm.length?.106:0,0,z).applyMatrix4(bones[i]).applyMatrix4(world)))

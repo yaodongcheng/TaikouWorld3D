@@ -126,6 +126,8 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
                for key, path in pkg['exports'].items() if key in ('./core', './input', './webgl', './navigation', './animation',
                                                                   './motion', './terrain', './environment', './water', './resources',
                                                                   './simulation', './geometry', './timeline')}
+    imports['@shared/character-control'] = uri('text/javascript',(web.parent/'shared/character-control.mjs').read_bytes())
+    imports['@shared/character-render'] = uri('text/javascript',(web.parent/'shared/character-render.mjs').read_bytes())
     if visit and '@astra/engine/flipbook' in visit[1]:
         imports['@astra/engine/flipbook'] = uri('text/javascript', (engine/pkg['exports']['./flipbook']).read_bytes())
     def load(name):
@@ -174,15 +176,21 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
     if not visit:
         sim = web.parent/'sim'
         combat = root/'src/combat'
-        parts = ['armory', 'exchange', 'melee']
+        parts = ['armory', 'exchange', 'spatial', 'swordplay', 'melee']
         if owari:
-            parts += ['locomotion', 'kama', 'duel', 'pose']
+            parts += ['locomotion', 'kama', 'blade', 'duel', 'pose', 'sound', 'effects']
+            imports['@astra/engine/effects'] = uri('text/javascript', (engine/pkg['exports']['./effects']).read_bytes())
+            imports['@astra/engine/audio'] = uri('text/javascript', (engine/pkg['exports']['./audio']).read_bytes())
+        for name in ('tactics','encounter','owari'):
+            source = (root/'src/ai'/(name+'.mjs')).read_text('utf8')
+            source = source.replace("from './tactics.mjs'", "from '@ai/tactics'").replace("from '../combat/exchange.mjs'", "from '@combat/exchange'")
+            imports['@ai/'+name] = uri('text/javascript', source.encode())
         for name in parts:
-            source = (combat/(name+'.mjs')).read_text('utf8')
+            source = (combat/(name+'.mjs')).read_text('utf8').replace("from '../ai/encounter.mjs'", "from '@ai/encounter'")
             source = re.sub(r"from '\./([\w-]+)\.mjs'", r"from '@combat/\1'", source)
             imports['@combat/'+name] = uri('text/javascript', source.encode())
-        for name in ('scenario', 'plans', 'battle', 'signals', 'corps', 'personal', 'world', 'formations', 'desk'):
-            source = (sim/(name+'.mjs')).read_text('utf8')
+        for name in ('scenario', 'battle', 'signals', 'corps', 'personal', 'world', 'formations', 'desk'):
+            source = (sim/(name+'.mjs')).read_text('utf8').replace("from '../../ai/owari.mjs'", "from '@ai/owari'")
             source = re.sub(r"from '\./(\w+)\.mjs'", r"from '@owari/\1'", source)
             source = re.sub(r"from '\.\./\.\./combat/([\w-]+)\.mjs'", r"from '@combat/\1'", source)
             imports['@owari/'+name] = uri('text/javascript', source.encode())
@@ -200,10 +208,10 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
             from career_art import travel_paper
             street, modules, materials = walking_inputs(root, lambda _: 'null')
             modules.update(dojo_field(root))
-            modules['dojo-meters'] = (root/'labs/elements/dojo-hud.js').read_text('utf8')
+            modules['dojo-meters'] = (root/'src/web/shared/dojo-hud.js').read_text('utf8')
             modules['@owari/interaction'] = (sim/'interaction.mjs').read_text('utf8')
             career = web.parent/'career'
-            modules['@owari/utterance'] = 'export '+(career/'utterance.js').read_text('utf8')
+            modules['@owari/utterance'] = 'export '+(root/'src/web/shared/utterance.js').read_text('utf8')
             palette = (root/'labs/elements/dojo-local/hud.rgb').read_bytes()
             if hashlib.sha256(palette).hexdigest() != '25bf7013c83ad70f8a52e4bc8e8985403e77fefe89884277528caa0459acafe2':
                 raise ValueError('Wrong dojo meter palette')
@@ -213,6 +221,8 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
             imports.update({key: uri('text/javascript', value.encode()) for key,value in modules.items()})
             from owari_cast import field_cast, map_company
             materials['field'] = field_cast(root)
+            materials['combatAudio'] = json.loads(subprocess.check_output(
+                ['node','../../tools/combat-audio.mjs'],cwd=root/'labs/elements'))
             company = json.dumps(map_company(materials['field']), separators=(',', ':'))
             html = html.replace('__SURFACE__','<script type="application/json" id="map-company">'+company+'</script>__SURFACE__')
             # Keep binary payloads out of the import URL. Each relative module
@@ -220,8 +230,7 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
             payload = json.dumps(materials, separators=(',', ':')).replace('<', r'\u003c')
             html = html.replace('__SURFACE__','<script type="application/json" id="owari-materials">'+payload+'</script>__SURFACE__')
             imports['@owari/actors'] = uri('text/javascript',(sim/'actors.mjs').read_bytes())
-            gear = (root/'labs/front/gear.js').read_text('utf8').split('const heroes=')[0]
-            imports['@owari/gear'] = uri('text/javascript',('const pi=Math.PI;export '+gear).encode())
+            imports['@combat/weapon-mesh'] = uri('text/javascript',(combat/'weapon-mesh.mjs').read_bytes())
             stage = (street/'street.js').read_text('utf8')
             stage = stage.replace('document.body.prepend(canvas)', 'host.prepend(canvas)')
             stage = stage.replace('const assets=window.streetAssets', "const assets=JSON.parse($('owari-materials').textContent)")

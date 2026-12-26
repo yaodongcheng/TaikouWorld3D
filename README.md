@@ -1,10 +1,10 @@
 # 太阁世界 · Taikou3d
 
-**[当前进度](docs/PROGRESS.md) · [个人战斗审计](docs/COMBAT-AUDIT.md)**　尾张尚未通过战斗接入验收。移动中格挡会导致现场停帧。已知问题与验证范围见审计表。
+**[当前进度](docs/PROGRESS.md) · [新会话入口](AGENTS.md) · [能力登记](docs/registry.json)**　先运行 `npm run project`，用 `npm run project -- plan` 查[原型与交互整合顺序](docs/ARCHITECTURE.md#技术原型与交互整合顺序)，用 `npm run project -- impact` 查改动影响。`node tools/project.mjs find 军令` 或 `node tools/project.mjs find C01` 查实际调用、素材、证据和关闭条件。登记检查随 `npm run test:core` 执行。现有成品可用 `npm run audit:orders` 核对普通玩家召回路径。
 
-**[尾张一日 · 第一阶段本机原型](docs/design/OWARI-OPENING.md)**　`npm run build -- --owari` 后双击 `dist/太阁世界.html`，选「亲自出阵」扮演信长，也可在沙盘接管信长或义元。沙盘 F8 展开同局调试。地址末尾加 `?owari=1&inspect=1&auto=1` 可无人推演。`node tools/owari-review.mjs` 生成交锋和召回在途存档。本机主工程锁定 Astra 0.18.0，未发布。
+**[尾张一日 · 第一阶段本机原型](docs/design/OWARI-OPENING.md)**　`npm run build -- --owari` 后双击 `dist/太阁世界.html`，选「亲自出阵」扮演信长，也可在沙盘接管信长或义元。沙盘 F8 展开同局调试。地址末尾加 `?owari=1&inspect=1&auto=1` 可无人推演。`node tools/owari-review.mjs` 生成交锋和召回在途存档。当前锁包见 `npm run project`。核查旧成品时不要重建。
 
-[工程结构和现有例外](docs/ARCHITECTURE.md) · **[个人战斗模块](src/combat/README.md)**　道馆和尾张共用部分近战模块。`npm run test:combat` 检查既有用例，`node tools/audit-combat.mjs` 复核目标包与未关闭项。
+[工程结构和现有例外](docs/ARCHITECTURE.md) · **[个人战斗模块](src/combat/README.md)**　[尾张个人战斗未通过接入验收](docs/COMBAT-AUDIT.md)，移动格挡异常已修复，攻防反馈仍待核验。`npm run test:combat` 检查既有用例，`node tools/audit-combat.mjs` 复核目标包与未关闭项。
 
 **新会话必读**　[工程约定](AGENTS.md) · [顶层设计与文档规则](docs/design/README.md) · [世界仿真技术约定](docs/design/SIMULATION.md) · [项目进度](docs/PROGRESS.md)。[历史引导与开发计划](docs/design/HISTORY-PLAN.md)从 1560 年尾张开始。设计文档不代表实装进度。
 
@@ -19,7 +19,7 @@ npm run test:core
 
 下方演示、截图与部分评审链接仅在有本机资料的工作区可用。完整预览另需恢复图录、地图、文本、材质和动作等输入。GitHub 不含游戏成品。新会话先读 [AGENTS.md](AGENTS.md) 和[当前进度](docs/PROGRESS.md)。
 
-**[城镇生成交接 · Astra](docs/design/ASTRA-TOWN-HANDOFF.md)**　建筑与街区生成已登记为引擎待办。以下场景保留作实走与对照。
+**[城镇生成交接 · Astra](docs/design/ASTRA-TOWN-HANDOFF.md)**　地块和空间查询已部分接回，内容见 [建筑锁](architecture.lock.json)。以下场景保留作实走与对照。
 
 **[清洲堀桥与谷地 · 拖动对照](docs/art/kiyosu-1560/kit-02/index.html)**　[实机路线、史料与四人战报](docs/art/kiyosu-1560/kit-02/README.md) · [清洲步行](dist/sortie.html?walk=kiyosu) · [谷地步行](dist/sortie.html?walk=valley)。城门、水岸与三段缓坡已能实走，仍在向洛东品质迭代。
 
@@ -48,7 +48,7 @@ npm run test:core
 
 **V18 · [清洲城町同览](dist/world.html#kiyosu)**　也可从舆图选「清洲城町」。上坡看旗门、土垒和主院，下坡看柳井、板屋、田畦和市摊。点模型分别看城或町，按 H 隐藏界面，右拖绕看。按 F 回焦，按 M 骑马。清洲城仍接 Town 图录，清洲町进入步行街区。主角和马沿用本机研究包。缺少 `labs/elements/ninja.local.json` 时沿用简化旅人和程序材质。详见[大地图实测记录](docs/worldmap/ACCEPTANCE.md)。
 
-首次使用 Astra 0.15.0 时运行 `npm ci --offline --ignore-scripts`。先运行 `npm run build` 生成 Town，再运行 `npm run build -- --world` 生成大地图。将 world.html、kiyosu.html、index.html 保留在同一个 dist 目录。打开 `dist/world.html` 默认俯瞰尾张。点击名旗只在底栏选中据点。点到地图上的据点模型，左侧展开说明和操作，右侧显示实时特写。可收起说明、环绕、俯瞰、筑造、前往或进入。点“离开”或按 Esc 回到原视角。已完工规模仅在本机浏览器保存。进入 206 加载 `kiyosu.html`，其他据点加载 `index.html`，点上方“返回大地图”回到原镜头。详见[沙盘据点说明](docs/worldmap/SETTLEMENTS.md)。
+首次恢复主工程按上文锁包离线安装。先运行 `npm run build` 生成 Town，再运行 `npm run build -- --world` 生成大地图。将 world.html、kiyosu.html、index.html 保留在同一个 dist 目录。打开 `dist/world.html` 默认俯瞰尾张。点击名旗只在底栏选中据点。点到地图上的据点模型，左侧展开说明和操作，右侧显示实时特写。可收起说明、环绕、俯瞰、筑造、前往或进入。点“离开”或按 Esc 回到原视角。已完工规模仅在本机浏览器保存。进入 206 加载 `kiyosu.html`，其他据点加载 `index.html`，点上方“返回大地图”回到原镜头。详见[沙盘据点说明](docs/worldmap/SETTLEMENTS.md)。
 
 可选本机 HTTP 分包试验用 `npm run build -- --world-split`，保留同目录 `index.html` 和 `world-tiles/`。在项目根目录用 `python -I -B -m http.server 8080 --bind 127.0.0.1 --directory dist`，打开 [本机地形分包版](http://127.0.0.1:8080/world-split.html#kiyosu)。默认 2×2 页，`?lite=0` 在支持 4320 贴图的设备上切至 3×3。双击版可用 `?lite=1` 试 2×2。两入口都含本机研究资源，不能对外分发。
 
@@ -75,12 +75,12 @@ npm run test:core
 
 ## 构建与验收
 
-使用 Node 24、npm 和 Python 3.12。安装 python -m pip install -r requirements.txt 以及 npm ci --offline --ignore-scripts。游戏锁定 vendor 中的引擎包，不依赖引擎源码或外部素材盘。升级时保留旧包及匹配的 npm 清单。
+使用 Node 24、npm 和 Python 3.12。安装 python -m pip install -r requirements.txt 以及 npm ci --offline --ignore-scripts。游戏锁定 vendor 中的引擎包，构建需要相应本机输入，玩家运行不依赖引擎开发树或外部素材盘。升级时保留旧包及匹配的 npm 清单。
 
 | 命令 | 作用 |
 |---|---|
 | npm run build | 生成 dist/index.html，不更新发布版 |
-| npm run candidate | 从源文件生成 candidate/index.html，仅供验收 |
+| npm run candidate | 从源文件生成城镇图录 candidate/index.html（不含 --owari），仅供验收 |
 | npm test | 在候选上跑离线 Chrome 交互回归，另需 websocket-client 1.9.0 |
 | npm run qc | 独立验收已有候选，写入 D:/AstraQC/Taikou3d/latest 的 report.html 与 report.json |
 | npm run check | 复核源码与候选一致，再跑交互回归和独立验收 |

@@ -46,7 +46,8 @@ for(const pkg of ['quarks.core','three.quarks']){
 }
 imports['./atlas.js']=url(read('atlas.js'))
 const atlases=readAtlases()
-imports['./spells.js']=url(read('spells.js'))
+imports['lab/atlas']=imports['./atlas.js']
+imports['./spells.js']=url(source('spells.js').replace("from './atlas.js'","from 'lab/atlas'"))
 const bank=JSON.parse(read('spell-bank.json'))
 const {combatEffects}=await import('./combat-effects.js')
 Object.assign(bank,combatEffects(bank))
@@ -64,72 +65,27 @@ createSpells(new Scene(),bank,createAtlasLayer(new Scene(),atlases)).dispose()
 imports['./puddles.js']=url(read('puddles.js'))
 // The source graph is shared. Browser modules use this entry's pinned dependencies.
 const combatImports=text=>text.replace(/from '(?:\.\.\/\.\.\/src\/combat\/|\.\/)([\w-]+)\.mjs'/g,"from '@combat/$1'")
-for(const name of ['armory','exchange','swordplay','spatial','sparring','elemental','kama','duel','locomotion'])
+for(const name of ['armory','exchange','swordplay','spatial','sparring','elemental','kama','blade','duel','locomotion'])
   imports['@combat/'+name]=url(combatImports(read('../../src/combat/'+name+'.mjs')))
 imports['three/addons/libs/fflate.module.js']=url(read('node_modules/three/examples/jsm/libs/fflate.module.js'))
 imports['./rack.js']=url(combatImports(read('rack.js')))
 imports['./hall.js']=url(read('hall.js'))
-imports['./stance-wheel.js']=url(read('stance-wheel.js'))
-imports['./dojo-hud.js']=url(read('dojo-hud.js'))
+imports['./stance-wheel.js']=url(read('../../src/web/shared/stance-wheel.js'))
+imports['./dojo-hud.js']=url(read('../../src/web/shared/dojo-hud.js'))
 imports['./dojo-view.js']=url(read('dojo-view.js'))
-imports['./dojo-fx.js']=url(read('dojo-fx.js'))
+imports['@combat/effects']=url(read('../../src/combat/effects.mjs'))
+imports['./dojo-fx.js']=url(combatImports(read('dojo-fx.js')))
 imports['./dojo-save.js']=url(read('dojo-save.js'))
-imports['./dojo-sound.js']=url(read('dojo-sound.js'))
-imports['lab/tactics']=url(combatImports(read('duel-tactics.js')))
-imports['./arena.js']=url(combatImports(read('arena.js')).replace("'./world.js'","'lab/world'").replace("'./duel-tactics.js'","'lab/tactics'"))
+imports['@combat/sound']=url(read('../../src/combat/sound.mjs'))
+imports['./dojo-sound.js']=url(combatImports(read('dojo-sound.js')))
+imports['@ai/tactics']=url(read('../../src/ai/tactics.mjs'))
+imports['@ai/training']=url(read('../../src/ai/training.mjs')
+  .replace("from './tactics.mjs'","from '@ai/tactics'")
+  .replace(/from '\.\.\/combat\/([\w-]+)\.mjs'/g,"from '@combat/$1'"))
+imports['./arena.js']=url(combatImports(read('arena.js')).replace("'./world.js'","'lab/world'").replace("'../../src/ai/training.mjs'","'@ai/training'"))
 imports['lab/world']=imports['./world.js']=url(read('world.js'))
 // Private preview only. Keep the ten-soldier scene's original bank separate.
-function dojoBank(){
-  const bank={}
-  loadBank('../emberfall/local-audio/',{parry:1,fall:2,charge:2,chips:2})
-  loadBank('dojo-local/',{swing:3,cut:3,pierce:2,guard:3})
-  const dir='dojo-local/nioh/'
-  if(existsSync(dir)){
-    const {samples,tracks,catalogSHA256}=JSON.parse(read(dir+'manifest.json'))
-    assert.equal(createHash('sha256').update(readFileSync('dojo-local/arsenal/catalog.json')).digest('hex'),
-      catalogSHA256,'Rebuild with python -B prepare-sound.py')
-    const pairs=['KATANA_S','KATANA_L','SPEAR_S','SPEAR_L','AXE_S','AXE_L','KAMA_S','KAMA_L',
-      'WEIGHT_S','WEIGHT_M','WEIGHT_L','TACHI_S','TACHI_L','TONFA_S','TONFA_L',
-      'KATANA_STAB','TACHI_STAB','TONFA_STAB','spin','pierce','axe','kama','weight','tonfa',
-      'brace','chain','roll','break','WALK_L','WALK_R','RUN_L','RUN_R']
-    const groups={...Object.fromEntries(pairs.map(c=>[c,2])),iai:1,land:1,hurt:3,cut:3,guard:3}
-    assert.equal(samples.length,Object.values(groups).reduce((a,b)=>a+b))
-    loadBank(dir,groups,'nioh/')
-    for(const seq of Object.values(tracks)){
-      assert.ok(seq.length)
-      for(const [frame,cue] of seq)assert.ok(Number.isInteger(frame)&&frame>=0&&Object.hasOwn(groups,cue),cue)
-    }
-    castData.dojoTracks=tracks
-    console.log('Dojo local audio:',samples.length,'clips,',Object.keys(tracks).length,'timelines')
-  }else console.log('Dojo uses classic audio. Run python -B prepare-sound.py for the local Nioh set.')
-  return bank
-  function loadBank(dir,groups,prefix=''){
-    const manifest=dir+'manifest.json'
-    if(!existsSync(manifest))throw Error('Missing '+manifest+' — see labs/elements/README.md')
-    const {samples}=JSON.parse(read(manifest))
-    for(const [cue,count] of Object.entries(groups)){
-      for(let i=0;i<count;i++){
-        const file=cue+'-'+i+'.wav'
-        const sample=samples.find(s=>s.cue===cue&&s.file===file)
-        assert.ok(sample,'Missing local cue: '+file)
-        const wav=readFileSync(dir+file)
-        assert.equal(createHash('sha256').update(wav).digest('hex'),sample.processedSHA256,file)
-        // prepare_audio.py writes a 44-byte PCM header. Refuse other layouts.
-        assert.equal(wav.toString('ascii',0,4),'RIFF',file)
-        assert.equal(wav.toString('ascii',8,16),'WAVEfmt ',file)
-        assert.deepEqual([wav.readUInt32LE(16),wav.readUInt16LE(20),wav.readUInt16LE(22),
-          wav.readUInt32LE(24),wav.readUInt16LE(34)],[16,1,1,32000,16],file)
-        assert.equal(wav.toString('ascii',36,40),'data',file)
-        assert.equal(wav.readUInt32LE(40),wav.length-44,file)
-        assert.ok(wav.length>44&&wav.length%2===0,file)
-        // Reserve the longer, distinct guard sample for a timed deflection.
-        const key=prefix+(cue==='parry'?'deflect':cue)
-        bank[key]??=[]
-        bank[key].push(wav.toString('base64',44))
-      }
-    }
-  }
-}
+import {dojoBank} from '../../tools/combat-audio.mjs'
 const castData=JSON.parse(asset('cast.json'))
 if(existsSync('ninja.local.json')){
   const data=readFileSync('ninja.local.json')
@@ -170,7 +126,7 @@ if(existsSync('ninja.local.json')){
     assert.ok(c?.fullBody&&Buffer.from(c.data,'base64').length===c.n*392*4,key)
     castData.army[key]=c
   }
-  castData.dojoSounds=dojoBank()
+  castData.dojoSounds=dojoBank(castData)
   const palette=readFileSync('dojo-local/hud.rgb')
   assert.equal(createHash('sha256').update(palette).digest('hex'),'25bf7013c83ad70f8a52e4bc8e8985403e77fefe89884277528caa0459acafe2')
   castData.dojoHud=palette.toString('base64')
@@ -178,8 +134,11 @@ if(existsSync('ninja.local.json')){
   for(const key of ['blade','armor','evade','fall','charge','break'])
     castData.sounds[key]=file('original/'+key+'-0.wav').toString('base64')
 }
-const cast=source('../emberfall/cast.js').replace('ANIM_URL','@astra/engine/animation')
-  .replace("'data:image/webp;base64,'","(k===10?'data:image/png;base64,':'data:image/webp;base64,')")
+imports['@shared/character-control']=url(read('../../src/web/shared/character-control.mjs'))
+imports['@shared/character-render']=url(read('../../src/web/shared/character-render.mjs'))
+imports['@combat/weapon-mesh']=url(read('../../src/combat/weapon-mesh.mjs'))
+const cast="import {siegeWeapon as weapon} from '@combat/weapon-mesh'\n"+source('../emberfall/cast.js').replace('ANIM_URL','@astra/engine/animation')
+
   .replace('ASSETS_JSON',()=>JSON.stringify(castData))
 const {stone_floor,weathered_planks,rock_wall_03}=JSON.parse(asset('mats.json'))
 const scene=source('scene.js').replace('MATERIALS_JSON',()=>JSON.stringify([stone_floor,weathered_planks,rock_wall_03]))
