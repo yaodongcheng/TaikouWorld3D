@@ -1,5 +1,7 @@
 # 太阁世界 · Taikou3d
 
+**新会话先读 [玩家视角与玩法验收](docs/design/README.md#玩家视角与玩法验收)**。玩家对当前尾张试玩的概括是「和士兵对话，进去打三个杂兵，然后就没了」。两场事件的完整体验均未通过验收。[当前进度](docs/PROGRESS.md)分开记录玩家经历和后台实现。
+
 **[当前进度](docs/PROGRESS.md) · [新会话入口](AGENTS.md) · [能力登记](docs/registry.json)**　先运行 `npm run project`，用 `npm run project -- plan` 查[原型与交互整合顺序](docs/ARCHITECTURE.md#技术原型与交互整合顺序)，用 `npm run project -- impact` 查改动影响。`node tools/project.mjs find 军令` 或 `node tools/project.mjs find C01` 查实际调用、素材、证据和关闭条件。登记检查随 `npm run test:core` 执行。现有成品可用 `npm run audit:orders` 核对普通玩家召回路径。
 
 **[尾张一日 · 第一阶段本机原型](docs/design/OWARI-OPENING.md)**　`npm run build -- --owari` 后双击 `dist/太阁世界.html`，选「亲自出阵」扮演信长，也可在沙盘接管信长或义元。沙盘 F8 展开同局调试。地址末尾加 `?owari=1&inspect=1&auto=1` 可无人推演。`node tools/owari-review.mjs` 生成交锋和召回在途存档。当前锁包见 `npm run project`。核查旧成品时不要重建。
