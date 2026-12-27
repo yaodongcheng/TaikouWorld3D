@@ -1,5 +1,9 @@
 # 太阁世界 · Taikou3d
 
+**目标是任意时代、任意主君、任意角色都能代入。** 两场战役和八条人物经历用来检验这个目标。详见[换人和换时代的对照](docs/design/PLAYER-EXPERIENCE.md#任意人物怎样代入)。
+
+**[最高开发纲领](docs/design/README.md#最高开发纲领)　先画出玩家经历，再写代码。** [两场事件的分段体验图](docs/design/PLAYER-EXPERIENCE.md) · [开发顺序与逐段验收](docs/design/CORE-IMPLEMENTATION-PLAN.md#从体验图到实玩)
+
 **新会话先读 [玩家视角与玩法验收](docs/design/README.md#玩家视角与玩法验收)**。玩家对当前尾张试玩的概括是「和士兵对话，进去打三个杂兵，然后就没了」。两场事件的完整体验均未通过验收。[当前进度](docs/PROGRESS.md)分开记录玩家经历和后台实现。
 
 **[当前进度](docs/PROGRESS.md) · [新会话入口](AGENTS.md) · [能力登记](docs/registry.json)**　先运行 `npm run project`，用 `npm run project -- plan` 查[原型与交互整合顺序](docs/ARCHITECTURE.md#技术原型与交互整合顺序)，用 `npm run project -- impact` 查改动影响。`node tools/project.mjs find 军令` 或 `node tools/project.mjs find C01` 查实际调用、素材、证据和关闭条件。登记检查随 `npm run test:core` 执行。现有成品可用 `npm run audit:orders` 核对普通玩家召回路径。
