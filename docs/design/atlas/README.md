@@ -1,5 +1,7 @@
 # 太阁世界 · 玩家体验图谱
 
+**当前入口**　[第二阶段视觉图鉴 01](UI-01.md) · [本机翻阅](../../.local/ui-atlas/index.html)。整体框架已确认，首册按用户指定六组先行。下方早期优先级与旧稿只作追溯。
+
 [本机翻阅](../../.local/atlas/index.html) ｜ [盘点与26项对照](INVENTORY.md) ｜ [原始84段](../PLAYER-EXPERIENCE.md) ｜ [评审规则](../CORE-IMPLEMENTATION-PLAN.md#每轮设计与反证) ｜ [进度](../../PROGRESS.md)
 
 ## 范围

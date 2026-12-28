@@ -137,7 +137,7 @@
       "验收":"切人、对话暂停、改令、在途重读和中断返回。同一事实只提交一次，未获报者不能提前知情。",
       "补充":{
         "docs/design": "BATTLE-EVIDENCE.md CORE-IMPLEMENTATION-PLAN.md HISTORY-PLAN.md OWARI-HANDOFF.md OWARI-OPENING.md PLAYABLE-EVENTS.md PLAYER-EXPERIENCE.md SIMULATION.md TAIKOU-WORLD-v1.md TAIKOU-WORLD.md TWO-BATTLES.md",
-        "docs/design/atlas": "README.md INVENTORY.md UI-FRAMEWORK.md",
+        "docs/design/atlas": "README.md INVENTORY.md UI-FRAMEWORK.md UI-01.md",
         "tools": "owari-review.mjs",
         "src/web/sim": "desk.css"
       }
