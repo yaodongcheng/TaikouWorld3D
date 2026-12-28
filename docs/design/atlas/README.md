@@ -1,6 +1,6 @@
 # 太阁世界 · 玩家体验图谱
 
-**当前入口**　[第二阶段视觉图鉴 01](UI-01.md) · [本机翻阅](../../.local/ui-atlas/index.html)。整体框架已确认，首册按用户指定六组先行。下方早期优先级与旧稿只作追溯。
+**当前入口**　[全游戏剩余界面](UI-FRAMEWORK.md#两卷之后还有哪些界面要设计) · [本机分组查看](../../.local/ui-atlas/coverage.html) · [第二阶段视觉图鉴 02 · 天下与战争](UI-02.md) · [卷二本机翻阅](../../.local/ui-atlas/war02/index.html) · [第二轮复看](../../.local/ui-atlas/war02/复看-02.html)。整体框架已确认，G、H、I、K 第二轮暂存，可再修改。保留[首册交接与待办](UI-01.md)及[首册原图](../../.local/ui-atlas/index.html)。下方早期优先级与旧稿只作追溯。
 
 [本机翻阅](../../.local/atlas/index.html) ｜ [盘点与26项对照](INVENTORY.md) ｜ [原始84段](../PLAYER-EXPERIENCE.md) ｜ [评审规则](../CORE-IMPLEMENTATION-PLAN.md#每轮设计与反证) ｜ [进度](../../PROGRESS.md)
 

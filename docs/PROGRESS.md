@@ -2,6 +2,8 @@
 
 ### 新会话从这里开始
 
+**UI 专项 02 · 第二轮阶段存档，后续可改。** [U01–U18 剩余界面清单](design/atlas/UI-FRAMEWORK.md#两卷之后还有哪些界面要设计) · [按缺口查图](.local/ui-atlas/coverage.html) · [保留复看入口](.local/ui-atlas/war02/复看-02.html) · [卷二图鉴](.local/ui-atlas/war02/index.html) · [行军遮挡](.local/ui-atlas/war02/preview.html#G01) · [日常与交战](.local/ui-atlas/war02/preview.html#K15) · [五轮盲读与对照](.local/ui-atlas/war02/review.html) · [设计交接](design/atlas/UI-02.md)。G、H、I、K 共 50 图，七张主图和 43 个关联状态。第 3 版累计 20 条，保留 12 条通过决定，5 图 8 条保留原状态，不主动重排。G01 可定格看遮挡，H01 去火花改枪阵交锋，H02 标敌友，I02 恢复交涉、可试部署，K02 简化军旗与战况条，短令并入职责。如续改，先核卷二 feedback/latest.json、backup5 与 r5/r6 对照。仅设计与本机静音试演，未改玩法、引擎或发布。J、L、M、N 待深入，保留[专项 01 开局、环境、对白与主命缺口](design/atlas/UI-01.md#第十八轮后按原任务复盘)，F01 单独待复看。后文为既往交接。
+
 **UI 图鉴 01 范围复盘，专项尚未完成。** [逐组缺口与接续](design/atlas/UI-01.md#第十八轮后按原任务复盘) · [全游戏框架](design/atlas/UI-FRAMEWORK.md#第二阶段评审提案)。现行 81 个画面分为 27 张主图与 54 个组内状态。26 张主图已通过，F01 待复看。优先补转变之章介绍与起点、人物详情之后的环境设定和开局交接。勿恢复重复确认或把开发者模式列作普通选项。正式对白分支、主命交付评价及异常状态仍需核查。下次先读本机最新评阅与第十八轮记录。此次只盘点和更新文档，后续卷和游戏开发未启动。
 
 **UI 图鉴第十八轮，F01 声波与方向已改待复看。** [静音动图](.local/ui-atlas/F01-wave.gif) · [试转与停声](.local/ui-atlas/preview16.html#F01) · [只复看 F01](.local/ui-atlas/batch.html#F01.notes12) · [设计和验证](design/atlas/UI-01.md#第十八轮传召声波)。署名左侧的声波随说话起伏，外圈箭头独立指向水平 360° 任一来声方位。下次先比对本机 feedback/latest.json 和 revisions-18.json。原 63 条意见与决定保留，27 张主图已有 26 张通过。只做设计，未接入游戏语音或定位，等待用户验收。
