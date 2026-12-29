@@ -2,6 +2,24 @@
 
 ### 新会话从这里开始
 
+**2026-12-29 · 已归入玩家体验设计说明。** [已确认的界面与操作](design/PLAYER-EXPERIENCE.md#已确认的界面与操作) · [审批与待办](design/PLAYER-EXPERIENCE.md#审批与待办) · [本机只读图录](.local/ui-atlas/experience-20261229.html)。四批 199 张图稿，46 张与整图通过记录指纹相符。V02 与 O05 分开，卷二阶段稿与已批画面分开。下一对话按[军议与战场指挥交接](design/atlas/UI-FRAMEWORK.md#军议与战场指挥交接)做 U12、U14，先看[21 张参照](.local/ui-atlas/experience-20261229.html#war)。当前仅完成设计归档与任务交接，未启动新专项或玩法、引擎、发行改动。
+
+**通用界面第八轮已通过。** [设计基线](design/atlas/UI-FRAMEWORK.md#通用界面连续试演) · [图鉴](.local/ui-atlas/reuse04/index.html) · [势力图](.local/ui-atlas/reuse04/preview.html#V03) · [全游戏缺口](design/atlas/UI-FRAMEWORK.md#三卷逐组核对)。八张主图均通过。正式记录共 34 条，27 条通过，7 条撤下或回用。第八轮 V03 三处精简已定，保留同图缩放、分支开合、头像和家纹，勿重送。仅确认视觉与交互设计，未改玩法、引擎和发行。建议下一步合看 U12 战前部署与 U14 战中调兵，在同一渡口试多队摆阵和取消，再排 U15 亲战选目标。新专项尚未启动。以下为历史记录。
+
+**UI 专项 03 · 第八版已收件，盘点通用界面。** [复用建议](design/atlas/UI-FRAMEWORK.md#哪些界面可以复用) · [按操作看原图](.local/ui-atlas/reuse.html) · [卷三记录](design/atlas/UI-03.md#滚动选卡与伤药)。正式第八版 P02、Q01 三条均通过，累计 36/37 条，O05 家族单独待定。不要重送已通过的意见。三卷 18 组按操作建议先直接组合 7 组、原页补状态 8 组、3 组共试地图摆阵与亲战选目标。流程缺口分类不变。先用同一名未归亲属核对队伍、家族、势力、消息和点名的所知与返回。仅设计判断，未改玩法、引擎或发行。以下为历史记录。
+
+**UI 专项 03 · 第八版送审时记录。** [技能卡与背包](.local/ui-atlas/journal03/本轮复看.html) · [全游戏清单](.local/ui-atlas/coverage.html) · [交接与缺口](design/atlas/UI-03.md#滚动选卡与伤药)。本机 journal03 第七版 37 条中已有 33 条通过。只送 P02 和 Q01 三条，O05 单独待定。先查 feedback/latest.json 和 history.jsonl 的版本与原图，排除 check 系列，再补人物、物品去向与穿戴限制。[三卷盘点](design/atlas/UI-FRAMEWORK.md#三卷界面缺口)按主缺口分 6 组缺专题、9 组补分支、3 组复核。试演和文案只供设计，玩法、引擎与发行继续暂停。以下为历史记录。
+
+**UI 专项 03 · 第七版记录。** [当前复看](.local/ui-atlas/journal03/本轮复看.html) · [技能卡试演](.local/ui-atlas/journal03/技能卡试演.html) · [背包试演](.local/ui-atlas/journal03/背包试演.html) · [盔形细看](.local/ui-atlas/journal03/盔形细看.html) · [交接](design/atlas/UI-03.md#六条补充修改)。edition 7 保留已通过 29 条，O05 家族一条未决，O02、P01、P02、Q01、R08 共六条续改，逐条附上次补充。先核 journal03 正式反馈与历史，排除 check 系列。技能卡与物品说明为设计样例，未改玩法、引擎与发行。实体输入和其他头型另验。
+
+**UI 专项 03 · 庭院与手札首次复看记录。** [本轮复看](.local/ui-atlas/journal03/本轮复看.html) · [庭院试演](.local/ui-atlas/journal03/庭院试演.html) · [忍印试演](.local/ui-atlas/journal03/忍印试演.html) · [图鉴](.local/ui-atlas/journal03/index.html) · [交接](design/atlas/UI-03.md#庭院与手札改稿)。天下 12 条已通过。另 15 图 24 条已逐项回复，合成 10 组复看，edition 6。先看本机正式反馈与历史记录，排除 check 系列。仅设计试演，暂停玩法、引擎和发行工作。结印为三维定姿，实体手柄与实机未验。以下保留前轮记录。
+
+**UI 专项 03 · 天下首图首次送审记录，现已通过。** [第一张复看](.local/ui-atlas/journal03/复看第一张.html) · [天下试演](.local/ui-atlas/journal03/天下试演.html) · [军旗近看](.local/ui-atlas/journal03/军旗近看.html) · [逐条交接](design/atlas/UI-03.md#天下与军旗)。O01 原十二条已逐条回复并获用户通过。先核对卷三 feedback 中的复看意见与原图，排除 check 系列。三卷共用纸面已改，历史批注图保留。卷三试演的三维旗布按投影手位对齐，未改正式游戏、引擎或发行。装备及后续图仍待评。
+
+- [ ] [Astra] 卷三 O01 本机试演 banners13.js 仅验证四旗布面与风动，现有地图 standards.js 提供纹样。若获准开发或出现第二个布面需求，复查引擎能力，先独立验证固定边、拉伸、风动、暂停恢复、远近景负载，再复核骑手骨骼挂点和遮挡。当前不接入。
+
+**UI 专项 03 · 七类装备待评。** [试穿赤备胴](.local/ui-atlas/journal03/七处装备.html) · [衣甲对照](.local/ui-atlas/journal03/衣甲对照.html) · [前后](.local/ui-atlas/journal03/compare.html) · [连续评阅](.local/ui-atlas/journal03/batch.html) · [图鉴](.local/ui-atlas/journal03/index.html) · [交接](design/atlas/UI-03.md)。r12 按用户要求补齐头盔、铠甲、裤子、靴子，与坐骑、近战、远程同屏。打刀固定双手。织丰、Taikou 拆件用于本地静音试演。未改玩法、引擎或发行。用户未验收。先查卷三 feedback/latest.json、history.jsonl 及原图，排除 check 系列测试。保留下方并行记录。
+
 **UI 专项 02 · 第二轮阶段存档，后续可改。** [U01–U18 剩余界面清单](design/atlas/UI-FRAMEWORK.md#两卷之后还有哪些界面要设计) · [按缺口查图](.local/ui-atlas/coverage.html) · [保留复看入口](.local/ui-atlas/war02/复看-02.html) · [卷二图鉴](.local/ui-atlas/war02/index.html) · [行军遮挡](.local/ui-atlas/war02/preview.html#G01) · [日常与交战](.local/ui-atlas/war02/preview.html#K15) · [五轮盲读与对照](.local/ui-atlas/war02/review.html) · [设计交接](design/atlas/UI-02.md)。G、H、I、K 共 50 图，七张主图和 43 个关联状态。第 3 版累计 20 条，保留 12 条通过决定，5 图 8 条保留原状态，不主动重排。G01 可定格看遮挡，H01 去火花改枪阵交锋，H02 标敌友，I02 恢复交涉、可试部署，K02 简化军旗与战况条，短令并入职责。如续改，先核卷二 feedback/latest.json、backup5 与 r5/r6 对照。仅设计与本机静音试演，未改玩法、引擎或发布。J、L、M、N 待深入，保留[专项 01 开局、环境、对白与主命缺口](design/atlas/UI-01.md#第十八轮后按原任务复盘)，F01 单独待复看。后文为既往交接。
 
 **UI 图鉴 01 范围复盘，专项尚未完成。** [逐组缺口与接续](design/atlas/UI-01.md#第十八轮后按原任务复盘) · [全游戏框架](design/atlas/UI-FRAMEWORK.md#第二阶段评审提案)。现行 81 个画面分为 27 张主图与 54 个组内状态。26 张主图已通过，F01 待复看。优先补转变之章介绍与起点、人物详情之后的环境设定和开局交接。勿恢复重复确认或把开发者模式列作普通选项。正式对白分支、主命交付评价及异常状态仍需核查。下次先读本机最新评阅与第十八轮记录。此次只盘点和更新文档，后续卷和游戏开发未启动。
@@ -66,7 +84,15 @@
 
 后续实机对照从普通游玩入口关掉调试信息，核对信忠获报与调兵、元康胜后闻变、家康在堺收到消息时能看见谁、能否改变行动、谁会回应。先看现场，再查 `src/web/sim/chronicle/scenarios.mjs` 的人物目标、初始传闻及 `runtime.mjs` 的消息到达。仍缺本作同一起点不同决定、未获报者视角与中断恢复的画面证据。后文各专项原有未验项继续保留。
 
-## 当前工作范围　2026-12-28　UI 视觉图鉴 01 待补齐开局流程与分支
+## 当前工作范围　2026-12-29　玩家体验设计归档与军议交接
+
+**当前目标**　[玩家体验设计说明](design/PLAYER-EXPERIENCE.md#已确认的界面与操作)已汇总三卷和通用界面的通过稿。卷三七类装备与通用界面八张主图按已批设计复用。
+
+**暂停范围**　界面专项仅做设计、图稿、交互试演和评阅。玩法、引擎与发布不在本次交接范围。
+
+**未关闭与下一步**　新对话从[军议与战场指挥交接](design/atlas/UI-FRAMEWORK.md#军议与战场指挥交接)接续 U12、U14。保留[卷一开局、环境、对白和主命](design/atlas/UI-01.md#第十八轮后按原任务复盘)、[卷二阶段稿](design/atlas/UI-02.md)和[战斗审计](COMBAT-AUDIT.md)。各卷验收独立。
+
+### 卷一当时的工作范围（历史）
 
 **当前目标**　[本机图鉴](.local/ui-atlas/index.html) · [盲审与改稿](.local/ui-atlas/review.html) · [首册交接](design/atlas/UI-01.md)。整体框架已确认。104 个编号中有 81 个现行画面，另有 23 个历史稿。27 张主图已有 26 张通过，F01 待复看，首册仍有未画环节。
 

@@ -1,6 +1,18 @@
 # 太阁世界 · 玩家体验图谱
 
-**当前入口**　[全游戏剩余界面](UI-FRAMEWORK.md#两卷之后还有哪些界面要设计) · [本机分组查看](../../.local/ui-atlas/coverage.html) · [第二阶段视觉图鉴 02 · 天下与战争](UI-02.md) · [卷二本机翻阅](../../.local/ui-atlas/war02/index.html) · [第二轮复看](../../.local/ui-atlas/war02/复看-02.html)。整体框架已确认，G、H、I、K 第二轮暂存，可再修改。保留[首册交接与待办](UI-01.md)及[首册原图](../../.local/ui-atlas/index.html)。下方早期优先级与旧稿只作追溯。
+**已确认的玩家体验设计**　[设计说明](../PLAYER-EXPERIENCE.md#已确认的界面与操作) · [46 张通过稿](../../.local/ui-atlas/experience-20261229.html) · [199 张在册画面](../../.local/ui-atlas/experience-20261229.html#all) · [待复看与待定](../../.local/ui-atlas/experience-20261229.html#hold) · [军议与战场指挥交接](UI-FRAMEWORK.md#军议与战场指挥交接)。正文保留在仓库，批阅原件与图录仅留本机。
+
+**通用界面第八轮已通过**　[试用精简后的势力图](../../.local/ui-atlas/reuse04/preview.html#V03) · [批阅记录](../../.local/ui-atlas/reuse04/第八轮复看.html) · [逐条核对](../../.local/ui-atlas/reuse04/changes.html) · [图鉴与试演](../../.local/ui-atlas/reuse04/index.html) · [大势力查人](UI-FRAMEWORK.md#大势力怎样查人)。
+
+**卷三第八版三条通过**　[通用界面复用建议](UI-FRAMEWORK.md#哪些界面可以复用) · [本机按复用方式查看](../../.local/ui-atlas/reuse.html) · [家族单独待定](../../.local/ui-atlas/journal03/家族待定.html) · [复看记录](../../.local/ui-atlas/journal03/本轮复看.html) · [技能卡试演](../../.local/ui-atlas/journal03/技能卡试演.html) · [背包试演](../../.local/ui-atlas/journal03/背包试演.html) · [盔形细看](../../.local/ui-atlas/journal03/盔形细看.html) · [滚动选卡与伤药](UI-03.md#滚动选卡与伤药)。
+
+**上一轮庭院与手札**　[本轮复看](../../.local/ui-atlas/journal03/本轮复看.html) · [庭院试演](../../.local/ui-atlas/journal03/庭院试演.html) · [忍印试演](../../.local/ui-atlas/journal03/忍印试演.html) · [图鉴](../../.local/ui-atlas/journal03/index.html) · [24 条意见与改稿](UI-03.md#庭院与手札改稿)。
+
+**卷三天下已通过**　[第一张复看](../../.local/ui-atlas/journal03/复看第一张.html) · [天下试演](../../.local/ui-atlas/journal03/天下试演.html) · [军旗近看](../../.local/ui-atlas/journal03/军旗近看.html) · [十二条修改与边界](UI-03.md#天下与军旗)。
+
+**卷三七类装备试演**　[试穿](../../.local/ui-atlas/journal03/七处装备.html) · [衣甲对照](../../.local/ui-atlas/journal03/衣甲对照.html) · 　[松屏前后](../../.local/ui-atlas/journal03/compare.html) ·　[个人手札与装备](UI-03.md) · [图鉴](../../.local/ui-atlas/journal03/index.html) · [试持与换装](../../.local/ui-atlas/journal03/preview.html#R02) · [装备修订与全卷评阅](../../.local/ui-atlas/journal03/batch.html)。O–S 供本机设计验证，原两卷决定保持独立。
+
+**当前入口**　[全游戏剩余界面](UI-FRAMEWORK.md#三卷界面缺口) · [本机分组查看](../../.local/ui-atlas/coverage.html) · [第二阶段视觉图鉴 02 · 天下与战争](UI-02.md) · [卷二本机翻阅](../../.local/ui-atlas/war02/index.html) · [第二轮复看](../../.local/ui-atlas/war02/复看-02.html)。整体框架已确认，G、H、I、K 第二轮暂存，可再修改。保留[首册交接与待办](UI-01.md)及[首册原图](../../.local/ui-atlas/index.html)。下方早期优先级与旧稿只作追溯。
 
 [本机翻阅](../../.local/atlas/index.html) ｜ [盘点与26项对照](INVENTORY.md) ｜ [原始84段](../PLAYER-EXPERIENCE.md) ｜ [评审规则](../CORE-IMPLEMENTATION-PLAN.md#每轮设计与反证) ｜ [进度](../../PROGRESS.md)
 
@@ -16,7 +28,7 @@
 
 ## 现场手柄分工
 
-**用户已定，设计生效，玩法未改**　左下十字按用途分栏。左格只收远程武器（弓、火枪等）及忍印，右格只收近战武器（刀、枪、大太刀、锁链等）。枪指长枪。双手握刀也不能盖左格。右下留给面前的人、能对他做的事和相应按键。L1 防御，L2 远程武器瞄准，X 轻击，Y 重击。有交互时 A、B 用于交互，没有则 A 跳、B 闪避。旧版 Y 切镜、Y 选段、单键长短按分流和右下常驻架势盘只供对照。原型行为见[盘点](INVENTORY.md)。
+**用户已定，设计生效，玩法未改**　左下十字按用途分栏。左格只收远程武器（弓、火枪等）及忍印，右格只收近战武器（刀、枪、大太刀、锁链等）。枪指长枪。打刀固定双手，不能盖左格。卷三按近战槽、远程槽展示，不再选择单手、双手或副手。右下留给面前的人、能对他做的事和相应按键。L1 防御，L2 远程武器瞄准，X 轻击，Y 重击。有交互时 A、B 用于交互，没有则 A 跳、B 闪避。旧版 Y 切镜、Y 选段、单键长短按分流和右下常驻架势盘只供对照。原型行为见[盘点](INVENTORY.md)。
 
 **待复核的图稿处理**　右下动作出现才接管相应输入，移开或失去条件就收回。试排单项时 B 放弃当前关注，双项时 B 给第二句话。一次按下只认当时看到的一项，期间对象离开就中断，不补跳闪，不换人执行。紧急避让、短时失焦、隔人抢焦、举弓取消、锁敌旁有同伴、换架势和按住跨入对白都要做反例。敌袭中是否来得及主动脱离交互后再闪避仍未验。保留上下格和靠近近战位的架势小签为提案。不能把图稿当作实机输入证据。
 
