@@ -2,6 +2,72 @@
 
 ### 新会话从这里开始
 
+**玩法设计开工**　先查[已批 UI 及未验边界](design/atlas/README.md)、[按玩法查界面](design/PLAYER-EXPERIENCE.md#按玩法查界面)，再按专项图号看原图。经历与界面同号时写全出处。图录仅留本机，规则和交接在仓库内。
+
+**当前设计梳理**　[按玩法查界面](design/PLAYER-EXPERIENCE.md#按玩法查界面) · [查看原图](.local/ui-atlas/coverage30.html#play)。七段经历覆盖 U01–U18。建议先走查同时在身的修业和送药，从师傅告知所需时日到本人领评。跨任务提醒、复命核验和后续分支为提案，尚未实装或验收。
+
+**专项 07 · [时日、现场与远程瞄准](design/atlas/UI-07.md)**　[第三轮确认稿 3 张](.local/ui-atlas/ops07/batch.html#Z23.notes12) · [键鼠试演](.local/ui-atlas/ops07/index.html)。第三轮 23 张全部通过，含 Z23 歇息方式、Z02 自由歇息、Z22 头部命中红叉。已走查评定日期、血量恢复、中途来人和跨期提示。已查跨月休息、走近交谈、中止修业后重新开始、准星与命中、挡线、装填、原图切换、文字和附件。意见继承与新增待评状态已隔离复验。下次从 ops07/feedback/latest.json 核对当前图哈希与参考图。持镖手部镜头、手柄与真实场景未验。保留专项 05、06 未关闭项。不开发正式玩法、不改引擎、不发布。
+
+**[开局和同局换人定案](design/PLAYER-EXPERIENCE.md#从开卷到接手人物)**　选人后直接开始。查看人物信息时隐藏「选为主角」，点选后直接切换。取消开局环境设定、个人履历、独立伤病显示和换人页。受伤看血量，人生结算归结局。本轮只更新设计。后续核对普通查阅与主动换人的区别、接手后的第一步和所知范围。隐藏项的唤出方式待定。玩法开发、引擎修改与发布继续暂停。
+
+**[全游戏 18 组界面盘点](design/atlas/UI-FRAMEWORK.md#专项-06-后的全游戏界面盘点)**　[看图与检索](.local/ui-atlas/coverage30.html)。2 组缺完整流程，13 组待补分支，3 组先复核。撤回将内政人事、外交、设施办事和人物往来拆为专项 07–10 的建议。沿用通用对白及评定分派，后续按缺失的操作盘点界面。
+
+**专项 06 · [亲战 HUD](design/atlas/UI-06.md)**　[连续看 4 张](.local/ui-atlas/hud06/batch.html#H01) · [栅口试演](.local/ui-atlas/hud06/index.html)。[H04 通过记录](.local/ui-atlas/hud06/batch.html#H04.notes12)。按用户意见，左上身份随编成显示备号，栅口四图改为「二备队长」，H04 第二稿已复看通过，未扩大到其余三张。下一步核对运动遮挡、失去视野和多将交错。只做设计，玩法、引擎、发行暂停。
+
+**专项 05 · [出阵编成与论功行赏](design/atlas/UI-05.md)**　[通过稿 6 张](.local/ui-atlas/muster05/batch.html#J39.notes12) · [此前未决 3 张](.local/ui-atlas/muster05/batch.html#J13.earlier) · [全程 36 张](.local/ui-atlas/muster05/batch.html#J11) · [三场景试演](.local/ui-atlas/muster05/campaign.html#J39)。第十轮天下、庭院和临阵的统一任务栏已获用户通过，保留原回执。仅设计，未改玩法、引擎或发行。
+
+**专项 04 · 战场指挥界面已通过。** 12 月 30 日 10:28，W13 本轮三项复看通过，用户确认[野渡战场指挥界面](design/atlas/UI-04.md#战场指挥界面确认)收口。出阵配兵、收兵点名与论功行赏为后续建议，尚未单独定稿。保留原册历史批注，继续暂停玩法、引擎与发布。
+
+### 此前各轮过程记录（以页首确认范围为准）
+
+**专项 04 r26 · [亲领队名牌与个人视角](design/atlas/UI-04.md#亲领队名牌与个人视角)**　[单图复看](.local/ui-atlas/ford04/command/batch.html#W13.notes12) · [试演](.local/ui-atlas/ford04/preview.html#W13)。10:19:51 正式记录中 W13 队长意图通过，两条补充、一条新增。先核对两册正式记录、批注原图和复看版本。保留旧图补传，排除 test。继续只做设计，暂停玩法、引擎、发布。
+
+**专项 04 r25 · [队长意图与本人位置](design/atlas/UI-04.md#队长意图与本人位置)**　[单图复看](.local/ui-atlas/ford04/command/batch.html#W13.notes12) · [同场试演](.local/ui-atlas/ford04/preview.html#intent25)。W13 的 r24 时速和军令查询两项已过，10:05 前新增三条待复看。接续先核正式记录、批注原图及复看版本，排除 test 和旧图补传。写实战场是表现目标，当前仅设计试演，暂停玩法、引擎和发布。
+
+**专项 04 r24 · [左上时速与军令查询](design/atlas/UI-04.md#左上时速与军令查询)**　[只评 W13](.local/ui-atlas/ford04/command/batch.html#W13.notes12) · [试演](.local/ui-atlas/ford04/preview.html#W13)。09:50 两处批注已改，待复看。09:48 同步的七条意见另按原图归档，W28 参考图为旧图。下轮核对批注所指原图、通过版本和当前稿。继续只做设计。
+
+**专项 04 r23 · [战技精力与路线](design/atlas/UI-04.md#战技精力与路线)**　[三张改稿](.local/ui-atlas/ford04/command/batch.html#W13.notes12) · [长列表试演](.local/ui-atlas/ford04/preview.html#W35)。12 月 30 日 09:24 正式记录收到 3 条新建议、3 条复看通过、1 张参考图。先查 ford04/command/feedback 正式记录，排除 test。若接收器隔夜已停，用原「启动连续评阅.cmd」续传，再核对批注。只做设计，玩法、引擎和发布继续暂停。
+
+**专项 04 r22 · [战技下拉列表](design/atlas/UI-04.md#战技下拉列表)。** [试演长列表](.local/ui-atlas/ford04/preview.html#W35) · [单图评阅](.local/ui-atlas/ford04/command/batch.html#W35.flow21)。保留一级轮盘，二级环改为可滚动的单列战技。沿用原 24 步与已有批注。先核 command/feedback 正式文件，排除 test。继续只做设计，暂停玩法、引擎与发布。
+
+**专项 04 r21 · [从选队到发令](design/atlas/UI-04.md#从选队到发令)。** [连续评阅](.local/ui-atlas/ford04/command/batch.html#L89.flow21) · [本人试演](.local/ui-atlas/ford04/preview.html#L89) · [三兵种另例](.local/ui-atlas/ford04/preview.html#W34)。W01、W02、W04 已按原图三条意见修订，保留 24 条通过，共九条待复看。先核 command/feedback 正式文件，排除 test。仅本机 UI 设计，暂不接入正式玩法、引擎或发布。
+
+**专项 04 评阅方式更新。** [阵中发令](.local/ui-atlas/ford04/command/batch.html#W01.actions19)与[军议部署](.local/ui-atlas/ford04/batch.html)默认每次只看一张。只评当前稿，参考图原位切换、只读。保留 r19 画面和第十六版批注。继续使用单图评阅，勿恢复自动并排。
+
+**2026-12-29 · 专项 04 r19，[轮盘点令之后](design/atlas/UI-04.md#轮盘点令之后)。** [30 图连续对照](.local/ui-atlas/ford04/command/batch.html#W01.actions19) · [双队试摆](.local/ui-atlas/ford04/preview.html#L93) · [单队下令](.local/ui-atlas/ford04/preview.html#L90)。两套轮盘逐项实点，补齐选目标、队旁战技、传令及接令。盲审后区分展开与直接发令。第十六版沿用 24 条通过、四图六条待复看，新图待评。下次先核 command/feedback 正式批注，排除 test。仅设计试演，暂停正式玩法、引擎和发布。
+
+**2026-12-29 · 专项 04 r18，[矩形名牌与半透明轮盘](design/atlas/UI-04.md#矩形名牌与半透明轮盘)。** [展开前后](.local/ui-atlas/ford04/command/batch.html#L90.ring18) · [试演](.local/ui-atlas/ford04/preview.html#L89) · [连续复看](.local/ui-atlas/ford04/command/batch.html#L93.notes12)。L93 上次轮心意见已通过，原位半透明环为另加的一条。第十五版保留 24 条通过，四图六条待复看。下次先核 command/feedback 正式意见，排除 test。只做本机设计，正式玩法、引擎与发布暂停。
+
+**2026-12-29 · 专项 04 r17，[主将名牌作为轮心](design/atlas/UI-04.md#主将名牌作为轮心)。** [新版与原图](.local/ui-atlas/ford04/command/batch.html#L93.hub17) · [从点选开始](.local/ui-atlas/ford04/preview.html#L89) · [连续复看](.local/ui-atlas/ford04/command/batch.html#L93.notes12)。用户通过上一条轮盘建议后在 L93 另加一条，要求轮心显示前田利家。第十四版保留 23 条通过，四图六条待复看。先核 command/feedback 正式记录，排除 test。仍只做本机设计，正式玩法、引擎与发布暂停。
+
+**2026-12-29 · 专项 04 r16，[阵营识别与队旁发令](design/atlas/UI-04.md#阵营识别与队旁发令)。** [四图六条复看](.local/ui-atlas/ford04/command/batch.html#L93.notes12) · [轮盘与并排菜单对照](.local/ui-atlas/ford04/command/batch.html#L93.menu16) · [双选试演](.local/ui-atlas/ford04/preview.html#L93)。第十二版正式意见有 22 条通过。L44、L93、L95 共四条新意见与 L41 两条旧意见在第十三版待复看。配色与菜单形式待用户评阅。下次先查 command/feedback 最新正式记录和对应版本图，排除 test。仅设计，未改引擎、玩法或发布包。
+
+**2026-12-29 · 专项 04 r15，[主将与兵种图标](design/atlas/UI-04.md#主将与兵种图标)。** [六图对照](.local/ui-atlas/ford04/command/batch.html#L95.badges15) · [六队试演](.local/ui-atlas/ford04/preview.html#L95)。按用户最新要求，战场部队名牌显示主将名、头像、兵数、士气和兵种图标，取消文字兵种。第十二版批阅沿用原记录，20 条通过，L41 与 L93 各两条待复看。下次先核 command/feedback 正式意见和原图，排除 test。只做本机设计，正式玩法、引擎与发布暂停。
+
+**2026-12-29 · 专项 04 r14，[看兵种与直接发令](design/atlas/UI-04.md#看兵种与直接发令)。** [L93 两条新批注](.local/ui-atlas/ford04/command/batch.html#L93.notes12) · [六图](.local/ui-atlas/ford04/command/batch.html#L93.direct14) · [试演](.local/ui-atlas/ford04/preview.html#L93)。第十版正式批阅保留二十条通过，L41 两条及 L93 两条待复看。第十一版沿用原批阅与版本链。下次核 command/feedback 正式记录和原图，排除 test。仅设计，实机、引擎与发布继续暂停。
+
+**2026-12-29 · 专项 04 r13，[选中军团的轮廓](design/atlas/UI-04.md#选中军团的轮廓)。** [六图对照](.local/ui-atlas/ford04/command/batch.html#L93.rim13) · [试演](.local/ui-atlas/ford04/preview.html#L93)。按会话补充给战前和战中选队的可见实兵描边。原有二十条通过和 L41 两条待复看照旧。核对 command/feedback 正式记录和图稿指纹后继续。仅设计，未启用正式玩法、引擎或发布工作。
+
+**2026-12-29 · 专项 04 r12，[队旁发令](design/atlas/UI-04.md#队旁发令)。** [仅复看 L41 两条](.local/ui-atlas/ford04/command/batch.html#L41.notes12) · [七图](.local/ui-atlas/ford04/command/batch.html#L41.orders12) · [从未选队试起](.local/ui-atlas/ford04/preview.html#L89)。第八版正式批阅有二十条通过。第九版保留原决定，移除指挥画面专用缩放按钮，左侧仅头像，队旁操作。下一步先核 command/feedback 正式最新记录、历史与图稿指纹，排除 test。两条待复看，实机与玩家验收未做。正式玩法、引擎与发行继续暂停。
+
+**2026-12-29 · 专项 04 r11，[从远景直接调兵](design/atlas/UI-04.md#从远景直接调兵)。** [L41 连续复看](.local/ui-atlas/ford04/command/batch.html#L41.notes12) · [远近对照](.local/ui-atlas/ford04/command/batch.html#L41.orders11) · [操作](.local/ui-atlas/ford04/preview.html#L41)。第七版 L41 八处新增意见，连同上一条队情共九条待复看，保留十二条通过记录。先核对 command/feedback 最新正式记录与图稿指纹，排除 test。只改本地设计与文档。
+
+**2026-12-29 · 专项 04 r10，[查看敌我队伍](design/atlas/UI-04.md#查看敌我队伍)。** [L41 第十三条复看](.local/ui-atlas/ford04/command/batch.html#L41.notes12) · [连看十一图](.local/ui-atlas/ford04/command/batch.html#L41.orders10) · [前田拟令时查看双幡队](.local/ui-atlas/ford04/preview.html#L74)。第六版收到前十二条通过，新增一条要求己方与敌方均可看将领名、兵种、人数及士气。第七版保留原决定。数值、敌将和友将仅为试演样例。详见 command/feedback，排除 test。
+
+**2026-12-29 · 专项 04 r9，[移动与军团战技](design/atlas/UI-04.md#移动与军团战技)。** [L41 新增一条待复看](.local/ui-atlas/ford04/command/batch.html#L41.notes12) · [分组看图](.local/ui-atlas/ford04/command/batch.html#L41.orders9) · [骑兵试演](.local/ui-atlas/ford04/preview.html#L60)。第 6 版评阅保留原十一条通过意见。先核对 command/feedback 正式记录和版本。仅设计，未改玩法、引擎或发行。
+
+**2026-12-29 · 专项 04 r8，[高位自由落点与四种军令](design/atlas/UI-04.md#高位自由落点与四种军令)。** [L41 两条待复看](.local/ui-atlas/ford04/command/batch.html#L41.notes12) · [四令连看](.local/ui-atlas/ford04/command/batch.html#L41.orders8) · [试演](.local/ui-atlas/ford04/preview.html#L41)。先核对 command/feedback 的正式记录与版本。第 5 版保留九条已通过意见，L17、L19 已通过。仅设计，未改玩法、引擎或发行。
+
+**2026-12-29 · 专项 04 r7，[从护退路到林缘设伏](design/atlas/UI-04.md#从护退路到林缘设伏)。** [两图六条待复看](.local/ui-atlas/ford04/command/batch.html#L41.notes12) · [三种结果](.local/ui-atlas/ford04/command/batch.html#L41.orders7) · [试演](.local/ui-atlas/ford04/preview.html#L41)。先核对 command/feedback 正式记录与版本。第 4 版批阅沿用四条通过意见，设计未签收。正式玩法、引擎和发行继续暂停。
+
+**2026-12-29 · 专项 04 r6，[军令随目标变化](design/atlas/UI-04.md#军令随目标变化)。** [L19 两条待复看](.local/ui-atlas/ford04/command/batch.html#L19.notes12) · [新增 11 张](.local/ui-atlas/ford04/command/batch.html#L41.orders6) · [试演](.local/ui-atlas/ford04/preview.html#L19)。L17 两条及 L19 俯视、隐藏个人操作已通过。先核第 3 版 command/feedback 正式记录，排除 test。仅设计，正式玩法、引擎与发行暂停。
+
+**2026-12-29 · 专项 04 r5，L17 与 L19 的五条批注已改待复看。** [逐条对照](.local/ui-atlas/ford04/command/batch.html#L17.notes12) · [试演](.local/ui-atlas/ford04/preview.html#L17) · [反例与复验](design/atlas/UI-04.md#l17-与-l19-的五条批注)。信长身份显示大名，右上 Y 进入俯视，左侧选队，收起个人战斗控件。先核对 command/feedback 下最新版本与指纹，排除 test。仅设计，未签收，未改玩法、引擎或发行。
+
+**2026-12-29 · 专项 04 野渡，补齐现场向队长发令，待集中评阅。** [指挥试演](.local/ui-atlas/ford04/preview.html#L17) · [现场连续批阅](.local/ui-atlas/ford04/command/batch.html) · [交接与反例](design/atlas/UI-04.md#主将在阵中怎样调动队长)。新增 10 张主图和 14 张状态，三位独立盲读后修订。先看 L20 分赴两处、L25 请示、L27 支援与 L31 改令。两册分查 ford04/command/feedback 与 ford04/feedback，排除各自 test。仅 UI 设计，未获用户签收，正式玩法、引擎、发行继续暂停。
+
+**2026-12-29 · 专项 04 野渡，首轮待集中评阅。** [连续评阅](.local/ui-atlas/ford04/batch.html) · [试演](.local/ui-atlas/ford04/preview.html) · [反例与交接](design/atlas/UI-04.md)。U12、U14 同图，15 张主图与 17 张状态。先核 ford04 正式 feedback/latest.json、history.jsonl 和附件，排除 feedback/test。三人独立盲读与复核只针对样张。下轮先看 J03 分兵亲领、J07 前后阵和 L16 已发后另改，再核队将与足轻的去处。仅设计，未签收，未开发正式玩法、修改引擎或发行。下方保留旧交接。
+
 **2026-12-29 · 已归入玩家体验设计说明。** [已确认的界面与操作](design/PLAYER-EXPERIENCE.md#已确认的界面与操作) · [审批与待办](design/PLAYER-EXPERIENCE.md#审批与待办) · [本机只读图录](.local/ui-atlas/experience-20261229.html)。四批 199 张图稿，46 张与整图通过记录指纹相符。V02 与 O05 分开，卷二阶段稿与已批画面分开。下一对话按[军议与战场指挥交接](design/atlas/UI-FRAMEWORK.md#军议与战场指挥交接)做 U12、U14，先看[21 张参照](.local/ui-atlas/experience-20261229.html#war)。当前仅完成设计归档与任务交接，未启动新专项或玩法、引擎、发行改动。
 
 **通用界面第八轮已通过。** [设计基线](design/atlas/UI-FRAMEWORK.md#通用界面连续试演) · [图鉴](.local/ui-atlas/reuse04/index.html) · [势力图](.local/ui-atlas/reuse04/preview.html#V03) · [全游戏缺口](design/atlas/UI-FRAMEWORK.md#三卷逐组核对)。八张主图均通过。正式记录共 34 条，27 条通过，7 条撤下或回用。第八轮 V03 三处精简已定，保留同图缩放、分支开合、头像和家纹，勿重送。仅确认视觉与交互设计，未改玩法、引擎和发行。建议下一步合看 U12 战前部署与 U14 战中调兵，在同一渡口试多队摆阵和取消，再排 U15 亲战选目标。新专项尚未启动。以下为历史记录。
@@ -84,13 +150,13 @@
 
 后续实机对照从普通游玩入口关掉调试信息，核对信忠获报与调兵、元康胜后闻变、家康在堺收到消息时能看见谁、能否改变行动、谁会回应。先看现场，再查 `src/web/sim/chronicle/scenarios.mjs` 的人物目标、初始传闻及 `runtime.mjs` 的消息到达。仍缺本作同一起点不同决定、未获报者视角与中断恢复的画面证据。后文各专项原有未验项继续保留。
 
-## 当前工作范围　2026-12-29　玩家体验设计归档与军议交接
+## 当前工作范围　2026-12-30　UI 设计归档与玩法设计交接
 
-**当前目标**　[玩家体验设计说明](design/PLAYER-EXPERIENCE.md#已确认的界面与操作)已汇总三卷和通用界面的通过稿。卷三七类装备与通用界面八张主图按已批设计复用。
+**当前目标**　[专项 07](design/atlas/UI-07.md)第三轮全部通过。当前按玩家决定关联玩法、图号和下一处可见的后果。保留[专项 05 出阵编成与论功行赏](design/atlas/UI-05.md)第十稿统一任务栏已通过。亲战 HUD 已有栅口四图，H04 通过。U01–U18 按玩家经历盘点，办事话题优先复用通用对白。已核对 J03、J04 的拆队任将与 K14 的战后处境，沿用[野渡战场指挥](design/atlas/UI-04.md#战场指挥界面确认)。[玩家体验设计说明](design/PLAYER-EXPERIENCE.md#已确认的界面与操作)已汇总三卷和通用界面的通过稿。卷三七类装备与通用界面八张主图按已批设计复用。
 
 **暂停范围**　界面专项仅做设计、图稿、交互试演和评阅。玩法、引擎与发布不在本次交接范围。
 
-**未关闭与下一步**　新对话从[军议与战场指挥交接](design/atlas/UI-FRAMEWORK.md#军议与战场指挥交接)接续 U12、U14。保留[卷一开局、环境、对白和主命](design/atlas/UI-01.md#第十八轮后按原任务复盘)、[卷二阶段稿](design/atlas/UI-02.md)和[战斗审计](COMBAT-AUDIT.md)。各卷验收独立。
+**未关闭与下一步**　下轮从同一人、同一日、同一份药开始，走先送药、先练满、半途中止，再换守备与授命人复核。其他缺口见[最新盘点](design/atlas/UI-FRAMEWORK.md#专项-06-后的全游戏界面盘点)。已核对 muster05 第十轮正式回执及对话通过范围。J13、J18、J19 旧意见单列。个人现场用静帧，战果预设。传令失联、援军回报、真实战损及后续自由行军仍待设计。保留[专项 04 交接](design/atlas/UI-04.md#交接与复验)及原有野渡试演。
 
 ### 卷一当时的工作范围（历史）
 

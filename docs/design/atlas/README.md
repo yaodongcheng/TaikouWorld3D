@@ -1,6 +1,17 @@
 # 太阁世界 · 玩家体验图谱
 
-**已确认的玩家体验设计**　[设计说明](../PLAYER-EXPERIENCE.md#已确认的界面与操作) · [46 张通过稿](../../.local/ui-atlas/experience-20261229.html) · [199 张在册画面](../../.local/ui-atlas/experience-20261229.html#all) · [待复看与待定](../../.local/ui-atlas/experience-20261229.html#hold) · [军议与战场指挥交接](UI-FRAMEWORK.md#军议与战场指挥交接)。正文保留在仓库，批阅原件与图录仅留本机。
+**玩法设计先读**　[从玩家决定查已批界面](../PLAYER-EXPERIENCE.md#按玩法查界面) · [按组查缺口](UI-FRAMEWORK.md#专项-06-后的全游戏界面盘点)。仓库保留定案、图号、反例和待验边界。原图、交互试演及批注在本机 docs/.local/ui-atlas。无本机附件时仍可查正文，不能据此声称已看过原图。
+
+| 专项 | 进入下一轮的依据 | 尚未覆盖 |
+|---|---|---|
+| [04 野渡指挥](UI-04.md#战场指挥界面确认) | 第 26 轮后战场指挥界面确认。选整队，给直属队长下令，按兵种展开战技 | 战前部署的全部分支、实际传令与执行 |
+| [05 出阵与论功](UI-05.md#第十轮统一任务栏) | 天下、庭院和临阵共用右上任务栏。队长收到改令直接换目标，足轻随旗 | J13、J18、J19 单列，败战与争功仍需设计 |
+| [06 亲战 HUD](UI-06.md) | H04 二备队长已通过，备号跟阵前编成 | H01–H03 不作整图通过处理 |
+| [07 时日、现场与瞄准](UI-07.md#第三轮改动与反例) | Z01–Z23 全部通过。歇息三选、中止修业、持续救援、远程反馈按本册沿用 | 演示历法、恢复速度和伤害未定，不作为数值依据 |
+
+**[专项 07 时日、现场与远程瞄准](UI-07.md)**　[第三轮确认稿](../../.local/ui-atlas/ops07/batch.html#Z23.notes12) · [分段试演](../../.local/ui-atlas/ops07/index.html)。23 张全部通过。[玩法与界面联系](../PLAYER-EXPERIENCE.md#按玩法查界面) · [按玩家决定看图](../../.local/ui-atlas/coverage30.html#play)。
+
+**已确认的玩家体验设计**　[设计说明](../PLAYER-EXPERIENCE.md#已确认的界面与操作) · [前四批 46 张通过稿](../../.local/ui-atlas/experience-20261229.html) · [199 张在册画面](../../.local/ui-atlas/experience-20261229.html#all) · [待复看与待定](../../.local/ui-atlas/experience-20261229.html#hold) · [军议与战场指挥交接](UI-FRAMEWORK.md#军议与战场指挥交接)。正文保留在仓库，批阅原件与图录仅留本机。
 
 **通用界面第八轮已通过**　[试用精简后的势力图](../../.local/ui-atlas/reuse04/preview.html#V03) · [批阅记录](../../.local/ui-atlas/reuse04/第八轮复看.html) · [逐条核对](../../.local/ui-atlas/reuse04/changes.html) · [图鉴与试演](../../.local/ui-atlas/reuse04/index.html) · [大势力查人](UI-FRAMEWORK.md#大势力怎样查人)。
 
