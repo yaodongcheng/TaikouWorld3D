@@ -286,7 +286,7 @@
 
 ## 首轮实时实现与对照（历史画面）
 
-[战前营地](evidence-03/camp.jpg) · [向导交互](evidence-03/talk.jpg) · [行商买药](evidence-03/trade.jpg) · [斜俯营地](evidence-03/camp-top.jpg) · [跳跃](evidence-03/jump.jpg) · [装备页](evidence-03/equipment.jpg) · [按键表](evidence-03/keys.jpg) · [败北](evidence-03/defeat.jpg)
+[战前营地](evidence-03/camp.jpg) · [向导交互](evidence-03/talk.jpg) · [旧原型交易示意](evidence-03/trade.jpg) · [斜俯营地](evidence-03/camp-top.jpg) · [跳跃](evidence-03/jump.jpg) · [装备页](evidence-03/equipment.jpg) · [按键表](evidence-03/keys.jpg) · [败北](evidence-03/defeat.jpg)
 
 下列图片均为 1920 × 1080。左列采用上一轮交互稿，右列为离线 Chrome 实时渲染。时间点不同，水龙弹右图已开始施放，药品数包括买入和开箱所得。交互稿用于比对布局，最终美术仍待评审。
 
