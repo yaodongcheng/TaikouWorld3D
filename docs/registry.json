@@ -164,6 +164,7 @@
       "处理":"沿用内容锁、选段器、角色装配和 Astra 动画。兵器网格走 weapon-mesh 的显式接口，区分精英、整军与动态弓弦。核对原始编号、挂点、变体、根位移及用途。",
       "验收":"同角色跨地图、现场和战斗逐一比对持物、骨架、选段和缺件报错。只读原库，受限素材不得出包发布。",
       "补充":{
+        "docs": "CHARACTER-ASSEMBLY-LESSONS.md",
         "docs/design": "ASTRA-ANIMATION-HANDOFF.md",
         "tools": "check-motion-source.py combat-loader.mjs dojo-groups.mjs register-resources.mjs world-motion.mjs career_traveller.py",
         "tests": "world_cast.py",
