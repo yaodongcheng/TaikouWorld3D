@@ -135,14 +135,17 @@ try:
   finally:
    c('Input.dispatchKeyEvent',type='keyUp',key=k,code='Key'+k.upper())
    mark(['松开 '+k,ev("taikouInspect.current()")])
+ turnX=260
  def turn():
-  mark("拖动镜头回身")
-  c('Input.dispatchMouseEvent',type='mouseMoved',x=260,y=360)
-  c('Input.dispatchMouseEvent',type='mousePressed',x=260,y=360,button='left',buttons=1,clickCount=1)
+  global turnX
+  mark("移动鼠标回身")
+  c('Input.dispatchMouseEvent',type='mouseMoved',x=turnX,y=360)
+  delta=628 if turnX==260 else -628
   for x in range(1,21):
-   c('Input.dispatchMouseEvent',type='mouseMoved',x=260+round(628*x/20),y=360,button='left',buttons=1)
+   c('Input.dispatchMouseEvent',type='mouseMoved',x=turnX+round(delta*x/20),y=360)
    time.sleep(.036)
-  c('Input.dispatchMouseEvent',type='mouseReleased',x=888,y=360,button='left',clickCount=1)
+  turnX+=delta
+  time.sleep(.22)
  def ready():
   phase('free')
   wait_for("!!document.querySelector('.actions button')",65 if city else 18)
@@ -174,7 +177,7 @@ try:
   ev("""(()=>{window.samples=[];window.shots=[]
    function sample(){
     const {lift,roll,cut,sprint,motion}=taikouInspect.action()
-    window.samples.push([performance.now(),lift,roll,cut,sprint,motion?.base,motion?.frame])
+    window.samples.push([performance.now(),lift,roll,cut,sprint,motion?.base,motion?.frame,motion?.recovery])
     window.shots.push([performance.now(),taikouInspect.shot()])
     requestAnimationFrame(sample)
    }
@@ -206,9 +209,26 @@ try:
   blocked=action('gatehold',.8)
   mouse('left',False,780)
   assert blocked['blocked'] and action('gatelet',.4)['arrows']==blocked['arrows']
+  mark(['弓瞄准时捕获',ev('!!document.pointerLockElement')])
   point(585);time.sleep(.25);press('AltLeft',False)
   talk(10,11)
   phase('free')
+  assert not ev('!!document.pointerLockElement')
+  point(585);time.sleep(.25)
+  startView=ev('shots.length')
+  before=ev('taikouInspect.shot().rotation')
+  point(760);time.sleep(.35)
+  turned=ev('taikouInspect.shot().rotation')
+  action('look-right')
+  point(585);time.sleep(.35)
+  back=ev('taikouInspect.shot().rotation')
+  mark(['空手移动鼠标，向右再回正',before,turned,back])
+  def separation(a,b):return 1-abs(sum(x*y for x,y in zip(a,b)))
+  assert separation(before,turned)>.04 and separation(back,before)<.001
+  track=ev('shots.slice(%d).map(([t,s])=>[t,s.rotation])'%startView)
+  mark(['鼠标转镜轨迹',track])
+  assert len(set(tuple(r) for t,r in track))>=5
+  assert not ev('taikouInspect.action().armed')
   press('ShiftRight',True)
   stationary=action('stationary',.35)
   press('ShiftRight',False)
@@ -226,13 +246,52 @@ try:
    assert any(row[5]=='jump/rise' for row in trace) and any(row[5]=='jump/fall' for row in trace)
   jump('running-jump')
   wait_for('taikouInspect.action().sprint',5)
-  wait_for('taikouInspect.current().person.y>=39',25)
+  movingChain='--running-chain' in sys.argv
+  wait_for('taikouInspect.current().person.y>='+('31' if movingChain else '39'),25)
   press('ShiftLeft',False);press('w',False);action('stop',.6)
   jump('jump')
   assert action('land',.68)['lift']==0
   click();action('draw',.14);sword=action('sword',.8)
   assert sword['armed'] and not sword['cut']
-  click();action('cut',.22);click();action('chain',.36);time.sleep(1.2)
+  mark(['持刀鼠标捕获',ev('!!document.pointerLockElement')])
+  point(585);time.sleep(.2)
+  armedForward=ev('taikouInspect.shot().rotation')
+  point(680);time.sleep(.25)
+  armedRight=ev('taikouInspect.shot().rotation')
+  point(585);time.sleep(.25)
+  assert separation(armedForward,armedRight)>.01 and separation(armedForward,ev('taikouInspect.shot().rotation'))<.001
+  def combo(movingChain,prefix):
+   startIndex=ev('samples.length')
+   click()
+   # Use render-time reads for the input window, not a round trip for a still.
+   for ident,edge in [(2100,16),(2110,14),(2120,18)]:
+    deadline=time.time()+3
+    while time.time()<deadline:
+     if ev("taikouInspect.action().cut===%d && taikouInspect.action().frame>=%d"%(ident,edge)):break
+     time.sleep(.012)
+    else: raise Exception(['missed combo',ident,ev('taikouInspect.action()')])
+    click()
+   wait_for('taikouInspect.action().cut===2130',3)
+   if movingChain:
+    press('w',True);press('ShiftLeft',True)
+   action(prefix+'chain',.12 if movingChain else .32)
+   wait_for('samples.slice(%d).some(v=>v[7]?.id===2130)'%startIndex,3)
+   action(prefix+'recover',.03)
+   time.sleep(.6)
+   if movingChain:
+    press('ShiftLeft',False);press('w',False);time.sleep(.35)
+   trace=ev('samples.slice(%d)'%startIndex)
+   mark([prefix+'四连击收势',trace])
+   assert {2100,2110,2120,2130}<={v[3] for v in trace}
+   assert trace[-1][5]=='ground/idle' and not trace[-1][7]
+   expected='ground/run' if movingChain else 'ground/idle'
+   assert any(v[5]==expected and v[7] and v[7]['id']==2130 for v in trace)
+   assert len({v[7]['frame'] for v in trace if v[7] and v[7]['id']==2130})>=4
+  combo(False,'')
+  if movingChain:
+   wait_for('taikouInspect.current().person.stamina>=99',8)
+   combo(True,'run-')
+  time.sleep(1.5)
   click('right');action('heavy',.19);time.sleep(1.35)
   press('q',True);assert action('guard',.55)['guard'];press('q',False);time.sleep(.2)
   press('d',True)

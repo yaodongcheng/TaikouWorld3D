@@ -4,6 +4,8 @@ import {fieldWeapon} from '../sim/actors.mjs'
 import {createLimbIK,mixPose,samplePose} from '@astra/engine/animation'
 
 const upper=Float32Array.from({length:56},(_,i)=>+(i>=8&&i!==22&&i!==23))
+const pelvis=Float32Array.from(upper,(_,i)=>+(i<2))
+const lower=Float32Array.from(upper,(x,i)=>1-x-pelvis[i])
 const aimMask=Float32Array.from(upper,(x,i)=>i<2?1:x)
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
 const up=vec(0,1,0)
@@ -75,7 +77,8 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
     if(bearer!==mesh){mesh.add(gear);bearer=mesh;visible=false}
     gear.visible=true
     const {aim,sheathe,charge,raise,recoil,guard,cut}=state
-    const {base,weapon,frame,baseWeight,weaponWeight}=state.motion
+    const {base,weapon,frame,baseWeight,weaponWeight,recovery}=state.motion
+    let support=cut||guard?1:0
     const lowering=state.motion.lowering&&weaponWeight<.65
     const armed=state.armed&&!lowering
     const draw=state.draw||(!lowering&&state.motion.redraw)
@@ -83,6 +86,17 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
     else if(base==='ground/run'||base==='ground/jog'){
       const gait=clips[base==='ground/run'?10:20]
       samplePose(pose,gait.data,gait.n,travel*60/strideSpeed(gait),true)
+    }
+    if(recovery){
+      const clip=clips[recovery.id]
+      const {ticks}=recovery
+      samplePose(layer,clip.data,clip.n,Math.min(clip.n-1,recovery.frame))
+      // Root travel was stripped in fieldProfile. The feet take the weight
+      // first while the striking hand finishes its arc.
+      support=1-T.MathUtils.smoothstep(ticks,8,32)
+      mixPose(pose,pose,layer,1-T.MathUtils.smoothstep(recovery.feet,0,1),lower)
+      mixPose(pose,pose,layer,1-T.MathUtils.smoothstep(ticks,2,22),pelvis)
+      mixPose(pose,pose,layer,support,upper)
     }
     if(frame!==null){
       const clip=clips[150]
@@ -115,7 +129,7 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
     }
     if(visible){
       if(base!==previousBase||weapon!==previousWeapon)from.set(last)
-      const weight=base.startsWith('combat/')?baseWeight:Math.min(baseWeight,weaponWeight)
+      const weight=recovery?1:base.startsWith('combat/')?baseWeight:Math.min(baseWeight,weaponWeight)
       if(weight<1)mixPose(pose,from,pose,weight)
     }
     previousBase=base;previousWeapon=weapon
@@ -145,8 +159,8 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
       if(draw||sheathe){
         sword.updateMatrix()
         grasp(pose,writer,1,sword.matrix,T.MathUtils.smoothstep(t,0,.13))
-      }else if(cut||guard)grasp(pose,writer,0,wrist,1)
-      if(draw||sheathe||cut||guard)writer.write(mesh.skeleton.boneMatrices,0,pose)
+      }else if(support)grasp(pose,writer,0,wrist,support)
+      if(draw||sheathe||support)writer.write(mesh.skeleton.boneMatrices,0,pose)
     }
     last.set(pose);visible=true
     // Three skips a subtree only for literal false. Keep the two strings,

@@ -4,6 +4,24 @@ import {jumpCost,jumpTicks,jumpLift} from '../../combat/swordplay.mjs'
 import {fieldMotion,gatherTicks,landTicks} from './field-motion.mjs'
 import {drain} from '../../combat/exchange.mjs'
 
+// Accumulate browser deltas once. Small adjustments stay direct. Spread
+// a large coalesced mouse event over several renders without losing angle.
+export function mouseLook(){
+  let x=0,y=0
+  return {
+    move(dx,dy){x+=dx*.005;y+=dy*.004},
+    clear(){x=y=0},
+    step(dt,look){
+      const length=Math.hypot(x,y)
+      if(!length||dt<=0)return
+      const blend=1-Math.exp(-Math.min(.03,dt)/.045)
+      const weight=Math.min(1,blend+Math.min(dt,.03)*1.6/length)
+      look(x*weight,y*weight)
+      x*=1-weight;y*=1-weight
+    }
+  }
+}
+
 // Measure the physical press, including when both edges arrive between frames.
 export function shiftGesture(){
   let since=null
@@ -136,11 +154,12 @@ export function fieldControl(combat){
       if((aim||attack||heavy||block||roll)&&!p.cut&&!p.roll)p.dir=Math.PI-heading
       // After a burst, keep the normal running gait until the player
       // releases the command. Stamina recovery must not pulse the speed.
-      const free=!airborne&&!aim&&!draw&&!sheathe&&!p.cut&&!block&&!roll&&!p.roll
+      const committed=p.cut&&p.cut.frame<p.cut.link
+      const free=!airborne&&!aim&&!draw&&!sheathe&&!committed&&!block&&!roll&&!p.roll
       const fast=free&&sprint&&!winded
       const ramp=free?(sprint?1:input.runUp??0):0
       const pace=fast?4.7+1.9*Math.min(1,p.stamina/6):aim?1.45:2.65+2.05*ramp
-      const scale=airborne?0:p.cut||block||roll?1:pace/(fast?6.6:4.7)
+      const scale=airborne?0:committed||block||roll?1:pace/(fast?6.6:4.7)
       const [x,y]=roll&&dir?dir:[dx,dy]
       melee(bout,{x:x*scale,y:y*scale,sprint:fast,roll,attack,heavy,tap:attack||heavy,
         guard:block&&!draw,stance:2000},tick,sampler)

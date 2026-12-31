@@ -1,7 +1,7 @@
 import {createAudioMixer} from '@astra/engine/audio'
 import {mountField} from 'dojo-field'
 import {bowSight} from '../shared/bow-sight.mjs'
-import {shiftGesture} from './field-control.mjs'
+import {shiftGesture,mouseLook} from './field-control.mjs'
 import {fieldActions} from '../shared/field-actions.mjs'
 import {firstVolume} from './book.mjs'
 import {experience} from './experience.mjs'
@@ -64,7 +64,7 @@ const slot=data.kiyosu?'taikou-life-kiyosu-01':'taikou-life-01'
 let saved
 try{saved=JSON.parse(localStorage.getItem(slot))}catch{}
 let developer=false,game,scene,loading=false,last=0,previous='',lastSave=0
-const shift=shiftGesture()
+const shift=shiftGesture(),mouse=mouseLook()
 const keys=new Set(),sample=createGamepadReader()
 const prepare=Promise.all([townScene(canvas,data),roads(data.roads)])
 const date=()=>game.now>=86400?'三月初一':'二月三十'
@@ -145,7 +145,10 @@ function display(){
   const offer=game.context
   const sig=[p,s.line,s.focus,a.id,game.place,offer?.id,game.guide?.title,date(),Math.floor(game.now/3600)].join('-')
   if(sig===previous)return
-  if(field.dataset.mode!==p){keys.clear();shift.clear();press=null}
+  if(field.dataset.mode!==p){
+    keys.clear();shift.clear();press=null;anchor=null;mouse.clear();cursor=false
+    if(p!=='free')releaseMouse()
+  }
   previous=sig;field.dataset.mode=p;marker=null;shown=offer;updateKeycap=null
   field.replaceChildren();gear.hidden=true
   if(['free','rest','sleep','awake'].includes(p)){
@@ -175,7 +178,7 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
   display()
   Object.defineProperty(window,'taikouInspect',{value:Object.freeze({
     shot:scene.shot,wind:scene.breeze.set,windAt:(east,north,height)=>scene.breeze.wind([east,height,-north]),
-    action:()=>({...scene.control.state(),blocked:scene.gear.blocked}),current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;keys.clear();shift.clear();press=null;display()};return ok}
+    action:()=>({...scene.control.state(),blocked:scene.gear.blocked}),current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;keys.clear();shift.clear();press=null;anchor=null;mouse.clear();display()};return ok}
   })})
 })
 function send(action,id){
@@ -194,6 +197,11 @@ addEventListener('keydown',event=>{
   if(event.target.closest('.quest')&&event.key==='Enter')return
   keys.add(event.code)
   if(game?.area.phase==='free'&&!loading){
+    if(event.code==='Escape'){
+      cursor=true;anchor=null;mouse.clear();releaseMouse()
+    }else if(cursor&&['KeyW','KeyA','KeyS','KeyD','AltLeft','AltRight'].includes(event.code)){
+      captureMouse()
+    }
     if(event.code==='ShiftLeft'||event.code==='ShiftRight'){
       shift.down(event.timeStamp);return
     }
@@ -219,39 +227,67 @@ addEventListener('keyup',e=>{
     e.preventDefault();scene.control.command('lower')
   }
 })
-addEventListener('blur',()=>{keys.clear();shift.clear();scene?.control.command('cancel');press=null})
+addEventListener('blur',()=>{
+  keys.clear();shift.clear();scene?.control.command('cancel');press=null;anchor=null;mouse.clear();releaseMouse()
+})
 addEventListener('pagehide',checkpoint)
 addEventListener('contextmenu',e=>{e.preventDefault();if(game?.area.phase!=='free')send('back')})
 addEventListener('pointerdown',()=>hint(null),true)
 addEventListener('pointermove',e=>{if(e.movementX||e.movementY)hint(null)})
-let press=null
+let press=null,anchor=null,cursor=false
+function releaseMouse(){
+  if(document.pointerLockElement===canvas)document.exitPointerLock()
+}
+function captureMouse(){
+  cursor=false
+  if(document.pointerLockElement)return
+  // Some embedded browsers deny pointer lock. Keep ordinary mouse look live.
+  try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
+}
+document.addEventListener('pointerlockchange',()=>{
+  anchor=null
+  if(game?.area.phase!=='free'||document.hidden){releaseMouse();return}
+  cursor=document.pointerLockElement!==canvas
+  if(cursor)mouse.clear()
+})
+canvas.onmouseleave=()=>{anchor=null}
+canvas.onmousemove=e=>{
+  if(game?.area.phase!=='free'||loading||cursor)return
+  const locked=document.pointerLockElement===canvas
+  const x=locked?e.movementX:anchor?e.clientX-anchor.x:0
+  const y=locked?e.movementY:anchor?e.clientY-anchor.y:0
+  anchor={x:e.clientX,y:e.clientY}
+  if(x||y)mouse.move(x,y)
+}
 canvas.onpointerdown=e=>{
   if(!game||loading)return
+  const free=game.area.phase==='free'
+  if(free&&e.pointerType==='mouse'&&(e.button===0||e.button===2))captureMouse()
   if(e.button===2){
-    if(game.area.phase==='free')scene.control.command(aimInput()?'zoom':'heavy')
+    if(free)scene.control.command(aimInput()?'zoom':'heavy')
     return
   }
   if(e.button!==0)return
-  canvas.setPointerCapture(e.pointerId)
-  press={time:performance.now(),x:e.clientX,y:e.clientY,phase:game.area.phase,aim:game.area.phase==='free'&&!!aimInput()}
+  if(e.pointerType!=='mouse'||!free)canvas.setPointerCapture(e.pointerId)
+  press={x:e.clientX,y:e.clientY,phase:game.area.phase,aim:free&&!!aimInput()}
   if(press.aim)scene.control.command('nock')
+  else if(free&&e.pointerType==='mouse')scene.control.command('down')
 }
 canvas.onpointermove=e=>{
-  if(game?.area.phase!=='free')return
-  if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>5)press.drag=true
-  if(scene.control.aiming||press?.drag||e.buttons===4)scene.look(e.movementX*.005,e.movementY*.004)
+  if(e.pointerType==='mouse'||game?.area.phase!=='free'||!press)return
+  if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>5)press.drag=true
+  if(press.drag)scene.look(e.movementX*.005,e.movementY*.004)
 }
-canvas.onpointerup=e=>{
+addEventListener('pointerup',e=>{
   if(e.button!==0||!press)return
   const start=press
   press=null
   if(start.phase!==game.area.phase)return
   if(start.aim)scene.control.command('up')
-  else if(!start.drag&&!start.sent){
-    if(start.phase==='free')scene.control.command('down')
-    else if(!game.area.text?.choices.length)send('ok')
-  }
-}
+  else if(start.phase!=='free'){
+    if(!game.area.text?.choices.length)send('ok')
+  }else if(e.pointerType!=='mouse'&&!start.drag)scene.control.command('down')
+})
 canvas.onpointercancel=()=>{press=null;scene?.control.command('cancel')}
 canvas.onwheel=e=>{if(game?.area.phase==='free')scene.zoom(Math.exp(Math.sign(e.deltaY)*.08))}
 let held,padKeys=[]
@@ -266,11 +302,6 @@ async function frame(t){
   const pad=device?.buttons.map(b=>b.pressed)??[]
   const free=game?.area.phase==='free'&&!loading
   if(free){
-    // Let a drag start before treating a held primary button as a single strike.
-    if(press&&!press.aim&&!press.drag&&!press.sent&&press.phase==='free'&&t-press.time>=95){
-      press.sent=true
-      scene.control.command('down')
-    }
     const edge=i=>pad[i]&&!padKeys[i]
     const command=scene.control.command
     if(disconnected)command('cancel')
@@ -286,7 +317,10 @@ async function frame(t){
   held=button;padKeys=pad
   if(game&&!loading){
     const axes=device?.axes||[],[x,y]=radialStick(axes[0],axes[1]),[u,v]=radialStick(axes[2],axes[3])
-    if(game.area.phase==='free')scene.look(u*dt*2.7,v*dt*2.3)
+    if(free){
+      mouse.step(dt,scene.look)
+      scene.look(u*dt*2.7,v*dt*2.3)
+    }
     const [dx,dy]=scene.move(x+keys.has('KeyD')-keys.has('KeyA'),-y+keys.has('KeyW')-keys.has('KeyS'))
     game.tick(dt,dx,dy,{sprint:shift.sprint(t)||pad[10],runUp:shift.ramp(t),
       guard:keys.has('KeyQ')||keys.has('Tab')||pad[4],heading:scene.heading,shoot:scene.gear.fire})

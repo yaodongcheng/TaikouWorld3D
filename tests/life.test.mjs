@@ -206,7 +206,7 @@ test('清洲桥市用原城通行和地面，利家自行返桥，主控与读�
   assert.equal(restored.context.subject,'前田利家')
 })
 
-import {fieldControl,shiftGesture} from '../src/web/life/field-control.mjs'
+import {fieldControl,shiftGesture,mouseLook} from '../src/web/life/field-control.mjs'
 
 function field(){
   const p={id:'traveller',x:0,y:0,heading:Math.PI,stamina:100,hp:3}
@@ -289,6 +289,57 @@ test('瞄准、切景、挡线与取消不耗箭，松手成功只扣本人一�
   assert.equal(control.state().arrows,n-1)
 })
 
+test('鼠标微调立即响应，合并大位移平滑回正，不跨对话残留',()=>{
+  for(const hz of [30,60,120]){
+    const mouse=mouseLook(),frames=[]
+    const step=()=>mouse.step(1/hz,(x,y)=>frames.push([x,y]))
+    mouse.move(1,-1);step()
+    assert.deepEqual(frames.pop(),[.005,-.004])
+    mouse.move(70,-10);mouse.move(105,60)
+    for(let i=0;i<hz;i++)step()
+    assert.ok(frames.length>=3&&frames[0][0]<.5)
+    assert.ok(Math.abs(frames.reduce((s,p)=>s+p[0],0)-.875)<1e-8)
+    assert.ok(Math.abs(frames.reduce((s,p)=>s+p[1],0)-.2)<1e-8)
+    mouse.move(-175,-50);mouse.clear()
+    mouse.step(1/hz,()=>assert.fail('对话后不允许补转'))
+  }
+})
+test('第四刀后原片继续，站立、步行和疾跑在同一拍接管，收势不锁输入',()=>{
+  for(const [base,y,sprint] of [['ground/idle',0,false],['ground/walk',1,false],['ground/run',1,true]]){
+    const {p,advance,press}=field()
+    press('down');advance(35)
+    press('down')
+    for(const [id,link] of [[2100,34],[2110,32],[2120,36],[2130,48]]){
+      assert.equal(advance(link-4).cut,id)
+      if(id!==2130)press('down')
+      const end=advance(4)
+      assert.equal(end.frame,link)
+      assert.equal(end.motion.recovery,null)
+    }
+    const origin=p.y
+    const first=advance(1,{sprint},0,y)
+    assert.equal(first.cut,0)
+    assert.equal(first.motion.base,base)
+    assert.equal(first.motion.recovery.id,2130)
+    assert.equal(first.motion.recovery.frame,49)
+    assert.ok(Math.abs(first.motion.recovery.feet-1/(y?14:22))<1e-9)
+    assert.ok(Math.abs((p.y-origin)*60-(sprint?6.6:y*2.65))<1e-6)
+    assert.equal(advance(15,{sprint},0,y).motion.recovery.frame,64)
+    assert.equal(advance(16,{sprint},0,y).motion.recovery,null)
+  }
+})
+test('收势期间立刻攻击、防御、闪避、跳跃、开弓或换人均退出旧刀轨迹',()=>{
+  for(const key of ['down','guard','evade','jump','aim','take']){
+    const {p,control,advance,press}=field()
+    press('down');advance(35);press('down')
+    assert.equal(advance(37).motion.recovery.id,2100)
+    if(key==='take')control.bind({...p,id:'other'})
+    else if(key!=='guard')press(key)
+    const s=key==='take'?control.state():advance(1,{guard:key==='guard'})
+    assert.equal(s.motion.recovery,null)
+    if(key!=='take')assert.ok(s[{down:'cut',guard:'guard',evade:'roll',jump:'jump',aim:'aim'}[key]])
+  }
+})
 test('按住跑动耗尽后保持常跑，松开再按可重新疾跑',()=>{
   const {p,advance}=field()
   const input={sprint:true}

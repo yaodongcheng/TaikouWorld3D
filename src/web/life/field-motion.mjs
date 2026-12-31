@@ -54,9 +54,18 @@ function jumpSample(s){
 }
 export function fieldMotion(){
   const base=locomotion(),arms=weapon()
-  let aiming=false,redraw=0
+  let aiming=false,redraw=0,tail=null
   return (dt,s)=>{
     const b=base(dt,s),w=arms(dt,s)
+    // The link frame ends attack authority, not the authored movement.
+    // Continue only the visual track from the last committed sample.
+    if(s.cut)tail={id:s.cut,frame:s.frame,ticks:0,feet:0}
+    else if(w.state!=='blade/ready'||!b.state.startsWith('ground/'))tail=null
+    else if(tail){
+      const ticks=tail.ticks+dt*60
+      const feet=tail.feet+dt/(s.moving?14/60:22/60)
+      tail=ticks>=32?null:{id:tail.id,frame:tail.frame+dt*60,ticks,feet}
+    }
     // An already armed player can act immediately. While uninterrupted,
     // follow the existing draw track as the bow leaves the support hand.
     if(w.state!=='blade/ready'||s.cut||s.guard||s.roll||s.jump)redraw=0
@@ -64,6 +73,7 @@ export function fieldMotion(){
     else if(redraw&&w.weight>=.65)redraw=Math.max(0,redraw-dt*90)
     aiming=s.aim
     return {base:b.state,weapon:w.state,baseWeight:b.weight,weaponWeight:w.weight,redraw,
+      recovery:s.cut?null:tail,
       renocking:w.state==='bow/raise'&&w.previous?.state==='bow/release',
       lowering:!!w.previous?.state.startsWith('bow/')&&!s.aim&&!s.cut&&!s.roll&&!s.jump&&
         !s.draw&&!s.sheathe&&!s.guard,

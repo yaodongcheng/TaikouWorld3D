@@ -135,7 +135,7 @@ for(const id of ['hero','0806','0808','0810','0840','0868']){
   })
 }
 
-test('清洲实包手弓只在瞄准与收弓过渡可见，拔刀和普攻完整隐藏弓弦与箭',async()=>{
+async function equipped(){
   const {fieldGear}=await import('src/web/life/field-gear.mjs')
   const {fieldControl}=await import('src/web/life/field-control.mjs')
   const {fieldCombat}=await import('src/combat/pose.mjs')
@@ -147,6 +147,11 @@ test('清洲实包手弓只在瞄准与收弓过渡可见，拔刀和普攻完�
   mesh.skeleton=new T.Skeleton(parents.map(()=>new T.Bone()))
   const player={id:'test',x:0,y:0,hp:3,stamina:100,heading:Math.PI}
   control.bind(player)
+  return {control,gear,mesh,player,clips}
+}
+
+test('清洲实包手弓只在瞄准与收弓过渡可见，拔刀和普攻完整隐藏弓弦与箭',async()=>{
+  const {control,gear,mesh,player,clips}=await equipped()
   function tick(key){
     if(key)control.command(key)
     control.step(player,()=>{},1/60,0,0,{shoot:()=>true})
@@ -189,4 +194,36 @@ test('清洲实包手弓只在瞄准与收弓过渡可见，拔刀和普攻完�
   assert.ok(control.state().motion.redraw>0&&control.state().motion.redraw<29)
   for(let i=0;i<20;i++)assert.equal(tick(),false)
   assert.equal(control.state().motion.redraw,0)
+})
+
+test('清洲实包第四刀收势期间的刀尖轨迹连续，原地、步行与疾跑分别核对',async t=>{
+  for(const mode of ['idle','walk','run']){
+    const {control,gear,mesh,player,clips}=await equipped()
+    const input={sprint:mode==='run'}
+    function step(n,move=false){
+      for(let i=0;i<n;i++){
+        control.step(player,(a,x,y)=>{a.y+=y},1/60,0,move&&mode!=='idle'?1:0,move?input:{})
+        gear.animate(mesh,clips[0].data.slice(0,392),writer,control,1/60,player.y,0,0)
+      }
+    }
+    control.command('down');step(37)
+    control.command('down')
+    for(const link of [34,32,36]){
+      step(link-4);control.command('down');step(4)
+    }
+    step(48)
+    assert.equal(control.state().cut,2130)
+    const sword=mesh.children[0].children.find(o=>o.isMesh)
+    const tip=()=>new T.Vector3(0,0,1).applyQuaternion(sword.quaternion).add(sword.position)
+    let prev=tip(),peak=0
+    for(let i=0;i<33;i++){
+      step(1,true)
+      assert.equal(control.state().motion.base,'ground/'+mode)
+      const point=tip()
+      peak=Math.max(peak,prev.distanceTo(point))
+      prev=point
+    }
+    t.diagnostic(mode+' peak blade travel (cm/tick) '+Math.round(peak*100))
+    assert.ok(peak<(mode==='run'?.34:.17),mode+' '+peak)
+  }
 })
