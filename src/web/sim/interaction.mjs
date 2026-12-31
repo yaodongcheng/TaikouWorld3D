@@ -7,6 +7,7 @@ import {mountField} from 'dojo-field'
 import {createDojoMeters} from 'dojo-meters'
 import {utterance} from '@owari/utterance'
 import {fighter} from '@combat/melee'
+import {characterAudio} from '@combat/character-audio'
 import {dojoSound,registerCues} from '@combat/sound'
 import {createAudioMixer} from '@astra/engine/audio'
 import {createDuelEffects} from '@combat/effects'
@@ -31,26 +32,27 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
       ac=new AudioContext()
       mixer=createAudioMixer(ac,{capacity:12})
       registerCues(ac,mixer,cues)
+      registerCues(ac,mixer,assets.actionAudio.cues)
     }
     if(ac.state==='suspended')mixer.unlock()?.catch(()=>{})
   }
   function bindSound(){
     age=0
-    function play(cue,opts){
-      if(mixer?.play(cue,opts))combat.trace?.record(age,'sound',{cue,group:opts.group})
+    function play(cue,opts,marker){
+      if(mixer?.play(cue,opts))combat.trace?.record(age,'sound',{cue,group:opts.group,...marker})
     }
     const local=dojoSound(tracks,play)
+    const audio=characterAudio(assets.actionAudio,play)
     Object.assign(combat.feedback,{
       tracks,
-      step:b=>local.step(b,age),
+      step:(b,motion)=>audio.fixed(b,motion,b),
       emit(event,b,v){
         if(event==='blade'){
           effects.feedback(event,b,v)
           combat.trace?.record(age,'blade',{id:b.id,instance:v.act.instance})
-        }else local.feedback(event,b,v,[b.x,-b.z,1],age)
+        }else if(event!=='swing'&&event!=='roll')local.feedback(event,b,v,[b.x,-b.z,1],age)
       },
       charged:p=>combat.trace?.record(age,'charged',{id:p.id}),
-      roll:a=>local.feedback('roll',a,null,[a.x,a.y,1],age),
       contact(exchange,b,hit,act){
         const p=hit?.point,position=p?[p.x,-p.z,p.y]:[b.x,b.y,1]
         const event=exchange.perfect?'deflect':exchange.guarded?'block':b.side>0?'hurt':'hit'
@@ -58,7 +60,7 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
         impulse=Math.max(impulse,exchange.stop*.009)
         combat.trace?.record(age,'impact',{event,instance:act.instance,target:b.id,stop:exchange.stop,position})
         if(exchange.perfect)play('deflect',{position,priority:4,group:'contact'})
-        else local.feedback(exchange.guarded?'block':b.side>0?'hurt':'hit',b,{...hit,heavy:act.heavy},position,age)
+        else local.feedback(exchange.guarded?'block':'hit',b,{...hit,heavy:act.heavy},position,age)
         for(const a of exchange.broken||[])local.feedback('guardBreak',a,hit,[a.x,a.y,1],age)
         if(!b.hp)play('fall',{position,volume:.46,priority:1,group:'reaction'})
       }

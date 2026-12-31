@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {strideSpeed} from './locomotion.mjs'
-import {characterMotion,characterClips,drawTicks,recoilTicks,recoveryTicks,landTicks} from './character-motion.mjs'
+import {characterMotion,characterClips,drawTicks,recoveryTicks,landTicks} from './character-motion.mjs'
 import {createLimbIK,mixPose,samplePose} from '@astra/engine/animation'
 
 const upper=Float32Array.from({length:56},(_,i)=>+(i>=8&&i!==22&&i!==23))
@@ -76,13 +76,13 @@ export function characterPose(clips,phase=0,ids=characterClips){
       if(!controlled)resident=characterMotion()
     }
     const state=active??{motion:resident(dt,{moving:step>.0005})}
-    const {sheathe,charge,raise,recoil,guard,cut}=state
+    const {sheathe,guard,cut}=state
     const {base,weapon,frame,baseWeight,weaponWeight,recovery}=state.motion
     const gait=state.motion.landingGait??base
     const lowering=state.motion.lowering&&weaponWeight<.65
     const armed=!!state.armed&&!lowering
     const draw=state.draw||(!lowering&&state.motion.redraw)
-    let support=cut||guard?1:0
+    let stride=null,support=cut||guard?1:0
     phase+=dt
     travel+=step
     const change=base!==previousBase||weapon!==previousWeapon
@@ -90,10 +90,13 @@ export function characterPose(clips,phase=0,ids=characterClips){
     const idle=clips[ids.idle],walk=clips[ids.walk]
     if(base.startsWith('combat/')||weapon==='blade/ready')pose.set(control.pose.pose)
     else if(gait==='ground/run'||gait==='ground/jog'){
-      const clip=clips[gait==='ground/run'?ids.run:ids.jog]
-      samplePose(pose,clip.data,clip.n,travel*60/strideSpeed(clip),true)
+      const id=gait==='ground/run'?ids.run:ids.jog,clip=clips[id]
+      stride={id,frame:travel*60/strideSpeed(clip)}
+      samplePose(pose,clip.data,clip.n,stride.frame,true)
+    }else if(gait==='ground/walk'){
+      stride={id:ids.walk,frame:travel/1.55*walk.n}
+      samplePose(pose,walk.data,walk.n,stride.frame,true)
     }
-    else if(gait==='ground/walk')samplePose(pose,walk.data,walk.n,travel/1.55*walk.n,true)
     else samplePose(pose,idle.data,idle.n,phase*30,true)
     if(recovery)support=finishCut(pose,layer,clips[recovery.id],recovery)
     if(frame!==null){
@@ -116,7 +119,7 @@ export function characterPose(clips,phase=0,ids=characterClips){
     }
     if(draw||sheathe){
       const t=draw||drawTicks-sheathe
-      samplePose(layer,clips[ids.draw].data,clips[ids.draw].n,Math.max(0,(t-3)*2))
+      samplePose(layer,clips[ids.draw].data,clips[ids.draw].n,state.motion.item.frame)
       // Hand the wrist back before the last draw tick. Otherwise the tip
       // snaps from the extended extraction pose to the ready guard.
       const drawWeight=Math.min(1,(drawTicks-t)/6)*T.MathUtils.smoothstep(t,0,12)
@@ -124,7 +127,7 @@ export function characterPose(clips,phase=0,ids=characterClips){
     }
     if(weapon.startsWith('bow/')){
       const id=weapon==='bow/release'?ids.release:weapon==='bow/hold'?ids.hold:ids.bow
-      const frame=recoil?recoilTicks-recoil:charge>=1?phase*60:raise*33+charge*6
+      const frame=id===ids.hold?phase*60:state.motion.item.frame
       samplePose(layer,clips[id].data,clips[id].n,frame,id===ids.hold)
       // The clip turns the pelvis as well as the shoulders. Preserve both,
       // then apply camera pitch in the parent's local frame, not the bow arm.
@@ -142,7 +145,7 @@ export function characterPose(clips,phase=0,ids=characterClips){
       if(weight<1)mixPose(pose,from,pose,weight)
     }
     previousBase=base;previousWeapon=weapon
-    return {pose,state,controlled,lowering,armed,draw,support}
+    return {pose,state,controlled,lowering,armed,draw,support,stride:frame==null?stride:null}
   }
   return sample
 }

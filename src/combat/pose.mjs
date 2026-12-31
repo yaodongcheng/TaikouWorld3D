@@ -91,7 +91,8 @@ export function fieldCombat(clips,parents,line=()=>true,makePresentation){
       s.age++
       poses.set(b,duel.bake(b))
       if(s.present)s.display=s.present(a,b,initial,camp,cut,frame)
-      if(!initial)feedback.step?.(b)
+      b.sourceClip=duelClips[b.clip]??b.clip
+      if(!initial)feedback.step?.(b,s.display?.motion)
       if(initial)s.last.set(s.display?.pose??b.duelPose)
     }
   }
@@ -140,6 +141,8 @@ export function fieldCombat(clips,parents,line=()=>true,makePresentation){
     out.yaw=s.prev+(b.yaw-s.prev)*alpha
     mixPose(out.pose,s.last,s.display?.pose??b.duelPose,alpha)
     if(s.display)out.motion=s.display.motion
+    out.gaitId=b.gait?.motion.id;out.gaitLoop=!['turn','stop'].includes(b.gait?.kind)
+    out.sourceClip=b.sourceClip;out.poseFrame=b.pose
     out.action=b.clip;out.frame=b.pose
     return out
   }

@@ -110,6 +110,17 @@ export function characterMotion(emit){
         !s.draw&&!s.sheathe&&!s.guard,
       landingGait:b.state==='jump/land'?ground.find(([,match])=>match(s))[0]:null,
       frame:b.state.startsWith('jump/')?jumpSample(s):null}
+    // Author the sampled weapon time once for the pose and its sound track.
+    const draw=s.draw||(!(result.lowering&&w.weight<.65)&&redraw)
+    if(w.state.startsWith('bow/')){
+      const release=w.state==='bow/release',hold=w.state==='bow/hold'
+      const id=release?characterClips.release:hold?characterClips.hold:characterClips.bow
+      const frame=release?recoilTicks-s.recoil:hold?0:(s.raise??0)*33+(s.charge??0)*6
+      result.item={id,frame,start:result.renocking?frame:0}
+    }else if(draw||s.sheathe){
+      const t=draw||drawTicks-s.sheathe
+      result.item={id:characterClips.draw,frame:Math.max(0,(t-3)*2),reverse:!!draw}
+    }
     // Observation only. A transition never creates gameplay events.
     if(emit){
       for(const key of ['base','weapon'])if(previous?.[key]!==result[key])

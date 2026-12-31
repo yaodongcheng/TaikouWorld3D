@@ -293,3 +293,73 @@ test('松弓接刀的最后一拍回到当前持刀姿势，跑跳接地期间�
   assert.equal(legs.length,10)
   assert.ok(legs.at(-1).some((v,i)=>Math.abs(v-legs.at(-3)[i])>.01))
 })
+
+test('JP56 实包音轨覆盖每个槽位，起跳、收势和换人不重播，挥空没有碰撞',async()=>{
+  const {characterAudio}=await import('src/combat/character-audio.mjs')
+  const {audio}=actors
+  assert.equal(audio.version,'1.1.4')
+  assert.deepEqual(Object.keys(audio.tracks).sort(),Object.keys(actors.clips).sort())
+  for(const [key,t] of Object.entries(audio.tracks)){
+    assert.match(t.id,/^A-[A-F0-9]{16}$/)
+    assert.equal(t.n,actors.clips[key].n)
+    for(const marker of t.events){
+      assert.ok(marker.frame>=0&&marker.frame<t.n)
+      assert.ok(audio.cues[marker.cue][0].rate>0)
+    }
+  }
+  const events=[],track=characterAudio(audio,(_,opts,e)=>events.push(e))
+  const a={id:'a',x:1,y:2},b={...a,id:'b'}
+  const jump=frame=>track.fixed(a,{frame,base:'jump/fall'}, {})
+  jump(60);jump(76);jump(76);jump(125)
+  assert.deepEqual(events.filter(e=>e.group==='step').map(e=>[e.frame,e.event]),[[75,'FT_GROUND_RELEASE'],[112,'FT_GROUND_LAND']])
+  assert.ok(events.every(e=>e.id==='A-6F947710B89470BD'))
+  events.length=0
+  for(const sample of [1,20,20,34])
+    track.fixed(a,{base:'combat/attack',cut:2100,sequence:1,sample},{})
+  track.fixed(a,{base:'ground/idle',sequence:1,recovery:{id:2100,frame:64}},{})
+  assert.equal(events.filter(e=>e.event==='WPN_KATANA_SWING_S').length,1)
+  assert.ok(!events.some(e=>e.group==='contact'))
+  assert.ok(events.some(e=>e.frame===60))
+  events.length=0
+  track.stride(a,{id:30,frame:29})
+  track.stride(b,{id:30,frame:37})
+  track.stride(a,{id:30,frame:106})
+  track.stride(a,{id:30,frame:106})
+  assert.deepEqual(events.filter(e=>e.group==='step').map(e=>[e.actor,e.frame]),[['a',31],['a',64],['a',31]])
+  track.reset(a)
+  track.stride(a,{id:30,frame:130})
+  assert.equal(events.filter(e=>e.group==='step').length,3)
+})
+test('声轨检测反向拔刀、收刀和放箭零帧，同拍双响均保留，空槽不借音',async()=>{
+  const {characterAudio}=await import('src/combat/character-audio.mjs')
+  const events=[],track=characterAudio(actors.audio,(_,opts,e)=>events.push(e.event))
+  const a={id:'p',x:0,y:0}
+  function tick(id,frame,reverse=false){
+    track.fixed(a,{base:'ground/idle',item:{id,frame,reverse}}, {})
+  }
+  tick(1006,52,true);tick(1006,0,true)
+  assert.equal(events.filter(e=>e==='WPN_BATTOU').length,1)
+  assert.ok(!events.includes('WPN_NOUTOU'))
+  tick(1006,0);tick(1006,52)
+  assert.equal(events.filter(e=>e==='WPN_NOUTOU').length,1)
+  assert.equal(events.filter(e=>e==='WPN_BATTOU').length,1)
+  events.length=0
+  tick(20001,0);tick(20001,36)
+  assert.deepEqual(events,[])
+  tick(20002,0);tick(20002,0);tick(20002,1)
+  assert.deepEqual(events.sort(),['MOV_LIGHT_RUN_L','WPN_BOW_SHOOT'])
+})
+
+test('敌方前摇到同一次出招不重复起步声，收尾随后被闪避打断',async()=>{
+  const {characterAudio}=await import('src/combat/character-audio.mjs')
+  const events=[],track=characterAudio(actors.audio,(_,opts,e)=>events.push(e))
+  const actor={id:'opponent',x:1,z:-2}
+  for(const pose of [2,4,10])track.fixed(actor,{base:'combat/wind',sequence:0},{sourceClip:'2100',pose})
+  for(const sample of [12,16,26,34])track.fixed(actor,{base:'combat/attack',sequence:1,cut:2100,sample},{})
+  assert.equal(events.filter(e=>e.frame===2&&e.event==='FT_GROUND_RELEASE').length,1)
+  assert.equal(events.filter(e=>e.event==='WPN_KATANA_SWING_S').length,1)
+  track.fixed(actor,{base:'ground/idle',sequence:1,recovery:{id:2100,frame:38}},{})
+  track.fixed(actor,{base:'combat/evade',sequence:1},{sourceClip:'1090',pose:4})
+  assert.equal(events.at(-1).clip,'1090')
+  assert.ok(!events.some(e=>e.frame===66))
+})

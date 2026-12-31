@@ -70,6 +70,28 @@ try:
   c('Page.navigate',url=(root/entry).as_uri())
   wait_for("document.querySelector('#book')?.dataset.page")
  go()
+ if '--audio' in sys.argv:
+  # Capture only this game's live master output, leaving the original speaker
+  # connection intact. No microphone, OS sound or generated replacement audio.
+  ev("""(()=>{
+   const make=AudioContext.prototype.createDynamicsCompressor
+   AudioContext.prototype.createDynamicsCompressor=function(){
+    const master=make.call(this)
+    if(!window.gameRecorder){
+     const dest=this.createMediaStreamDestination()
+     master.connect(dest)
+     const recorder=window.gameRecorder=new MediaRecorder(dest.stream,{mimeType:'audio/webm;codecs=opus'})
+     recorder.ondataavailable=e=>{
+      const file=new FileReader()
+      file.onload=()=>window.gameMix=file.result.split(',')[1]
+      file.readAsDataURL(e.data)
+     }
+     window.audioEpoch=performance.timeOrigin+performance.now()
+     recorder.start()
+    }
+    return master
+   }
+  })()""")
  (dst/'frames').mkdir(exist_ok=True)
  start=time.time()
  c('Page.startScreencast',format='jpeg',quality=90,everyNthFrame=1)
@@ -210,6 +232,9 @@ try:
   point(585);point(780)
   mouse('left',True,780)
   blocked=action('gatehold',.8)
+  if '--audio' in sys.argv:
+   print('Recorder',ev("[window.gameRecorder?.state,taikouInspect.sound(),taikouInspect.soundTrack().slice(-1)]"),flush=True)
+   assert ev("window.gameRecorder?.state==='recording'")
   mouse('left',False,780)
   assert blocked['blocked'] and action('gatelet',.4)['arrows']==blocked['arrows']
   mark(['弓瞄准时捕获',ev('!!document.pointerLockElement')])
@@ -369,6 +394,20 @@ try:
   c('Page.stopScreencast');time.sleep(.25)
   (dst/'timing.json').write_text(json.dumps([start,time.time(),frames]))
   assert not errors
+  if '--audio' in sys.argv:
+   report=ev("({epoch:audioEpoch,timeOrigin:performance.timeOrigin,stats:taikouInspect.sound(),track:taikouInspect.soundTrack()})")
+   (dst/'音轨.json').write_text(json.dumps(report,ensure_ascii=False,indent=1),'utf8')
+   ev('gameRecorder.stop()')
+   wait_for("!!window.gameMix",10)
+   (dst/'现场.webm').write_bytes(base64.b64decode(ev('gameMix')))
+   own=[m for m in report['track'] if m['actor']=='hideyoshi']
+   assert len([m for m in own if m['event']=='WPN_BOW_SHOOT'])==1
+   assert [m['frame'] for m in own if m['clip']==150 and m['event'].startswith('FT_')]==[75,112,75,112]
+   for name in ('WPN_BATTOU','WPN_NOUTOU','WPN_BOW_DRAW','MOV_LIGHT_ROLLING','FT_GROUND_RUN_L','FT_GROUND_WALK_R'):
+    assert any(m['event']==name for m in own),name
+   for clip in (2110,2120,2130):
+    assert len([m for m in own if m['clip']==clip and m['event'].startswith('WPN_KATANA_')])==2,clip
+   print('LIVE AUDIO',report['stats'],flush=True)
   print('CONTROLS OK',flush=True)
   sys.exit(0)
  if '--actions' in sys.argv:

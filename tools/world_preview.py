@@ -178,7 +178,7 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
         combat = root/'src/combat'
         parts = ['armory', 'exchange', 'spatial', 'swordplay', 'melee']
         if owari:
-            parts += ['character-motion', 'character-pose', 'locomotion', 'kama', 'blade', 'duel', 'pose', 'sound', 'effects']
+            parts += ['character-motion', 'character-pose', 'character-audio', 'locomotion', 'kama', 'blade', 'duel', 'pose', 'sound', 'effects']
             imports['@astra/engine/effects'] = uri('text/javascript', (engine/pkg['exports']['./effects']).read_bytes())
             imports['@astra/engine/audio'] = uri('text/javascript', (engine/pkg['exports']['./audio']).read_bytes())
         for name in ('tactics','encounter','owari'):
@@ -220,7 +220,9 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
             materials['fieldCSS'] = slices.replace('.career{',':host{') + (career/'field.css').read_text('utf8')
             imports.update({key: uri('text/javascript', value.encode()) for key,value in modules.items()})
             from owari_cast import field_cast, map_company, historical_company
+            from character_audio import character_audio
             materials['field'] = field_cast(root)
+            materials['actionAudio'] = character_audio(materials['field']['clips'])
             materials['field']['people'] = historical_company(materials['field'])
             materials['combatAudio'] = json.loads(subprocess.check_output(
                 ['node','../../tools/combat-audio.mjs'],cwd=root/'labs/elements'))

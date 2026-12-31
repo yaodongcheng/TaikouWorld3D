@@ -10,7 +10,7 @@ function load(marker){
   return JSON.parse(result)
 }
 const {imports}=load('type="importmap">')
-const {field}=load('id="owari-materials">')
+const {field,actionAudio}=load('id="owari-materials">')
 registerHooks({resolve(id,ctx,next){
   return Object.hasOwn(imports,id)?{url:imports[id],shortCircuit:true}:next(id,ctx)
 }})
@@ -41,11 +41,20 @@ assert.ok(!scene.children.some(s=>s.visible))
 // and one with only authoritative sweep poses. Compare all contacts and health.
 const {fighter,melee}=await import('@combat/melee')
 const {fieldCombat}=await import('@combat/pose')
+const {characterAudio}=await import('@combat/character-audio')
 function run(rig,display){
   const actors=[fighter('oda',1,0,-4,8),fighter('a',1,-2.6,-1,4),fighter('b',1,2.6,-1,4),
     fighter('v',-1,0,6,4),fighter('e',-1,-3,7.5,3),fighter('f',-1,3,7.5,3)]
   actors[3].pressLeader=true
   const f={actors,limit:55,t:0,parries:0,hits:0},events=[]
+  const heard=[]
+  if(display){
+    const player=characterAudio(actionAudio,(cue,options,e)=>{
+      assert.ok(actionAudio.cues[cue]&&options.position.every(Number.isFinite))
+      heard.push(e)
+    })
+    rig.feedback.step=(body,motion)=>player.fixed(body,motion,body)
+  }
   rig.reset(actors,false)
   rig.trace={record(tick,kind,data){
     if(kind==='exchange')events.push([tick,structuredClone(data)])
@@ -63,7 +72,14 @@ function run(rig,display){
   }
   delete rig.trace
   assert.ok(events.length>0)
-  if(display)assert.ok(recovery)
+  if(display){
+    delete rig.feedback.step
+    assert.ok(recovery)
+    for(const group of ['step','cloth','swing','effort'])assert.ok(heard.some(e=>e.group===group),group)
+    assert.ok(!heard.some(e=>e.group==='contact'))
+    assert.ok(new Set(heard.map(e=>e.actor)).size>1)
+    console.log('field markers',heard.length,new Set(heard.map(e=>e.actor)).size,'actors')
+  }
   return {events,hp:actors.map(a=>a.hp)}
 }
 const reference=run(fieldCombat({...field.clips},field.parents),false)

@@ -84,8 +84,10 @@ export function registerCues(ac,mixer,bank,prefix='',include=()=>true){
   for(const [key,list] of Object.entries(bank)){
     if(!include(key))continue
     mixer.register(prefix+key,list.map(data=>{
+      const rate=data.rate??32000
+      data=data.pcm??data
       const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(data):Uint8Array.from(atob(data),c=>c.charCodeAt(0))
-      const pcm=new Int16Array(bytes.buffer),b=ac.createBuffer(1,pcm.length,32000),out=b.getChannelData(0)
+      const pcm=new Int16Array(bytes.buffer),b=ac.createBuffer(1,pcm.length,rate),out=b.getChannelData(0)
       for(let i=0;i<pcm.length;i++)out[i]=pcm[i]/32768
       return b
     }))

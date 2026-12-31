@@ -91,9 +91,10 @@ def build_life(root,kiyosu=False):
     if len(art)!=11:
         raise ValueError('Missing approved opening art')
     art['paper'] = uri('image/webp',(root/'assets/career/washi.webp').read_bytes())
-    samples=root/'labs/elements/dojo-local/nioh'
-    steps={k:[uri('audio/wav',(samples/f'WALK_{k}-{i}.wav').read_bytes()) for i in range(2)] for k in 'LR'}
-    payload = dict(kiyosu=kiyosu,steps=steps,art=art,craft=craft,ground=ground,roads=road_data(root),actors=residents(root, not kiyosu))
+    from character_audio import character_audio
+    actors = residents(root, not kiyosu)
+    actors['audio'] = character_audio(actors['clips'])
+    payload = dict(kiyosu=kiyosu,art=art,craft=craft,ground=ground,roads=road_data(root),actors=actors)
     text = json.loads((web/'career/text.json').read_bytes())
     payload['chapter'] = dict(text['2'],title=text['1']['newGame'],intro=text['3'])
     # Local, user-supplied DX-play-01 transcription. Never embed it in a release.

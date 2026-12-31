@@ -1,3 +1,4 @@
+import {registerCues} from '../../combat/sound.mjs'
 import {createAudioMixer} from '@astra/engine/audio'
 import {mountField} from 'dojo-field'
 import {bowSight} from '../shared/bow-sight.mjs'
@@ -29,44 +30,39 @@ async function roads({hash,places,atlas,layers}){
   for(let i=0;i<lines.length;i+=3){lines[i+2]=lines[i]&2;lines[i]&=1}
   return {hash,roster,grid:travelRoutes(surface,lines,roster,strokes.subarray(64,64+3960*2520))}
 }
-let mixer
-async function startSound(){
-  if(mixer)return
-  const ctx=new AudioContext()
-  mixer=createAudioMixer(ctx)
-  await mixer.unlock()
-  for(const [side,clips] of Object.entries(data.steps)){
-    const bank=await Promise.all(clips.map(async url=>ctx.decodeAudioData(await (await fetch(url)).arrayBuffer())))
-    mixer.register(side,bank)
+let mixer,ctx
+const audible=[]
+function startSound(){
+  if(!window.AudioContext)return
+  if(!mixer){
+    ctx=new AudioContext()
+    mixer=createAudioMixer(ctx)
+    registerCues(ctx,mixer,data.actors.audio.cues)
+  }
+  if(ctx.state==='suspended')mixer.unlock()?.catch(()=>{})
+}
+function play(cue,options,marker){
+  if(!mixer||document.hidden||game?.area.phase!=='free')return
+  if(mixer.play(cue,options)){
+    audible.push({...marker,time:performance.now()})
+    if(audible.length>384)audible.shift()
   }
 }
-const distances=new Map()
-function footsteps(){
+function listen(){
   if(!mixer)return
-  const listener=game.player
-  mixer.listen([listener.x,listener.y,1.5],[Math.cos(listener.heading)*-1,-Math.sin(listener.heading),0])
-  for(const a of Object.values(game.area.people)){
-    const prev=distances.get(a.id)??{x:a.x,y:a.y,step:0}
-    const d=Math.hypot(a.x-prev.x,a.y-prev.y)
-    const input=a===listener?scene.control.state():null
-    if(input?.jump||input?.roll){distances.set(a.id,{x:a.x,y:a.y,step:prev.step});continue}
-    const stride=input?.sprint?1.662:input?.jog?1.209:.775
-    const step=prev.step+(d<.75?d/stride:0)
-    if(Math.floor(step)>Math.floor(prev.step)&&
-      (a.y>=7&&a.y<=13||a.y>27.3||a.x< -4.8&&Math.abs(a.y-2.8)<1.5))
-      mixer.play(Math.floor(step)%2?'L':'R',{position:[a.x,a.y,0],range:10,volume:.62})
-    distances.set(a.id,{x:a.x,y:a.y,step})
-  }
+  const a=game.player
+  mixer.listen([a.x,a.y,1.5],[-Math.cos(a.heading),-Math.sin(a.heading),0])
 }
-addEventListener('keydown',startSound,{once:true})
-addEventListener('pointerdown',startSound,{once:true})
+addEventListener('keydown',startSound)
+addEventListener('pointerdown',startSound)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)mixer?.clear()})
 const slot=data.kiyosu?'taikou-life-kiyosu-01':'taikou-life-01'
 let saved
 try{saved=JSON.parse(localStorage.getItem(slot))}catch{}
 let developer=false,game,scene,loading=false,last=0,previous='',lastSave=0
 const shift=shiftGesture(),mouse=mouseLook()
 const keys=new Set(),sample=createGamepadReader()
-const prepare=Promise.all([townScene(canvas,data),roads(data.roads)])
+const prepare=Promise.all([townScene(canvas,data,play),roads(data.roads)])
 const date=()=>game.now>=86400?'三月初一':'二月三十'
 function checkpoint(){
   if(developer||!game||game.area.phase!=='free')return
@@ -178,7 +174,7 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
   display()
   Object.defineProperty(window,'taikouInspect',{value:Object.freeze({
     shot:scene.shot,wind:scene.breeze.set,windAt:(east,north,height)=>scene.breeze.wind([east,height,-north]),
-    animation:scene.inspectAnimation,
+    animation:scene.inspectAnimation,soundTrack:()=>structuredClone(audible),
     action:()=>({...scene.control.state(),blocked:scene.gear.blocked}),current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;keys.clear();shift.clear();press=null;anchor=null;mouse.clear();display()};return ok}
   })})
 })
@@ -323,9 +319,9 @@ async function frame(t){
       scene.look(u*dt*2.7,v*dt*2.3)
     }
     const [dx,dy]=scene.move(x+keys.has('KeyD')-keys.has('KeyA'),-y+keys.has('KeyW')-keys.has('KeyS'))
+    listen()
     game.tick(dt,dx,dy,{sprint:shift.sprint(t)||pad[10],runUp:shift.ramp(t),
       guard:keys.has('KeyQ')||keys.has('Tab')||pad[4],heading:scene.heading,shoot:scene.gear.fire})
-    footsteps()
     display()
     canvas.style.filter=game.area.phase==='sleep'?'brightness('+(.08+.92*Math.abs(1-game.now/43200))+')':game.now>=86400?'brightness(1.08)':''
     if(game.now-lastSave>=8)checkpoint()

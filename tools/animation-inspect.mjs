@@ -7,6 +7,15 @@ if(!/^[a-z0-9][a-z0-9_-]*$/i.test(name??''))throw Error('需要本机录像目�
 const dir=resolve('docs/.local',name)
 const data=JSON.parse(readFileSync(resolve(dir,'动画.json'),'utf8'))
 const entries=Object.entries(data)
+let sound=null
+if(existsSync(resolve(dir,'音轨.json'))){
+  const {timeOrigin,track}=JSON.parse(readFileSync(resolve(dir,'音轨.json'),'utf8'))
+  const [start,,frames]=JSON.parse(readFileSync(resolve(dir,'timing.json'),'utf8'))
+  const input=JSON.parse(readFileSync(resolve(dir,'操作.json'),'utf8'))
+  const at=Object.fromEntries(input.filter(([,a])=>Array.isArray(a)&&Object.hasOwn(data,a[0]))
+    .map(([t,a])=>[a[0],t+start-frames[0][1]]))
+  sound={at,events:track.map(e=>({...e,seconds:(timeOrigin+e.time)/1000-frames[0][1]}))}
+}
 if(!entries.length)throw Error('没有动作记录')
 for(const [label,{layers,actors}] of entries){
   if(!/^[a-z0-9_-]+$/i.test(label)||!existsSync(resolve(dir,label+'.jpg')))throw Error('截图缺失 '+label)
@@ -30,14 +39,23 @@ b{text-align:right;font-size:13px}p{white-space:pre-wrap;margin:6px 0}a{color:#e
 </style>
 <header><h1>清洲　/　角色动画检查</h1><nav><button id="back">上一采样</button><select id="frame" aria-label="操作采样"></select><button id="next">下一采样</button><select id="who" aria-label="人物"></select></nav></header>
 <main><article><img id="shot" alt="操作附近的实机画面"><small>画面在读取状态后截取，可能相差数帧。切换人物只查看当时的记录。　<a href="操作.json">输入记录</a>　<a href="sunrise.mp4">连续实机</a></small>
-<h2>当前姿势</h2><p id="status"></p><h2>主控最近的状态变化 · 新到旧</h2><p id="events"></p>
+<h2>当前姿势</h2><p id="status"></p><div id="audio" hidden><h2>动作音轨　·　采样附近的已播放事件</h2>
+<audio style="width:100%" id="mix" controls preload="metadata"></audio>
+<small>下方按所选人物过滤。播放器保留现场完整混音，时间从本次实录起算。</small><p id="markers"></p></div>
+<h2>主控最近的状态变化 · 新到旧</h2><p id="events"></p>
 <h2>现场动作绑定 · 编号 / 总帧数</h2><p id="clips"></p></article><aside id="rules"></aside></main>
 <script>
 const data=${JSON.stringify(data).replaceAll('<','\\u003c')}
+const sound=${JSON.stringify(sound).replaceAll('<','\\u003c')}
 const get=id=>document.getElementById(id),frame=get('frame'),who=get('who')
 Object.keys(data).forEach((k,i)=>frame.add(new Option((i+1)+'　'+k,k)))
+if(sound){
+ get('audio').hidden=false
+ get('mix').src='sunrise.mp4'
+}
 function change(){
  const k=frame.value,actors=data[k].actors,last=who.value
+ if(sound)get('mix').currentTime=Math.max(0,sound.at[k]-1.5)
  get('shot').src=k+'.jpg'
  who.replaceChildren()
  for(const id in actors)who.add(new Option(id+(actors[id].controlled?' · 主控':''),id))
@@ -46,6 +64,11 @@ function change(){
 }
 function render(){
  const {actors,layers,events,clips}=data[frame.value],a=actors[who.value],r=get('rules')
+ if(sound){
+   const t=sound.at[frame.value]
+   const lines=sound.events.filter(e=>e.actor===who.value&&e.seconds>=t-1.5&&e.seconds<t+.6)
+   get('markers').textContent=lines.map(e=>e.seconds.toFixed(2)+' 秒　'+e.clip+' / '+e.frame+' 帧　'+e.event).join('\\n')||'此段无已播放事件'
+ }
  r.replaceChildren()
  for(const layer of ['base','weapon']){
    const h=document.createElement('h2')

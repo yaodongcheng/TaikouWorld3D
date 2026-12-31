@@ -77,7 +77,7 @@ export const characterAPIs={
 export const gameAPIs={
   wind:[],cloth:[],
   controls:['placeCharacterCamera','fieldSight','viewClearance','rig.move','rig.look','rig.step'],
-  animation:['characterMotion','characterGrip','checkCharacterClips','battlePresentation','characterPose','bindInfantry','bakeInfantry','poseTexture','decodeSheet'],
+  animation:['characterMotion','characterAudio','characterGrip','checkCharacterClips','battlePresentation','characterPose','bindInfantry','bakeInfantry','poseTexture','decodeSheet'],
   input:['menuButton','fieldActions','mountField','createStanceWheel','utterance']
 }
 export function experience(data,files,source=read){

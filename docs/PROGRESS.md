@@ -2,6 +2,8 @@
 
 ### 新会话从这里开始
 
+**动作音轨**　[本机试玩](.local/control-r6/life.html) · [有声实录](.local/sound-r3/sunrise.mp4) · [逐人检查](.local/sound-r3/animation.html) · [接入与复验](design/SUNRISE-01.md#角色动作音轨)。清洲主角、居民和尾张个人战使用同一动作音轨。无候选保持空，真实命中和格挡由战斗结算。复用锁包 Astra 的 compileTrack 与空间混音，映射与音量留在项目。C03 仍为部分，后续核对听感和授权。未发布。
+
 **角色动画共用**　[试玩](.local/control-r6/life.html) · [逐人检查](.local/anim-r6/animation.html) · [连续实机](.local/anim-r6/sunrise.mp4) · [来源与验证](design/SUNRISE-01.md#共用角色动画)。清洲主角、居民和尾张个人战已接公共图。盲审复测通过跑跳续跑和松弓亮刀两处改进，原地落地偏硬、连击接跑前滑和脚底定位仍需核验。其他骨架和战场档位未全迁移，未发布。
 
 - [ ] [Astra] `src/combat/character-motion.mjs`、`character-pose.mjs` 已复用锁包图、掩码采样与 IK。此次保留 JP56 掩码和刀弓时序在游戏。另一骨架出现同类步相或脚底漂移时，对照 60 Hz 接地轨迹和不同帧率录像，确认可脱离游戏数据再提炼。

@@ -42,7 +42,7 @@ export function shiftGesture(){
 
 // Control only the current participant. Residents in the opening are not enemies.
 // The field combat sampler owns cut windows, defence, evasion and stamina at 60 Hz.
-export function fieldControl(combat,emit){
+export function fieldControl(combat,emit,audio){
   let animate,motion,owner,body,bout,carry=0,commands=[],draw=0,sheathe=0,armed=false,winded=false
   let jog=false,aim=false,close=false,held=false,charge=0,recoil=0,raise=0
   let airborne=0,landing=0,vx=0,vy=0,wantsBow=false,release=false
@@ -52,6 +52,7 @@ export function fieldControl(combat,emit){
     charge=recoil=raise=0
   }
   function reset(){
+    if(owner)audio?.reset(owner)
     lower()
     commands=[];airborne=landing=vx=vy=draw=sheathe=carry=0;armed=winded=jog=false;owner=body=bout=null
   }
@@ -170,6 +171,7 @@ export function fieldControl(combat,emit){
       a.heading=Math.PI-p.dir
       a.stamina=p.stamina
       motion=animate(tick,{...snapshot(),moving})
+      if(audio)audio.fixed(a,motion,combat.read(0,1))
     }
     a.moving=Math.hypot(a.x-startX,a.y-startY)>.0001
   }

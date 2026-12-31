@@ -7,6 +7,7 @@ import {districtWind} from './breeze.mjs'
 import {fitSleeves} from './sleeves.mjs'
 import {model} from '../sim/actors.mjs'
 import {characterPose,checkCharacterClips} from '../../combat/character-pose.mjs'
+import {characterAudio} from '../../combat/character-audio.mjs'
 import {characterLayers,characterClips} from '../../combat/character-motion.mjs'
 import {fieldCombat} from '../../combat/pose.mjs'
 import {fieldControl} from './field-control.mjs'
@@ -53,7 +54,8 @@ function furnish(scene,atlas){
   for(const dx of [-.59,.59])box(-7.14+dx,.16,1.66,.07,.32,.57,wood)
   for(let i=0;i<3;i++)box(-7.4+i*.03,.4+i*.047,1.65,.39,.044,.29,i===1?0xb39969:0x22354c)
 }
-async function residents(scene,pack,groundAt,texture,breeze,gear){
+async function residents(scene,pack,groundAt,texture,breeze,gear,play){
+  const audio=characterAudio(pack.audio,play)
   const {hero,clips,parents}=pack,bind=decode(pack.bind)
   const meshes=new Map()
   const traveller={rows:unpackTokichiro(hero.mesh),stride:24,alpha:.38,
@@ -64,7 +66,7 @@ async function residents(scene,pack,groundAt,texture,breeze,gear){
   const control=fieldControl(fieldCombat({...clips},parents),(id,event)=>{
     events.push({...event,actor:id})
     if(events.length>24)events.shift()
-  })
+  },audio)
   const skins={}
   await Promise.all(['hero','oda','foot','0840','0810','0868',...Object.keys(pack.people)].map(async id=>{
     const source=id==='hero'?traveller:pack.people[id]??pack[id]
@@ -87,13 +89,14 @@ async function residents(scene,pack,groundAt,texture,breeze,gear){
     let phase=a.x*.23+12,x=a.x,y=a.y,yaw=a.heading
     return (dt,visible,speaking,controlled,pitch)=>{
       mesh.visible=visible
-      if(!visible){fresh=true;x=a.x;y=a.y;return}
+      if(!visible){audio.reset(a);fresh=true;x=a.x;y=a.y;return}
       const step=Math.hypot(a.x-x,a.y-y)
       x=a.x;y=a.y
       const delta=a.heading-yaw
       yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*13))
       phase+=dt
       const view=animate(dt,step,controlled?control:null,pitch)
+      audio.stride(a,step>.75?null:view.stride)
       if(view.controlled)gear.attach(mesh,writer,view)
       else{
         if(controlled)gear.hide()
@@ -148,7 +151,7 @@ function districtShadows(renderer,scene,toLocal,native){
   }
 }
 
-export async function townScene(canvas,{craft,ground,actors}){
+export async function townScene(canvas,{craft,ground,actors},play){
   const native=createDistrict?await createDistrict(canvas):null
   const renderer=new T.WebGLRenderer({canvas,antialias:!native,preserveDrawingBuffer:false})
   const dwelling=houses.find(l=>l.id===document.documentElement.dataset.dwelling)
@@ -170,7 +173,7 @@ export async function townScene(canvas,{craft,ground,actors}){
   }
   const breeze=districtWind(scene)
   const gear=fieldGear(scene,actors.clips,groundAt,obstruction,actors.parents)
-  const [draw,atlas,...materials]=await Promise.all([residents(scene,actors,groundAt,texture,breeze,gear),...[craft,...ground].map(url=>loader.loadAsync(url))])
+  const [draw,atlas,...materials]=await Promise.all([residents(scene,actors,groundAt,texture,breeze,gear,play),...[craft,...ground].map(url=>loader.loadAsync(url))])
   const {gate,cutaway,water}=native?{cutaway:townscape(scene,atlas,'full',[dwelling])}:quarter(scene,atlas,materials,renderer,'instanced',breeze)
   if(gate){
     gate.visible=false
