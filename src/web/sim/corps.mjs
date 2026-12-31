@@ -13,7 +13,7 @@ export function mobilize(w){
     w.houses[chief]={id:chief,chief,home,name:oda?'织田家':'今川家',
       policy:oda?'守住尾张，截击今川主力':'西进东丘，保持本阵与外队联络',
       reserve:known.filter(u=>!members.includes(u.id)).map(u=>u.id),
-      muster:Object.fromEntries(known.map(u=>[u.id,u.roll.length])),
+      muster:Object.fromEntries(known.map(u=>[u.id,(u.roll||u.members).length])),
       stations:Object.fromEntries(known.map(u=>[u.id,u.guard?u.home:u.goal]))}
     w.corps[home]={id:home,side:chief,title:oda?'清洲本阵':'今川本阵',captain:chief,
       members,objective:oda?'zen':'pass',formed:0}

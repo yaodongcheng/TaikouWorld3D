@@ -72,6 +72,8 @@
   ],
   "公共调用": {
     "src/web/life/main.mjs":"fieldActions@fieldInfo mountField travelRoutes@roads createGamepadReader utterance@display menuButton@frame radialStick@frame",
+    "src/web/life/sleeves.mjs":"createCloth@panel clothGrid@panel createCloth@hem clothGrid@hem",
+    "src/web/life/breeze.mjs":"createWindField@townWind clothGrid@standard createCloth@standard",
     "src/web/life/scene.mjs":"decodeSheet@residents createPoseWriter@create samplePose mixPose createViewRig@reset placeCharacterCamera@direct rig.step@direct rig.move rig.look",
     "labs/elements/arena.js":"coordinateAttackers@enemies partner@step createSparring@createArena assignRival@createArena assignRival@cycleRival viewClearance@createArena fieldSight@createArena queueCut@order selectOpponent@castOrAttack createViewRig@createArena createCommandBuffer@createArena",
     "labs/elements/battle.js":"createGamepadReader createDojoMeters createDuel@begin createDuelEffects registerCues@audio dojoSound@begin placeCharacterCamera@view",
@@ -112,7 +114,9 @@
     "src/web/sim/field.js":"fieldSight@theater viewClearance@theater",
     "src/web/sim/interaction.mjs":"createGamepadReader@bindField mountField@bindField createDojoMeters@bindField utterance@dialog registerCues@unlock dojoSound@bindSound createDuelEffects@bindField effects.feedback@emit effects.feedback@contact createViewRig@run placeCharacterCamera@render rig.move@step rig.step@render rig.look@pad",
     "src/web/sim/personal.mjs":"melee@stepFront commitWounds@settle",
-    "src/web/sim/world.mjs":"history@evaluate decide@choose staffOrder@request staffView@project stepFront@fight signals@world mail.sign@wake mail.sign@request mail.deliver@commit mail.receipt@receive",
+    "src/ai/chronicle.mjs":"regressGoals@prepareObjectives regressGoals@forecastObjectives searchPlan@localPlan",
+    "src/web/sim/chronicle/runtime.mjs":"deployRanks@resolveSkirmishes scanContacts@encounterColumns forecastObjectives@projection prepareObjectives@chronicle staffOrder@commandStaff staffView@view commitWounds@resolveSkirmishes commitWounds@commitPersonal decide@answerOrder advanceWorld@advance priorReceipt@request transferControl@request transferControl@switchField mobilize@muster validateCorps@checkChronicle withinReach@updateMail agentDecision@runAgency",
+    "src/web/sim/world.mjs":"mobilize@seed validateCorps@check history@evaluate decide@choose staffOrder@request staffView@project stepFront@fight signals@world mail.sign@wake mail.sign@request mail.deliver@commit mail.receipt@receive",
     "src/web/sortie/rules.mjs":"dispatchGoal@plan",
     "src/web/sortie/view.mjs":"createViewRig@init rig.move@tick rig.step@frame",
     "src/web/world/map-cast.js":"decodeSheet@mapCast decodeSheet@mesh createPoseWriter@mapCast createLimbIK samplePose@draw"
@@ -144,7 +148,8 @@
         "docs/design": "BATTLE-EVIDENCE.md CORE-IMPLEMENTATION-PLAN.md EVENTS-01.md HISTORY-PLAN.md OWARI-HANDOFF.md OWARI-OPENING.md PLAYABLE-EVENTS.md PLAYER-EXPERIENCE.md SIMULATION.md TAIKOU-WORLD-v1.md TAIKOU-WORLD.md TWO-BATTLES.md",
         "docs/design/atlas": "README.md EVENTS-01-UI.md INVENTORY.md UI-FRAMEWORK.md UI-01.md UI-02.md UI-03.md UI-04.md UI-05.md UI-06.md UI-07.md",
         "tools": "owari-review.mjs",
-        "src/web/sim": "desk.css"
+        "src/web/sim": "desk.css geography.mjs",
+        "src/web/sim/chronicle": "runtime.mjs scenarios.mjs"
       }
     },
     "assets": {
@@ -203,12 +208,12 @@
       }
     },
     "town": {
-      "本机待纳入":"src/web/towns/roof-pages.mjs tests/roof-bench.py",
+      "本机待纳入":"tests/roof-bench.py",
       "范围":"三维街区、建筑拼装、通路、门墙与遮挡","前置":"travel","对照":"street kit study dispatch",
       "处理":"清洲 206 复核走法，清洲和谷地双布局复核拼装。沿用 Astra settlement 与现有地表查询。以同一据点和设施 ID 持有通行与门墙状态，旧急递任务不得带回。",
       "验收":"步行、进门、室内外、桥岸、狭巷和返回，两种布局同测。门开闭同时影响寻路、碰撞与视线。",
       "补充":{
-        "src/web/towns": "courts.mjs yard.mjs",
+        "src/web/towns": "courts.mjs yard.mjs roof-pages.mjs",
         "src/web/kiyosu": "landscape.js locations.js street.html street.js trees.js",
         "src/web/sortie": "kiyosu.json page.html",
         "src/web/career": "lane.js",
@@ -309,7 +314,7 @@
     },
     {
       "id":"history","能力":"历史引导、人物规划与机会","目标":"owari","依据":"docs/design/LIVING-HISTORY.md",
-      "归属":["src/ai/owari.mjs","src/web/sim/scenario.mjs"],
+      "归属":["src/ai/owari.mjs","src/ai/chronicle.mjs","src/web/sim/scenario.mjs"],
       "调用":["src/web/sim/world.mjs"],
       "回归":["tests/owari.test.mjs","tests/owari-map.test.mjs"],
       "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"待核","实机":"待核","玩家":"未验","发行":"未发"},
@@ -453,8 +458,8 @@
     },
     {
       "id":"life","能力":"日轮之章 · 清洲从开卷到自由行动与请教","目标":"life","依据":"docs/design/EVENTS-01.md","记录":"docs/design/SUNRISE-01.md",
-      "归属":["src/web/shared/field-actions.mjs","src/web/life/main.mjs","src/web/life/page.html","src/web/life/style.css","src/web/life/scene.mjs","src/web/life/book.mjs","src/web/life/sunrise.mjs","src/web/life/experience.mjs","src/ai/household.mjs","src/web/towns/walk.mjs"],
-      "调用":["tools/life_preview.py","tools/build.py"],"回归":["tests/life.test.mjs","tests/life-browser.py"],"参照":"book field clock save kit",
+      "归属":["src/web/shared/field-actions.mjs","src/web/life/main.mjs","src/web/life/page.html","src/web/life/style.css","src/web/life/scene.mjs","src/web/life/sleeves.mjs","src/web/life/breeze.mjs","src/web/life/book.mjs","src/web/life/sunrise.mjs","src/web/life/experience.mjs","src/ai/household.mjs","src/web/towns/walk.mjs"],
+      "调用":["tools/life_preview.py","tools/build.py"],"回归":["tests/life.test.mjs","tests/life-sleeves.mjs","tests/life-browser.py"],"参照":"book field clock save kit",
       "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
       "证据":"日轮首段共用同局时钟、人物、清洲街区与控件，限定本机检查",
       "关闭":"从 A01 手动步行、交谈、请教与归宅，复验任务收展、非宽屏装备、同局换人及跨日恢复"

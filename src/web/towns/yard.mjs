@@ -77,7 +77,7 @@ function horizon(scene){
   scene.add(new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})))
 }
 
-export function greenery(scene,atlas){
+export function greenery(scene,atlas,breeze){
   horizon(scene)
   const rand=createRandom(5161).next
   const range=(a,b)=>a+(b-a)*rand()
@@ -211,6 +211,7 @@ export function greenery(scene,atlas){
     [clusters,plane,cards(false)],[blades,plane,cards(true)]]){
     const mesh=new T.InstancedMesh(geometry,mat,arr.length)
     arr.forEach(([m,c],index)=>{mesh.setMatrixAt(index,m);mesh.setColorAt(index,c)})
+    if(arr!==limbs)breeze?.foliage(mesh,arr===blades)
     mesh.castShadow=arr!==blades;mesh.receiveShadow=true;scene.add(mesh)
   }
 }

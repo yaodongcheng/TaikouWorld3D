@@ -162,6 +162,7 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
   last=performance.now();loading=false
   display()
   Object.defineProperty(window,'taikouInspect',{value:Object.freeze({
+    wind:scene.breeze.set,windAt:(east,north,height)=>scene.breeze.wind([east,height,-north]),
     current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;display()};return ok}
   })})
 })

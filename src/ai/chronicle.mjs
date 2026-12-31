@@ -1,0 +1,221 @@
+// Chronicle agents turn scenario historical preferences into one local intent.
+// They only consume a person's projection (view) and their own completion
+// memory; the runtime still validates authority, roads and delivery through
+// the same command/order path as the player. No hidden unit coordinates are
+// inputs to these choices.
+
+import {searchPlan,regressGoals} from './owari.mjs'
+
+// Prepare public objectives from the scenario and terrain alone. Opportunity
+// status, hidden enemy positions and other people's mail never enter this plan.
+export function prepareObjectives(sc,travel) {
+  const plans={}
+  for (const [person,objective] of Object.entries(sc.objectives || {})) {
+    const {unit,goal,legs,window}=objective
+    const end=sc.opportunities.find(o=>o.id===window)?.window?.[1] ?? sc.endAt
+    const actions=legs.map(([id,requires,gives,reason,bias=0])=>({
+      id,requires,gives,reason,consumes:[requires],cost:travel(requires,gives),risk:0,bias
+    })).filter(a=>Number.isFinite(a.cost))
+    // Published preparations describe feasible origins only. The historical
+    // deadline and the hidden opportunity state stay on the world side.
+    const rules=actions.map(a=>[a.gives,a.requires,person,a.id,a.cost])
+    const origins={}
+    for(const from of new Set(actions.map(a=>a.requires))){
+      const route=regressGoals([goal],new Set([from]),rules,end)
+      origins[from]=route.paths[0]?.map(a=>a.action) || []
+    }
+    const lead=objective.lead || {}
+    const signal=lead.from ? travel(lead.from,lead.to,true) : 0
+    plans[person]={...objective,unit,goal,actions,origins,deadline:end,signal}
+  }
+  return plans
+}
+
+// Only the inspector receives these estimates. The agent gets the public
+// assignment and must reconstruct a feasible next action from its own view.
+export function forecastObjectives(plans,w){
+  const result={}
+  for(const [person,p] of Object.entries(plans)){
+    const u=w.units[p.unit], actor=w.people[person]
+    const facts=new Set(),rules=[]
+    const ready='ready', informed='informed'
+    if (!p.requires || actor.knowledge.facts[p.requires]) facts.add(informed)
+    else {
+      const mail=w.mail.find(m=>m.to===person && m.topic===p.requires && m.status==='transit')
+      if (mail || p.lead) rules.push([informed,null,mail?.from || p.lead.sender,
+        mail?'在途传报':'等待前线传报',mail?Math.max(0,mail.path.end-w.now):p.signal])
+    }
+    const prep=Math.max(0,(p.after||0)-w.now)
+    if (!prep && facts.has(informed)) facts.add(ready)
+    else rules.push([ready,informed,person,'整队',prep])
+    const at=u.at || u.path?.goal
+    if(u.path)rules.push([at,null,person,'已在行军',Math.max(0,u.path.end-w.now)])
+    else if(u.at && (u.at===p.goal || facts.has(ready))) facts.add(u.at)
+    else if(u.at)rules.push([u.at,ready,person,'就地待命',0])
+    for(const a of p.actions)rules.push([a.gives,a.requires,person,a.id,a.cost])
+    const plan=regressGoals([p.goal],facts,rules,p.deadline)
+    const reason=!actor.alive||actor.wounded?'人物失去行动能力':u.routed?'部队溃退':
+      u.at===p.goal?'已到达':u.skirmish?'接战中':w.control===person?'玩家执掌':
+      w.now>p.deadline?'窗口已过':plan.exhausted?'预算耗尽':plan.latest==null?'缺少条件或路线':
+      plan.latest<w.now?'预计迟到':'准备'
+    result[person]={...plan,asOf:w.now,goal:p.goal,reason,deadline:p.deadline}
+  }
+  return result
+}
+
+function localPlan(view,objective,done,alarm) {
+  const {unit,goal,requires,after=0,actions,origins}=objective
+  const u=ownUnit(view,unit)
+  const rejected=[]
+  const blocked = !u || !view.you.authority.includes(unit) ? '无权调动' :
+    u.path || u.skirmish || u.routed ? '部队正在行动' :
+    u.morale<40 ? '士气不足，等待整队' :
+    view.now<after ? '尚未就绪' :
+    requires && !(requires==='kyoto_news'?alarm:view.facts?.[requires]) ? '尚未获报' :
+    u.at===goal?'已到达':!origins[u.at]?.length?'已偏离路线':null
+  const options=actions.filter(a=>{
+    const reason=blocked || (done[a.id]!=null?'已下令':null)
+    if (reason) rejected.push({id:a.id,reason})
+    return !reason
+  })
+  // No risk from unseen enemies. A witnessed formation costs a detour
+  // only while the observation is fresh enough to act on.
+  for(let i=0;i<options.length;i++){
+    const a=options[i]
+    const threat=view.units.some(v=>v.source==='sight' && v.side!==view.you.side &&
+      v.at===a.gives && view.now-v.seen<=600 && objective.enemies?.includes(v.side))
+    if(threat)options[i]={...a,risk:Math.max(1800,a.cost)}
+  }
+  const result=searchPlan([u?.at],options,goal,32,{basis:u?.at,rejected})
+  const selected=options.find(a=>a.id===result.selected)
+  const plan={goal,at:u?.at,steps:result.choices[0]?.steps||[],
+    choices:result.choices,rejected,expanded:result.expanded,
+    basis:requires ? view.facts?.[requires]?.source || requires : '本职',
+    risks:options.filter(a=>a.risk).map(a=>a.id)}
+  if (!selected) return {plan}
+  return {plan,rule:selected.id,wait:30,
+    action:{kind:'order',unit,to:selected.gives,reason:selected.reason}}
+}
+
+function ownUnit(view, id) {
+  return view?.units?.find(u => u.id === id && (u.source === 'self' || u.source === 'command'))
+}
+
+export function agentDecision({scenarioId, personId, view, objective, memory = {}}) {
+  if (!view?.you?.alive || view?.you?.wounded) return {wait: 120}
+  const done = memory.done || {}
+  const news = view.facts?.kyoto_news
+  const alarm = news && (news.claims?.state === 'under_attack' && news.claims?.site ||
+    news.claims?.nobunaga === 'seen_alive_at_exit')
+  const vanguard = ownUnit(view, 'hashiba-vanguard')
+  const route=objective && localPlan(view,objective,done,alarm)
+  if (route?.action) return route
+  if (objective?.follow && done[objective.follow.id] == null) {
+    const {id,from,to,reason}=objective.follow
+    const unit=ownUnit(view,objective.unit)
+    const victory=view.aftermath?.findLast(r=>r.site===from && r.units.some(u=>u.id===unit?.id))
+    if(victory?.winner===view.you.side && unit && !unit.path && !unit.skirmish && !unit.routed && unit.at===from)
+      return {rule:id, wait:30,plan:{goal:to,steps:[id],rejected:[],basis:victory.id},
+        action:{kind:'order',unit:unit.id,to,reason}}
+  }
+  if (scenarioId === 'honnoji1582' && (personId === 'nobunaga' || personId === 'mori_ran') &&
+      done.alarmHeir == null) {
+    const sk = view.skirmishes?.find(s => s.status === 'active' && s.units.includes(view.you.unit))
+    const attacker = view.units.find(u=>u.source==='sight' && u.side!==view.you.side &&
+      u.at===sk?.site && sk?.units.includes(u.id))
+    if (sk && attacker) {
+      return {rule:'alarmHeir', wait:30,
+        action:{kind:'report', to:'nobutada', topic:'kyoto_news',
+          claims:{site:sk.site, state:'under_attack', seenAt:view.now, attacker:attacker.side},
+          observedAt:view.now}}
+    }
+  }
+  if (scenarioId === 'honnoji1582' && personId === 'nobutada' &&
+      done.tellWest == null && alarm) {
+    return {rule:'tellWest', wait:30,
+      action:{kind:'report', to:'hideyoshi', topic:'kyoto_news',
+        claims:{...news.claims, relayedBy:'nobutada'}, observedAt:news.observedAt}}
+  }
+  if (scenarioId === 'honnoji1582' && personId === 'hideyoshi' &&
+      (done.eastReturn != null || vanguard?.at === 'kyoto_streets') &&
+      done.letterNakagawa == null) {
+    return {rule:'letterNakagawa', wait:30,
+      action:{kind:'letter', to:'nakagawa', topic:'request_passage',
+        claims:{from:'hideyoshi', guarantee:'safe_passage', route:'yamazaki'}, observedAt:view.now}}
+  }
+  if (scenarioId === 'honnoji1582' && personId === 'hideyoshi' &&
+      (done.eastReturn != null || vanguard?.at === 'kyoto_streets') &&
+      done.mainEast == null) {
+    const unit = ownUnit(view, 'hashiba-main')
+    if (unit && !unit.path && !unit.skirmish && unit.at === 'takamatsu') {
+      return {rule:'mainEast', wait:30,
+        action:{kind:'order', unit:'hashiba-main', to:'kyoto_streets', reason:'先锋已东返，羽柴本队跟进'}}
+    }
+  }
+  if (scenarioId === 'honnoji1582' && personId === 'nakagawa' && done.answerLetter == null) {
+    const letter = view.messages?.find(m => m.kind === 'letter' && m.status === 'delivered' && m.from === 'hideyoshi')
+    if (letter) {
+      const unit = ownUnit(view, 'nakagawa-guard')
+      if (letter.claims?.guarantee === 'safe_passage' && unit && !unit.path && !unit.skirmish) {
+        return {rule:'answerLetter', wait:30,
+          action:{kind:'order', unit:'nakagawa-guard', to:'yamazaki', reason:'秀吉来信担保，先移山口观望'}}
+      }
+      return {rule:'answerLetter', wait:30,
+        action:{kind:'report', to:'hideyoshi', topic:'nakagawa_answer', claims:{answer:'hold'},
+          observedAt:view.now}}
+    }
+  }
+  if ((scenarioId === 'owari1560' && (personId === 'maru' || personId === 'washi')) &&
+      ((personId === 'maru' && done.reportMaru == null) || (personId === 'washi' && done.reportWashi == null))) {
+    const unit = ownUnit(view, personId)
+    const sk = view.skirmishes?.find(s => s.status === 'active' && s.units.includes(personId))
+    if (unit && sk) {
+      return {rule:personId === 'maru' ? 'reportMaru' : 'reportWashi', wait:30,
+        action:{kind:'report', to:'nobunaga', topic:'owari_alarm',
+          claims:{site:unit.at, state:'under_attack', seenAt:view.now}, observedAt:view.now}}
+    }
+  }
+  if (scenarioId === 'owari1560' && personId === 'nobunaga' && view.facts?.owari_alarm) {
+    const oda = ownUnit(view, 'oda'), rear = ownUnit(view, 'rear')
+    const reacted = done.reactAlarm != null || (oda && (oda.at === 'zen' || oda.at === 'pass'))
+    const calledRear = done.callRear != null || (rear && (rear.at === 'zen' || rear.at === 'pass'))
+    const advancedMain = done.advanceMain != null || (oda && oda.at === 'pass' && !oda.path)
+    const followedMain = done.followMain != null || (rear && rear.at === 'pass' && !rear.path)
+    if (reacted && !calledRear) {
+      if (rear && !rear.path && !rear.skirmish) {
+        return {rule:'callRear', wait:30,
+          action:{kind:'order', unit:'rear', to:'zen', reason:'传令后队跟进善照寺'}}
+      }
+    }
+    if (calledRear && !advancedMain &&
+        [oda, rear].every(u => u && !u.path && !u.skirmish && u.at === 'zen')) {
+      return {rule:'advanceMain', wait:30,
+        action:{kind:'order', unit:'oda', to:'pass', reason:'后队已到，向中岛方向进兵'}}
+    }
+    if (advancedMain && !followedMain &&
+        rear && !rear.path && !rear.skirmish && rear.at === 'zen') {
+      return {rule:'followMain', wait:30,
+        action:{kind:'order', unit:'rear', to:'pass', reason:'随本队向中岛方向进兵'}}
+    }
+  }
+  if (view.you.commandsBattle) {
+    // Battlefield judgement only uses the visible skirmish, own morale and
+    // the arms of own visible units; no hidden enemy roster or unit position
+    // enters this choice. A trait only changes stance, never movement/road.
+    const sk = view.skirmishes?.find(s => s.status === 'active' && s.units.includes(view.you.unit))
+    if (sk) {
+      const mine = view.units.filter(u => sk.units.includes(u.id) && u.side === view.you.side)
+      const total = mine.reduce((n, u) => n + (u.alive || 0), 0)
+      const horse = total ? mine.reduce((n, u) => n + (u.alive || 0) * (u.arms?.horse || 0), 0) / total : 0
+      const morale = sk.morale?.[view.you.side] ?? 100
+      const gate=view.forts?.[sk.site]?.gate
+      const stance = morale <= 20 ? '撤退' : gate>0 ?
+        (sk.defender===view.you.side?'压制攻门':'攻门') : morale >= 70 && horse >= .14 ? '强攻' : morale < 35 ? '坚守' : '常'
+      if (sk.stances?.[view.you.side] !== stance) {
+        return {rule:'chooseStance', wait:30,
+          action:{kind:'stance', stance, skirmish:sk.id}}
+      }
+    }
+  }
+  return {wait:60,plan:route?.plan}
+}

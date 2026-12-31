@@ -8,6 +8,11 @@ export function checkLoadout(s){
      !Number.isInteger(s.hp)||s.hp<0||s.hp>8||s.weapon!=='katana'||
      s.max!=null&&(!Number.isInteger(s.max)||s.max<s.hp||s.max>8||s.max<=0)))throw Error('亲战状态损坏')
 }
+export function bodyState({hp,max,medicine,stamina,stance}){
+  const state={hp,max,medicine,stamina,stance,weapon:'katana'}
+  checkLoadout(state)
+  return state
+}
 export function leader(w,y=-5){
   const id=w.control,actor=fighter(id,1,0,y,8)
   const state=w.people[id].personal
@@ -73,8 +78,7 @@ export function settle(ctx,f){
   for(const a of f.actors)checkLoadout({...a,weapon:'katana'})
   const losses=commitWounds(w,b,f.actors.filter(a=>!a.hp).map(a=>a.id))
   stow(w,f.actors[0])
-  for(const {id,hp,max,medicine,stamina,stance} of f.actors.slice(1))
-    w.people[id].personal={hp,max,medicine,stamina,stance,weapon:'katana'}
+  for(const a of f.actors.slice(1))w.people[a.id].personal=bodyState(a)
   for(const a of f.actors){
     if(a.hp)continue
     const owner=b.units.map(id=>w.units[id]).find(v=>v.roll.includes(a.id))

@@ -1,0 +1,1417 @@
+// Versioned chronicle kernel. This is the scenario-agnostic state/command
+// layer for historical events. It deliberately has no DOM, rendering, asset or
+// pathfinding implementation of its own: travel uses the shared geography port.
+import {position, route} from '../geography.mjs'
+import {createSweep} from '@astra/engine/geometry'
+import {scanContacts,advanceWorld, priorReceipt, transferControl} from '../world.mjs'
+import {commitWounds,deployRanks} from '../battle.mjs'
+import {bodyState} from '../personal.mjs'
+import {withinReach} from '../signals.mjs'
+import {mobilize, validateCorps, staffActions, staffOrder, staffView} from '../corps.mjs'
+import {decide} from '../../../ai/owari.mjs'
+import {agentDecision,prepareObjectives,forecastObjectives} from '../../../ai/chronicle.mjs'
+import {createRandom} from '@astra/engine/simulation'
+
+const clone = value => structuredClone(value)
+const isPerson = (sc, id) => Object.hasOwn(sc.people, id)
+const isUnit = (sc, id) => Object.hasOwn(sc.units, id)
+function muster(sc,w) {
+  for (const [id,u] of Object.entries(w.units)) {
+    const spec = sc.units[id]
+    Object.assign(u,{name:spec.name,side:spec.side, boss:spec.boss, guard:spec.goal === spec.home, members:spec.members})
+  }
+  mobilize(w)
+  for (const u of Object.values(w.units)) delete u.members
+}
+const weatherAt = (sc, now) => (sc.weather || []).find(w => now >= w.from && now <= w.to) || null
+
+function initial(sc, map, options) {
+  const people = {}
+  for (const [id, spec] of Object.entries(sc.people)) {
+    people[id] = {
+      unit: spec.unit,
+      alive: true,
+      wounded: false,
+      hp: spec.hp ?? 8,
+      max: spec.max ?? spec.hp ?? 8,
+      stamina: 100, medicine: 3, stance: 2000, weapon:'katana',
+      merit: 0,
+      honor: 0,
+      rewarded: 0,
+      deeds: [],
+      knowledge: {units: {}, facts: structuredClone(sc.initialFacts?.[id] || {}), messages: {}},
+    }
+  }
+  const units = {}
+  for (const [id, spec] of Object.entries(sc.units)) {
+    const at = spec.at ?? spec.home
+    units[id] = {id, at, home: spec.home, path: null, order: null, goal: spec.goal, readyAt: spec.prep, received: 0,
+      morale: 100, routed: false, skirmish: null, acting: null, restStart: null}
+  }
+  const control = options.control === undefined ? (sc.leaders?.[0] ?? null) : options.control
+  const state = {
+    schema: 1,
+    scenario: sc.id,
+    version: sc.version,
+    mapHash: map.hash ?? sc.mapHash,
+    now: 0,
+    branch: options.branch || 'main',
+    parent: options.parent || null,
+    epoch: 0,
+    control,
+    mode: options.mode === 'career' ? 'career' : 'free',
+    play: 'map',
+    speed: 1,
+    pause: {},
+    random: {seed: options.seed ?? 1582000, state: options.seed ?? 1582000},
+    inputs: [],
+    receipts: {},
+    events: [],
+    orders: [],
+    mail: [],
+    riders: {},
+    opportunities: {},
+    agency: {},
+    skirmishes: {},
+    field: null,
+    owners: Object.fromEntries(Object.entries(sc.sites).map(([id, site]) => [id, site.owner ?? null])),
+    forts: Object.fromEntries(Object.entries(sc.forts || {}).map(([id, fort]) => [id, {gate:fort.gate, max:fort.max ?? fort.gate}])),
+    aftermath: [],
+    people,
+    units,
+  }
+  if (sc.muster) muster(sc,state)
+  evaluateOpportunities(sc, state, null, true)
+  return state
+}
+
+export function checkChronicle(sc, map, state) {
+  if (state.schema !== 1 || state.scenario !== sc.id || state.version !== sc.version ||
+      state.mapHash !== (map.hash ?? sc.mapHash)) throw Error('剧本或路网版本不符')
+  if (!Number.isSafeInteger(state.now) || state.now < 0 || !Number.isInteger(state.epoch) ||
+      !['free', 'career'].includes(state.mode) || !Array.isArray(state.inputs) ||
+      !Array.isArray(state.orders) || !Array.isArray(state.mail) || !Array.isArray(state.events) ||
+      !state.people || !state.units || !state.pause || !state.receipts) throw Error('世界日程损坏')
+  if (sc.muster && state.corps) validateCorps(state)
+  if (state.control !== null && !isPerson(sc, state.control)) throw Error('受控人物不存在')
+  for (const id of Object.keys(sc.people)) if (!state.people[id]) throw Error('人物缺失 ' + id)
+  for (const id of Object.keys(sc.units)) if (!state.units[id]) throw Error('部队缺失 ' + id)
+  for (const [id, unit] of Object.entries(state.units)) {
+    if (!sc.units[id] || !sc.sites[unit.at ?? unit.home]) throw Error('部队位置损坏 ' + id)
+    if (unit.camp && (unit.path || unit.at || !Number.isFinite(unit.camp.x+unit.camp.y) ||
+        !map.grid.at(unit.camp.x,unit.camp.y))) throw Error('驻军位置损坏 '+id)
+    if (unit.path) {
+      const p = unit.path
+      if (!p.legs?.length || !Number.isFinite(p.start + p.end) || !sc.sites[p.goal]) throw Error('行程损坏 ' + id)
+    }
+  }
+  for (const [id,duty] of Object.entries(state.riders || {})) {
+    if (!state.people[id]?.alive || state.people[id].wounded || id===state.control ||
+        !state.mail.some(m=>m.id===duty.mail && m.carrier===id)) throw Error('信使名册冲突')
+  }
+  for (const m of state.mail) {
+    if (!isPerson(sc, m.from) || !isPerson(sc, m.to) || !m.path) throw Error('传报损坏 ' + m.id)
+  }
+  return true
+}
+
+function pushEvent(state, kind, actor, target, witnesses, detail = {}, publicEvent = false) {
+  const id = state.events.length + 1
+  state.events.push({id, time: state.now, kind, actor, target, witnesses: [...new Set(witnesses)], detail, public: publicEvent})
+  return id
+}
+
+function unitMembers(sc, w, unitId) {
+  return sc.units[unitId].members.filter(id => w.people[id]?.alive && !w.people[id]?.wounded && !w.riders?.[id])
+}
+
+function battleWitnesses(sc,w,sk) {
+  return [...new Set(sk.units.flatMap(id => sc.units[id].members.filter(pid => w.people[pid]?.alive && !w.riders[pid])))]
+}
+
+function personUnit(sc, w, personId) {
+  return w.people[personId]?.unit || sc.people[personId]?.unit
+}
+
+function pointOfSite(sc, site) {
+  const p = sc.sites[site]
+  return p ? {x: p.x, y: p.y} : null
+}
+
+function unitPoint(sc, w, unitId) {
+  const unit = w.units[unitId]
+  if (unit.path) return position(unit.path, w.now)
+  return unit.camp || pointOfSite(sc, unit.at ?? unit.home)
+}
+
+function personPoint(sc, w, personId) {
+  return unitPoint(sc, w, personUnit(sc, w, personId))
+}
+
+function hostile(sc, a, b) {
+  return (sc.hostile || []).some(([x, y]) => (x === a && y === b) || (x === b && y === a))
+}
+
+function activeSide(sc, w, sk, side) {
+  return sk.units.filter(id => sc.units[id].side === side && !w.units[id].routed)
+    .flatMap(id => unitMembers(sc, w, id))
+}
+
+function pickWounded(sc, sk, candidates, rng) {
+  // Commanders are protected by the officers around them while any ordinary
+  // member remains; named people are still exposed once that protection is gone.
+  const leaders = new Set(sk.units.map(id => sc.units[id].leader))
+  const protectedPool = candidates.filter(id => !leaders.has(id))
+  const pool = protectedPool.length ? protectedPool : candidates
+  if (!pool.length) return null
+  return pool[Math.floor(rng.next() * pool.length) % pool.length]
+}
+
+function startOrJoinSkirmish(sc, w, emitted, a, b, point=null) {
+  let sk = point ? w.skirmishes[a.skirmish || b.skirmish] :
+    Object.values(w.skirmishes).find(s => s.status === 'active' && s.site === a.at)
+  const fresh = !sk
+  if (!sk) {
+    sk = {id:'s' + (Object.keys(w.skirmishes).length + 1), site:point ? null : a.at, point, started:w.now, next:w.now + 120,
+      round:0, status:'active', units:[], stances:{}, morale:{}, entry:{}, wounded:[],
+      width:point?.width ?? sc.sites[a.at]?.front ?? 24}
+    w.skirmishes[sk.id] = sk
+  }
+  for (const u of [a, b]) {
+    if (!sk.units.includes(u.id)) {
+      if (sk.point) {
+        if (u.path) u.formed=w.now
+        u.camp=unitPoint(sc,w,u.id)
+        u.path=null
+        u.at=null
+      }
+      sk.units.push(u.id)
+      sk.entry[u.id] = w.now
+      const order = u.order && w.orders.find(o => o.id === u.order)
+      if (order && order.state === 'accepted') { order.state = 'interrupted'; order.interruptedAt = w.now }
+      u.order = null
+      u.goal = null
+      u.skirmish = sk.id
+      const commander=leaderOf(sc,w,u.id)
+      if(w.agency[commander]) w.agency[commander].next=w.now
+      // Carry morale into the next battle. Fresh arrivals can bolster
+      // their own side, but cannot reset an exhausted column to full.
+      const side=sc.units[u.id].side
+      const count=unitMembers(sc,w,u.id).length, total=activeSide(sc,w,sk,side).length
+      const prior=sk.morale[side] ?? u.morale ?? 100
+      sk.morale[side]=Math.round((prior*(total-count)+(u.morale??100)*count)/Math.max(1,total))
+      sk.stances[sc.units[u.id].side] ??= '常'
+    }
+  }
+  for (const id of sk.units) {
+    const other = sc.units[id]
+    for (const observerId of sk.units) {
+      if (observerId === id || sc.units[observerId].side === other.side) continue
+      witnessUnit(sc,w,observerId,id,unitPoint(sc,w,id))
+    }
+  }
+  if (emitted && fresh) {
+    const witnesses = battleWitnesses(sc,w,sk)
+    pushEvent(w, 'skirmish_started', a.id, b.id, witnesses, {skirmish:sk.id, site:sk.site, point:sk.point, units:[...sk.units]})
+  }
+}
+
+// Contact on a road interrupts the march at its measured position. A
+// garrison defending the destination still fights at its gate, not in a field.
+function encounterColumns(sc,map,w,sweep) {
+  const units=Object.values(w.units)
+  if (!units.some(u=>u.path) && w.now%60) return
+  const columns=units.filter(u=>!u.routed).map(u=>({
+    ...unitPoint(sc,w,u.id),id:u.id,side:sc.units[u.id].side,battle:u.skirmish,
+    prev:u.path && position(u.path,w.now-1)
+  }))
+  const see=(a,b)=>{
+    if (w.now%60 || a.battle || !w.units[a.id].path && !w.units[b.id].path) return
+    witnessUnit(sc,w,a.id,b.id,{x:b.x,y:b.y})
+  }
+  const pairs=scanContacts(map.grid,sweep,columns,weatherAt(sc,w.now)?.kind==='rain'?.46:1,
+    see,(a,b)=>hostile(sc,a.side,b.side))
+  for (const [p,q] of pairs) {
+    const a=w.units[p.id], b=w.units[q.id]
+    if (a.skirmish && b.skirmish || a.at && b.at || a.path && a.goal===b.at || b.path && b.goal===a.at) continue
+    const battle=w.skirmishes[a.skirmish || b.skirmish]
+    if ((battle && !battle.point) || !unitMembers(sc,w,a.id).length || !unitMembers(sc,w,b.id).length) continue
+    const x=(p.x+q.x)/2,y=(p.y+q.y)/2
+    const ford=map.grid.ford(x,y)
+    startOrJoinSkirmish(sc,w,true,a,b,battle?.point || {x,y,ford,width:ford?8:24})
+  }
+}
+
+function detectSkirmishes(sc, w, emitted) {
+  const list = Object.values(w.units).filter(u => !u.path && !u.routed && u.at &&
+    !u.skirmish && unitMembers(sc, w, u.id).length)
+  // Reinforcements arriving at a site already in contact join that same
+  // skirmish; they are not left standing beside it as an unrelated unit.
+  for (const u of list) {
+    const sk = Object.values(w.skirmishes).find(s => s.status === 'active' && s.site === u.at)
+    if (!sk) continue
+    const other = sk.units.map(id => w.units[id])
+      .find(v => hostile(sc, sc.units[v.id].side, sc.units[u.id].side))
+    if (other) startOrJoinSkirmish(sc, w, emitted, other, u)
+  }
+  const free = list.filter(u => !u.skirmish)
+  for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
+    const a = free[i], b = free[j]
+    if (a.at !== b.at || !hostile(sc, sc.units[a.id].side, sc.units[b.id].side)) continue
+    startOrJoinSkirmish(sc, w, emitted, a, b)
+  }
+}
+
+function endSkirmish(sc, w, emitted, sk, winner, broken, map = null) {
+  const sides = [...new Set(sk.units.map(id => sc.units[id].side))]
+  const witnesses = battleWitnesses(sc,w,sk)
+  for (const id of sk.units) {
+    const unit = w.units[id], side = sc.units[id].side
+    unit.skirmish = null
+    unit.morale = sk.morale[side] ?? 0
+    unit.routed = broken.includes(side)
+    if (unit.routed && map && (unit.at || unit.camp)) {
+      const from=unitPoint(sc,w,id)
+      const stations=Object.keys(sc.sites).filter(site=>site!==unit.at &&
+        w.owners[site]===side && !Object.values(w.units).some(u=>u.at===site && u.skirmish))
+      const range=id=>Math.hypot(sc.sites[id].x-from.x,sc.sites[id].y-from.y)
+      stations.sort((a,b)=>range(a)-range(b))
+      if (unit.home!==unit.at && !w.owners[unit.home]) stations.unshift(unit.home)
+      else if (stations.includes(unit.home)) stations.unshift(stations.splice(stations.indexOf(unit.home),1)[0])
+      for (const goal of stations) {
+        const path=route(map,from,[pointOfSite(sc,goal)])
+        if (path.status!=='found') continue
+        delete unit.camp
+        unit.path={...path,goal,start:w.now,end:w.now+path.time}
+        unit.at=null
+        unit.goal=goal
+        unit.order=null
+        break
+      }
+    }
+  }
+  sk.status = 'ended'; sk.endedAt = w.now; sk.winner = winner
+  if (winner && sk.site && Object.hasOwn(w.owners, sk.site)) w.owners[sk.site] = winner
+  const record = {
+    id:'a' + ((w.aftermath?.length || 0) + 1), skirmish:sk.id, site:sk.site, point:sk.point,
+    started:sk.started, at:w.now, rounds:sk.round, winner,
+    broken:[...broken], units:sk.units.map(id => ({id, name:sc.units[id].name, side:sc.units[id].side,
+      fit:unitMembers(sc, w, id).length, routed:!!w.units[id].routed})),
+    wounded:[...new Set(sk.wounded || [])], witnesses,
+  }
+  w.aftermath ||= []
+  w.aftermath.push(record)
+  if (winner) {
+    for (const id of sk.units) if (sc.units[id].side === winner) for (const pid of unitMembers(sc, w, id)) {
+      const person = w.people[pid]
+      person.merit = (person.merit || 0) + 1
+      ;(person.deeds ||= []).push({id:record.id + ':' + pid, record:record.id, skirmish:sk.id,
+        site:sk.site, at:w.now, side:winner, kind:'survived_victory'})
+    }
+  }
+  if (emitted) pushEvent(w, 'skirmish_ended', winner, sk.id, witnesses,
+    {skirmish:sk.id, site:sk.site, winner, broken:[...broken], rounds:sk.round, record:record.id})
+  return record
+}
+
+// A reinforcement may join and be seen immediately. Its first full
+// exchange starts at the next boundary, never before it reached this front.
+function rankRoster(sc,w,sk,id,at) {
+  if ((sk.entry[id]??sk.started)>at) return []
+  const unit=w.units[id], excluded=new Set(sk.physical || [])
+  const arrived=unit.formed==null?Infinity:16+12*Math.floor(Math.max(0,at-unit.formed)/60)
+  return unitMembers(sc,w,id).slice(0,arrived).filter(pid=>!excluded.has(pid))
+}
+
+function resolveSkirmishes(sc, w, emitted, locked = null, map = null) {
+  for (const sk of Object.values(w.skirmishes)) {
+    if (sk.status !== 'active' || w.now < sk.next || sk.id === locked) continue
+    if (!w.forts?.[sk.site]?.gate) {
+      for(const side of Object.keys(sk.stances)) if(['攻门','压制攻门'].includes(sk.stances[side])) sk.stances[side]='常'
+      delete sk.detail
+    }
+    const width = sk.width ??= sc.sites[sk.site]?.front ?? 24
+    const sides = [...new Set(sk.units.map(id => sc.units[id].side))]
+    const allWitnesses = battleWitnesses(sc,w,sk)
+    const tally = {}, power = {}, composition = {}
+    const began=sk.next-120
+    const ranks=deployRanks(sk.units,width,sk.round,id=>sc.units[id].side,
+      id=>rankRoster(sc,w,sk,id,began).reverse(),id=>sk.relieve?.includes(id))
+    // Crew already at the gate hold their places across routine rotations.
+    for(const pid of sk.detail || []){
+      const id=w.people[pid].unit, rank=ranks[id]
+      if (!rank?.length || rank.includes(pid) || !rankRoster(sc,w,sk,id,began).includes(pid)) continue
+      const slot=rank.findIndex(other=>!sk.detail.includes(other))
+      if(slot>=0) rank[slot]=pid
+    }
+    sk.ranks=ranks
+    sk.physical=[]
+    sk.relieve=[]
+    for (const side of sides) {
+      tally[side] = sk.units.filter(id=>sc.units[id].side===side).flatMap(id=>ranks[id])
+      let horse = 0, spear = 0, bow = 0, gun = 0
+      for (const pid of tally[side]) {
+        const arm=sc.people[pid].arm
+        horse+=+(arm==='horse')
+        spear+=+(arm==='spear')
+        bow+=+(arm==='bow')
+        gun+=+(arm==='gun')
+      }
+      const total = tally[side].length
+      composition[side] = {total, horse:horse / Math.max(1, total), spear:spear / Math.max(1, total), bow, gun}
+    }
+    sk.composition=composition
+    sk.front = Object.fromEntries(sides.map(side => [side, tally[side].length]))
+    const charges = []
+    for (const side of sides) {
+      const other = sides.find(s => s !== side)
+      const factor = sk.stances[side] === '强攻' ? 1.3 : sk.stances[side] === '坚守' ? .78 : sk.stances[side] === '撤退' ? .55 : 1
+      let shock = 1
+      if (sk.stances[side] === '强攻' && composition[side].horse >= .14) {
+        const countered = (composition[other]?.spear || 0) >= .55
+        shock = countered ? 1.04 : 1.16
+        charges.push({side, other, horseShare:composition[side].horse, spearShare:composition[other]?.spear || 0,
+          countered, shock})
+      }
+      power[side] = tally[side].length * (.5 + (sk.morale[side] ?? 100) / 200) * factor * shock
+    }
+    if (emitted) for (const charge of charges) pushEvent(w, 'cavalry_charge', charge.side, charge.other, allWitnesses,
+      {...charge, skirmish:sk.id, site:sk.site})
+    if (sides.length < 2) {
+      endSkirmish(sc, w, emitted, sk, sides[0] ?? null, [])
+      continue
+    }
+    const fort = w.forts?.[sk.site], owner = w.owners?.[sk.site]
+    if (fort && fort.gate > 0 && owner && sides.includes(owner) && sides.some(s => s !== owner)) {
+      const rng = createRandom(w.random.state)
+      const attackers = sides.filter(s => s !== owner)
+      const attacking = attackers.flatMap(s => tally[s]).slice(0, width)
+      const defending = tally[owner]
+      const crew=attacking.filter(id=>sc.people[id].arm==='spear')
+        .sort((a,b)=>Number(!!sk.detail?.includes(b))-Number(!!sk.detail?.includes(a))).slice(0,6)
+      const shooters=defending.filter(id=>['gun','bow'].includes(sc.people[id].arm))
+      const breaching=sk.stances[attackers[0]]==='攻门' && crew.length>=3
+      const covering=sk.stances[owner]==='压制攻门' && shooters.length>0
+      const working=sk.stances[attackers[0]]!=='撤退' && attacking.length>0
+      const attackerStance = sk.stances[attackers[0]] === '强攻' ? 1.35 : sk.stances[attackers[0]] === '坚守' ? .8 :
+        sk.stances[attackers[0]] === '撤退' ? .55 : 1
+      // An assault detail must assemble at the door before it can strike.
+      // Abandoning the assault or losing the detail breaks its preparation.
+      const prepared=breaching && (sk.detail || []).filter(id=>crew.includes(id)).length>=3
+      sk.detail=breaching?crew:[]
+      const base=Math.floor(attacking.length*.055*attackerStance+rng.next()*2)
+      const damage=working ? Math.min(fort.gate,Math.max(1,base)+(prepared?Math.floor(crew.length*(covering?.5:1)):0)) : 0
+      const beforeGate = fort.gate
+      fort.gate = Math.max(0, fort.gate - damage)
+      const shotsFactor = sk.stances[attackers[0]] === '撤退' ? 1.35 : attackerStance
+      const exposed=covering && breaching ? crew.slice() : attacking.slice()
+      const shots = Math.min(exposed.length, Math.floor(shooters.length * (covering?.17:.09) * shotsFactor + rng.next()))
+      const wounded = []
+      for (let i = 0; i < shots && exposed.length; i++) {
+        const pid = pickWounded(sc, sk, exposed, rng)
+        if (!pid) break
+        exposed.splice(exposed.indexOf(pid), 1)
+        if (w.people[pid].wounded) continue
+        commitWounds(w,sk,[pid],sc.units)
+        wounded.push(pid)
+        if (emitted) pushEvent(w, 'wounded', pid, personUnit(sc, w, pid), allWitnesses,
+          {skirmish:sk.id, site:sk.site, side:sc.people[pid].side})
+      }
+      w.random.state = rng.state
+      sk.round += 1
+      sk.next = w.now + 120
+      if (emitted) pushEvent(w, 'gate_damaged', attackers[0], sk.id, allWitnesses,
+        {skirmish:sk.id, site:sk.site, gate:fort.gate, max:fort.max, beforeGate, damage, prepared:!!prepared, crew:sk.detail, shooters, shots:wounded})
+      if (beforeGate > 0 && fort.gate === 0 && emitted) pushEvent(w, 'gate_broken', attackers[0], sk.id, allWitnesses,
+        {skirmish:sk.id, site:sk.site, gate:0, round:sk.round})
+      const retreating = sides.filter(side => sk.stances[side] === '撤退' || !activeSide(sc,w,sk,side).length)
+      if (retreating.length) {
+        endSkirmish(sc, w, emitted, sk, retreating.length === 1 ? sides.find(s => s !== retreating[0]) : null,
+          retreating, map)
+      }
+      continue
+    }
+    const rng = createRandom(w.random.state)
+    const wounded = []
+    const volleys = []
+    // Commit both releases before resolving either side's impacts. The
+    // casualty batch owns all targets once, regardless of roster iteration.
+    for (const side of sides) {
+      const other = sides.find(s => s !== side)
+      const shooters=tally[side].filter(pid=>['bow','gun'].includes(sc.people[pid].arm))
+      if (!shooters.length) continue
+      const pool = tally[other].slice()
+      const rain = weatherAt(sc, w.now)?.kind === 'rain'
+      const hits = Math.min(pool.length, Math.floor(shooters.length * (rain ? .035 : .07) + rng.next()))
+      const hitIds = []
+      for (let i = 0; i < hits; i++) {
+        const pid = pickWounded(sc, sk, pool, rng)
+        if (!pid) break
+        pool.splice(pool.indexOf(pid), 1)
+        hitIds.push(pid)
+      }
+      volleys.push({side,other,archers:shooters.length,hits:hitIds,rain})
+    }
+    const arrows=volleys.flatMap(v=>v.hits)
+    if(arrows.length)commitWounds(w,sk,arrows,sc.units)
+    for(const volley of volleys){
+      const {side,other,hits}=volley
+      wounded.push(...hits)
+      for (const pid of hits) if (emitted) pushEvent(w,'wounded',pid,personUnit(sc,w,pid),allWitnesses,
+        {skirmish:sk.id,site:sk.site,side:sc.people[pid].side})
+      tally[other]=tally[other].filter(pid=>!w.people[pid].wounded)
+      if(emitted && hits.length)pushEvent(w,'volley',side,other,allWitnesses,{skirmish:sk.id,site:sk.site,...volley})
+    }
+    const losses = {}, before = {}
+    for (const side of sides) {
+      const other = sides.find(s => s !== side)
+      before[side] = tally[side].length
+      const stance = sk.stances[side] === '强攻' ? 1.22 : sk.stances[side] === '坚守' ? .72 : sk.stances[side] === '撤退' ? 1.35 : 1
+      losses[side] = Math.min(tally[side].length,
+        Math.floor(tally[side].length * .055 * (power[other] / Math.max(1, power[side])) * stance + rng.next()))
+    }
+    for (const side of sides) {
+      const meleeLosses=losses[side]
+      losses[side]+=volleys.filter(v=>v.other===side).reduce((total,v)=>total+v.hits.length,0)
+      const candidates = tally[side].filter(pid => !w.people[pid].wounded)
+      for (let i = 0; i < meleeLosses && candidates.length; i++) {
+        const pid = pickWounded(sc, sk, candidates, rng)
+        if (!pid) break
+        candidates.splice(candidates.indexOf(pid), 1)
+        commitWounds(w,sk,[pid],sc.units)
+        wounded.push(pid)
+        if (emitted) pushEvent(w, 'wounded', pid, personUnit(sc, w, pid), allWitnesses,
+          {skirmish:sk.id, site:sk.site, side})
+      }
+      const other = sides.find(s => s !== side)
+      // Count casualties proportionally to the troops who had reached
+      // this side at the beginning of the exchange. Include both volleys.
+      const present=sk.units.filter(id=>sc.units[id].side===side && sk.entry[id]<=began)
+        .reduce((n,id)=>n+unitMembers(sc,w,id).length,0)
+      const shock=Math.ceil(100*losses[side]/Math.max(1,present+losses[side]))
+      sk.morale[side] = Math.max(0, (sk.morale[side] ?? 100) -
+        shock - (power[side] < power[other] ? 1 : 0) - (sk.stances[side] === '强攻' ? 1 : 0))
+    }
+    w.random.state = rng.state
+    sk.round += 1
+    const survivors = Object.fromEntries(sides.map(side => [side, activeSide(sc, w, sk, side).length]))
+    const broken = sides.filter(side => survivors[side] === 0 || sk.morale[side] <= 20 || sk.stances[side] === '撤退')
+    if (broken.length) {
+      const winner = broken.length === 1 ? sides.find(s => s !== broken[0]) : null
+      endSkirmish(sc, w, emitted, sk, winner, broken, map)
+    } else {
+      sk.next = w.now + 120
+      if (emitted) pushEvent(w, 'skirmish_round', null, sk.id, allWitnesses,
+        {skirmish:sk.id, site:sk.site, round:sk.round, losses, survivors, before, wounded, volleys})
+    }
+  }
+}
+
+function condition(sc, w, req) {
+  switch (req.type) {
+    case 'alive': return !!w.people[req.person]?.alive
+    case 'personAt': {
+      if (!w.people[req.person]?.alive) return false
+      const unit = w.units[personUnit(sc, w, req.person)]
+      return !unit.path && unit.at === req.site
+    }
+    case 'unitAt': {
+      const unit = w.units[req.unit]
+      return !!unit && !unit.path && unit.at === req.site
+    }
+    case 'knows': {
+      const k = w.people[req.person]?.knowledge.facts[req.fact]
+      return !!k && (req.value === undefined || JSON.stringify(k.claims) === JSON.stringify(req.value))
+    }
+    case 'orderState': return w.orders.find(o => o.id === req.order)?.state === req.state
+    default: return false
+  }
+}
+
+function evaluateOpportunities(sc, w, emitted, initial = false) {
+  for (const opp of sc.opportunities || []) {
+    const old = w.opportunities[opp.id]
+    const [start, end] = opp.window || [0, Infinity]
+    const missing = (opp.requires || []).filter(req => !condition(sc, w, req))
+      .map(req => req.label || req.type + ':' + (req.person || req.unit || req.site || req.fact || ''))
+    let status
+    let reason = null
+    if (w.now < start) status = 'pending'
+    else if (w.now > end) { status = 'expired'; reason = 'window_expired' }
+    else if (missing.length) status = old?.openedAt != null ? 'closed' : 'pending'
+    else status = 'open'
+    const next = {id: opp.id, title: opp.title, status, missing, openedAt: old?.openedAt ?? null,
+      closedAt: old?.closedAt ?? null, reason}
+    if (status === 'open' && next.openedAt === null) next.openedAt = w.now
+    if ((status === 'closed' || status === 'expired') && next.closedAt === null) next.closedAt = w.now
+    if (old && old.status === status && JSON.stringify(old.missing) === JSON.stringify(missing) &&
+        old.openedAt === next.openedAt && old.closedAt === next.closedAt) continue
+    w.opportunities[opp.id] = next
+    if (!initial && emitted && old?.status !== status) {
+      pushEvent(w, 'opportunity_' + status, null, opp.id, [], {missing, reason, title: opp.title})
+    }
+  }
+}
+
+function witnessUnit(sc,w,observer,id,point=null) {
+  const at=w.units[id].at
+  if (observer===id || !point && (!at || w.units[observer].at!==at)) return
+  const spec=sc.units[id]
+  for (const pid of unitMembers(sc,w,observer)) {
+    w.people[pid].knowledge.units[id] = {id,side:spec.side,name:spec.name,
+      ...(point || pointOfSite(sc,at)),at,seen:w.now,source:'sight'}
+  }
+}
+
+function updateUnits(sc, w, emitted) {
+  for (const [unitId, unit] of Object.entries(w.units)) {
+    if (!unit.path || w.now < unit.path.end) continue
+    const order = unit.order && w.orders.find(o => o.id === unit.order)
+    unit.formed=w.now
+    unit.at = unit.path.goal
+    unit.goal = unit.path.goal
+    unit.path = null
+    unit.order = null
+    const members = unitMembers(sc, w, unitId)
+    pushEvent(w, 'arrival', unitId, unit.at, members, {order: order?.id || null})
+    if (order && order.state === 'accepted') {
+      order.state = 'completed'
+      order.completedAt = w.now
+    }
+    // Arrival is a real sighting only for people in the same place. This is
+    // deliberately coarse for W1; W2 replaces it with a visibility-aware pass.
+    for (const otherId of Object.keys(w.units)) {
+      const other = w.units[otherId]
+      if (other === unit || other.path || other.at !== unit.at) continue
+      witnessUnit(sc,w,otherId,unitId)
+      witnessUnit(sc,w,unitId,otherId)
+    }
+    if (unit.routed) {
+      unit.routed = false
+      unit.morale = Math.max(unit.morale || 0, 25)
+      if (emitted) pushEvent(w, 'rally', unitId, unit.at, members, {site:unit.at})
+    }
+    if (emitted) evaluateOpportunities(sc, w, emitted)
+  }
+}
+
+function restUnits(sc, w, emitted) {
+  for (const [id, unit] of Object.entries(w.units)) {
+    const eligible = !unit.path && !unit.skirmish && !unit.routed && unit.at === unit.home && (unit.morale ?? 100) < 100
+    if (!eligible) { unit.restStart = null; continue }
+    if (unit.restStart == null) { unit.restStart = w.now; continue }
+    if (w.now - unit.restStart < 3600) continue
+    unit.morale = Math.min(100, (unit.morale || 0) + 10)
+    unit.restStart = w.now
+    if (emitted) pushEvent(w, 'rested', id, unit.at, unitMembers(sc, w, id), {unit:id, morale:unit.morale})
+  }
+}
+
+function startMove(sc, map, w, emitted, unitId, to, orderId) {
+  const unit = w.units[unitId]
+  const from = unitPoint(sc, w, unitId)
+  const destination = pointOfSite(sc, to)
+  if (!destination) return {error: '未知地点'}
+  const path = route(map, from, [destination], false, 0, 1)
+  if (path.status !== 'found') return {error: path.status === 'budgetExceeded' ? '路程过长' : '无法抵达'}
+  if (unit.at) for (const other of Object.values(w.units)) witnessUnit(sc,w,unitId,other.id)
+  delete unit.camp
+  delete unit.formed
+  unit.path = {...path, goal: to, start: w.now, end: w.now + path.time}
+  unit.at = null
+  unit.goal = to
+  unit.order = orderId || null
+  return {ok: true, path: unit.path}
+}
+
+// Address the last known station, never a hidden recipient trajectory.
+function dispatchPoint(sc,w,from,to,kind,orderId) {
+  const sender = personUnit(sc,w,from), target = personUnit(sc,w,to)
+  const here = w.units[sender]
+  if (sender === target || here.at && here.at === w.units[target].at) return unitPoint(sc,w,sender)
+  if (kind === 'receipt') {
+    const order = w.orders.find(o => o.id === orderId)
+    if (order?.reply) return order.reply
+  }
+  const known = w.people[from].knowledge.units[target]
+  if (known) return {x:known.x,y:known.y}
+  const house=w.houses?.[sc.units[sender].side]
+  const station = (house?.pending?.[target]?.answer==='受令' || sc.standing?.includes(target)) && house?.stations[target]
+  return pointOfSite(sc,station || sc.units[target].at)
+}
+
+function freeRunners(sc,w,unit) {
+  const busy = new Set(w.field?.front.roster || [])
+  return unitMembers(sc,w,unit).filter(id=>id!==w.control && id!==leaderOf(sc,w,unit) &&
+    !busy.has(id) && sc.people[id].role==='ashigaru')
+}
+
+function sendMail(sc, map, w, emitted, {from, to, kind, topic, claims, observedAt, orderId, receiptFor, prepared}) {
+  const sender = w.people[from]
+  const recipient = w.people[to]
+  if (!sender?.alive || !recipient) return {error: '人物不在'}
+  const start = personPoint(sc, w, from)
+  const dest = dispatchPoint(sc,w,from,to,kind,orderId)
+  const path = prepared || route(map, start, [dest], true)
+  if (path.status !== 'found') return {error: '无使者或通路'}
+  const unit=personUnit(sc,w,from)
+  const original=receiptFor && w.mail.find(m=>m.kind==='order' && m.orderId===receiptFor)
+  const carrier=unit===personUnit(sc,w,to)?null:original?.carrier || freeRunners(sc,w,unit).at(-1)
+  if (carrier===undefined) return {error:'无可用信使'}
+  const mail = {
+    carrier,
+    id: 'm' + (w.mail.length + 1),
+    from, to, kind, topic: topic ?? kind, claims: claims ?? null,
+    observedAt: observedAt ?? w.now, sent: w.now, orderId: orderId ?? null, receiptFor: receiptFor ?? null,
+    path: {...path, start: w.now, end: w.now + path.time},
+    status: 'transit', expires: w.now + path.time + 5400,
+  }
+  if (carrier) w.riders[carrier]={mail:mail.id}
+  w.mail.push(mail)
+  pushEvent(w, 'message_sent', from, to, [from], {mail: mail.id, kind: mail.kind, topic: mail.topic, order: mail.orderId})
+  return {ok: true, mail}
+}
+
+function deliverMail(sc, map, w, emitted, mail) {
+  mail.status = 'delivered'
+  mail.arrived = w.now
+  const recipient = w.people[mail.to]
+  const knowledge = recipient.knowledge
+  knowledge.messages[mail.id] = {
+    from: mail.from, kind: mail.kind, topic: mail.topic, claims: mail.claims,
+    observedAt: mail.observedAt, sentAt: mail.sent, arrivedAt: w.now, order: mail.orderId,
+  }
+  if (mail.claims !== null) {
+    const next = {
+      claims: mail.claims, source: mail.from, mail: mail.id,
+      observedAt: mail.observedAt, sentAt: mail.sent, arrivedAt: w.now,
+    }
+    if (w.agency[mail.to]) w.agency[mail.to].next=w.now
+    const prior = knowledge.facts[mail.topic]
+    if (!prior) knowledge.facts[mail.topic] = next
+    else if (mail.observedAt < (prior.observedAt ?? 0)) {
+      prior.conflicts = [...(prior.conflicts || []), {...next, stale:true}]
+    } else {
+      const conflict = JSON.stringify(prior.claims) !== JSON.stringify(mail.claims)
+      next.conflicts = [...(prior.conflicts || []), ...(conflict ? [{claims:prior.claims, source:prior.source,
+        observedAt:prior.observedAt, mail:prior.mail, stale:true}] : [])]
+      knowledge.facts[mail.topic] = next
+    }
+  }
+  pushEvent(w, 'message_arrived', mail.from, mail.to, [mail.to], {
+    mail: mail.id, kind: mail.kind, topic: mail.topic, order: mail.orderId,
+    observedAt: mail.observedAt, sent: mail.sent, arrived: w.now,
+  })
+  if (mail.kind === 'order') receiveOrder(sc, map, w, emitted, mail)
+  if (mail.kind === 'receipt') receiveReceipt(sc, w, mail)
+  if (mail.carrier && mail.kind!=='order') returnRunner(sc,map,w,mail)
+}
+
+function sendReceipt(sc, map, w, emitted, order, answer, reason) {
+  const result = sendMail(sc, map, w, emitted, {
+    from: leaderOf(sc, w, order.unit), to: order.issuer, kind: 'receipt', topic: order.id,
+    claims: {answer, reason: reason || null, unit: order.unit, to: order.to},
+    orderId: order.id, receiptFor: order.id,
+  })
+  if (result.ok) order.receipt = result.mail.id
+  else {
+    order.receiptError = result.error
+    const m=w.mail.find(m=>m.id===order.courier)
+    if (m?.carrier) returnRunner(sc,map,w,m)
+  }
+}
+
+function receiveOrder(sc,map,w,emitted,mail) {
+  const order = w.orders.find(o => o.id === mail.orderId)
+  if (!order || order.state !== 'in_transit') return
+  const unit = w.units[order.unit]
+  order.receivedAt = w.now
+  order.recipient = mail.to
+  order.state = 'pending'
+  if (order.seq <= (unit.received || 0)) return answerOrder(sc,map,w,order,'obsolete')
+  unit.received = order.seq
+  for (const old of w.orders)
+    if (old.unit === order.unit && old.state === 'pending' && old.seq < order.seq)
+      answerOrder(sc,map,w,old,'obsolete')
+  if (mail.to === w.control && mail.to !== order.issuer && w.people[mail.to].alive &&
+      !w.people[mail.to].wounded && leaderOf(sc,w,order.unit) === mail.to) {
+    w.pause.decision = true
+    return
+  }
+  answerOrder(sc,map,w,order)
+}
+
+function answerOrder(sc,map,w,order,reason=null,player=false) {
+  const unit = w.units[order.unit], leader = leaderOf(sc,w,order.unit)
+  if (!reason) {
+    if (leader !== order.recipient || !w.people[leader]?.alive || w.people[leader].wounded) reason='leader_unavailable'
+    else if (order.seq !== unit.received) reason='obsolete'
+    else if (unit.skirmish) reason='unit_engaged'
+    else if (unit.routed) reason='unit_routed'
+    else if (!player && order.issuer !== leader) {
+      const plan = decide({order:order.seq,morale:unit.morale,reason:'已收军令'},true)
+      if (plan.selected !== '受令') reason='declined'
+    }
+  }
+  const prior = unit.order && w.orders.find(o=>o.id===unit.order)
+  if (!reason) reason = startMove(sc,map,w,true,order.unit,order.to,order.id).error
+  if (reason) {
+    order.state='refused'
+    order.refusedAt=w.now
+    order.reason=reason
+    pushEvent(w,'order_refused',leader,order.unit,[leader],{order:order.id,reason})
+  } else {
+    if (prior?.state === 'accepted') {
+      prior.state='interrupted'
+      prior.interruptedAt=w.now
+    }
+    if (order.post) unit.post={...order.post,seq:order.seq}
+    order.state='accepted'
+    order.acceptedAt=w.now
+    order.arrival=unit.path.end
+    pushEvent(w,'order_accepted',leader,order.unit,unitMembers(sc,w,order.unit),
+      {order:order.id,to:order.to,arrival:unit.path.end})
+  }
+  sendReceipt(sc,map,w,true,order,order.state,reason)
+  if (!w.orders.some(o=>o.state==='pending' && o.recipient===w.control)) delete w.pause.decision
+}
+
+function receiveReceipt(sc, w, mail) {
+  const order = w.orders.find(o => o.id === mail.receiptFor)
+  if (!order) return
+  order.ackAt = w.now
+  order.answer = mail.claims?.answer ?? 'unknown'
+  const house = w.houses?.[sc.people[mail.to].side]
+  const pending=house?.pending?.[order.unit]
+  if (pending?.seq===order.seq) {
+    pending.received=w.now
+    pending.answer=order.answer==='accepted'?'受令':'拒令'
+    if (order.answer==='accepted') house.stations[order.unit]=order.to
+  }
+  const knowledge = w.people[mail.to].knowledge
+  knowledge.facts['order:' + order.id] = {
+    claims: clone(mail.claims), source: mail.from, mail: mail.id,
+    observedAt: mail.observedAt, sentAt: mail.sent, arrivedAt: w.now,
+  }
+  pushEvent(w, 'receipt_arrived', mail.from, mail.to, [mail.to, mail.from], {
+    mail: mail.id, order: order.id, answer: order.answer, reason: mail.claims?.reason || null,
+  })
+}
+
+function returnRunner(sc,map,w,m) {
+  const unit=personUnit(sc,w,m.carrier), start=position(m.path,w.now)
+  if (withinReach(map.grid,start,unitPoint(sc,w,unit))) {
+    delete w.riders[m.carrier]
+    return
+  }
+  // Retrace to the departure point. If the column moved, wait there until
+  // actual contact rather than appearing in a distant formation.
+  const duty=w.riders[m.carrier]
+  if (m.kind==='receipt') { duty.stranded=start; return }
+  const path=route(map,start,[m.path.legs[0]],true)
+  if (path.status==='found') duty.homeward={...path,start:w.now,end:w.now+path.time}
+  else duty.stranded=start
+}
+
+function updateMail(sc, map, w, emitted) {
+  for (const [id,duty] of Object.entries(w.riders)) {
+    const point=duty.homeward?position(duty.homeward,w.now):duty.stranded
+    if (!point || !withinReach(map.grid,point,personPoint(sc,w,id))) continue
+    delete w.riders[id]
+    const mail=w.mail.find(m=>m.id===duty.mail)
+    if (mail?.status==='missed' && mail.kind!=='receipt') {
+      const o=w.orders.find(o=>o.courier===mail.id)
+      if (o) {
+        o.ackAt=w.now
+        o.answer='missed'
+        const pending=w.houses?.[sc.people[o.issuer].side]?.pending?.[o.unit]
+        if (pending?.seq===o.seq) {pending.answer='未遇';pending.received=w.now}
+      }
+      pushEvent(w,'runner_returned',id,mail.from,[mail.from],{mail:mail.id,order:o?.id})
+    }
+  }
+  for (const mail of w.mail) {
+    if (mail.status !== 'transit' || w.now < mail.path.end) continue
+    if (w.people[mail.to].alive && withinReach(map.grid,position(mail.path,w.now),personPoint(sc,w,mail.to))) {
+      deliverMail(sc,map,w,emitted,mail)
+    } else if (w.now >= (mail.expires ?? mail.path.end+5400)) {
+      mail.status='missed'
+      if (mail.carrier) returnRunner(sc,map,w,mail)
+      const order=w.orders.find(o=>o.courier===mail.id)
+      if (order) order.state='missed'
+      pushEvent(w,'message_missed',mail.from,mail.to,[],{mail:mail.id})
+    }
+  }
+}
+
+function leaderOf(sc, w, unitId) {
+  return w.units[unitId]?.acting || sc.units[unitId]?.leader
+}
+
+function canCommand(sc, w, personId, unitId) {
+  if (!w.people[personId]?.alive || w.people[personId]?.wounded || !isUnit(sc, unitId)) return false
+  const spec = sc.people[personId]
+  return (spec.authority || []).includes(unitId) || (spec.authority || []).includes('*') ||
+    w.units[unitId]?.acting === personId
+}
+
+// A stance affects an entire side. Select a single on-site commander by
+// scope, with entry order breaking ties between equally ranked officers.
+function fieldCommander(sc,w,sk,side) {
+  const allies=sk.units.filter(id=>sc.units[id].side===side)
+  let best=null, count=0
+  for (const id of allies) {
+    const leader=leaderOf(sc,w,id)
+    if (!canCommand(sc,w,leader,id)) continue
+    const scope=allies.filter(other=>canCommand(sc,w,leader,other)).length
+    if (scope>count) { best=leader; count=scope }
+  }
+  return best
+}
+
+function changeStance(sc,w,actor,stance,ai=false) {
+  const id=personUnit(sc,w,actor), side=sc.units[id].side
+  const sk=w.skirmishes[w.units[id].skirmish]
+  if (!sk || sk.status!=='active') return {error:'尚未接敌'}
+  if (fieldCommander(sc,w,sk,side)!==actor) return {error:'无权指挥此战'}
+  const defending=w.owners[sk.site]===side
+  if (stance==='轮替') {
+    const allies=sk.units.filter(k=>sc.units[k].side===side && unitMembers(sc,w,k).length)
+    const front=allies.filter(k=>sk.ranks?.[k]?.length)
+    if (!front.length || front.length===allies.length) return {error:'尚无后队可接替'}
+    sk.relieve=[...new Set([...(sk.relieve||[]),...front])]
+    pushEvent(w,'stance_changed',actor,id,[actor],{skirmish:sk.id,stance,side,ai})
+    return {ok:true}
+  }
+  if (['攻门','压制攻门'].includes(stance)) {
+    if (!w.forts?.[sk.site]?.gate || defending!==(stance==='压制攻门')) return {error:'不在相应攻守位置'}
+  } else if (!['强攻','坚守','常','撤退'].includes(stance)) return {error:'未知战法'}
+  if (ai && sk.playerStance?.[side]===sk.round) return {ok:true}
+  if (!ai) (sk.playerStance??={})[side]=sk.round
+  if (sk.stances[side]!==stance) {
+    sk.stances[side]=stance
+    pushEvent(w,'stance_changed',actor,id,[actor],{skirmish:sk.id,stance,side,ai})
+  }
+  return {ok:true}
+}
+
+// The same staffOrder transaction used by the day desk owns commissions.
+// Dispatches are preflighted before it mutates the headquarters register.
+function commandStaff(sc,map,w,actor,action,params) {
+  const chief=w.units[personUnit(sc,w,actor)]
+  if (!w.houses || chief.id!==w.houses[chief.side]?.chief || actor!==leaderOf(sc,w,chief.id) ||
+      chief.routed || !canCommand(sc,w,actor,params?.unit)) return '无权调遣此队'
+  const roll=unitMembers(sc,w,chief.id)
+  const event=(kind,id,target,cause,eyes,detail)=>pushEvent(w,kind,actor,target,[actor],detail)
+  const mail={
+    runners:()=>freeRunners(sc,w,chief.id),
+    dispatchRoute(_,id){
+      const target=w.units[id]
+      if (!canCommand(sc,w,actor,id) || !target) return {status:'blocked'}
+      const leader=sc.units[id].leader
+      const destination=dispatchPoint(sc,w,actor,leader,'order')
+      return route(map,personPoint(sc,w,actor),[destination],true)
+    },
+    issue(_,v,to,cause,path,post){
+      const result=issueOrder(sc,map,w,true,actor,{unit:v.id,to,reason:action}, {path,post,cause})
+      if (result.error) throw Error(result.error)
+    },
+  }
+  return staffOrder({w,event},mail,{...chief,roll},action,params)
+}
+
+function issueOrder(sc, map, w, emitted, issuer, params, commission=null) {
+  if (!params || typeof params !== 'object') return {error: '缺少军令'}
+  const unitId = params.unit
+  if (!canCommand(sc, w, issuer, unitId)) return {error: '无权调动此队'}
+  const to = params.to
+  if (!sc.sites[to]) return {error: '未知目的地'}
+  const unit = w.units[unitId]
+  const issuerUnit=w.units[personUnit(sc,w,issuer)]
+  const local = !commission && (issuerUnit===unit || !!issuerUnit.at && issuerUnit.at===unit.at)
+  if (local && unit.skirmish) return {error: '此队正在接敌'}
+  if (local && unit.routed) return {error: '此队已溃退'}
+  const recipient = local ? leaderOf(sc,w,unitId) : sc.units[unitId].leader
+  if (local && (!w.people[recipient]?.alive || w.people[recipient]?.wounded)) return {error: '收令者不在'}
+  const order = {
+    id: 'o' + (w.orders.length + 1), seq: w.orders.length + 1,
+    recipient, reply:personPoint(sc,w,issuer),post:commission?.post, cause:commission?.cause,
+    issuer, unit: unitId, action: 'move', to, reason: params.reason || '军令',
+    issuedAt: w.now, state: 'in_transit', receivedAt: null, acceptedAt: null,
+    ackAt: null, completedAt: null, refusedAt: null, answer: null, receipt: null, arrival: null,
+  }
+  const sent = sendMail(sc, map, w, emitted, {
+    from: issuer, to: recipient, prepared:commission?.path, kind: 'order', topic: order.id, orderId: order.id,
+    claims: {action: 'move', to, unit: unitId, reason: order.reason, issuedAt: w.now},
+  })
+  if (sent.error) return {error: sent.error}
+  order.courier = sent.mail.id
+  const house=w.houses?.[sc.people[issuer].side]
+  if (house && house.chief===personUnit(sc,w,issuer) && unitId!==house.chief)
+    (house.pending??={})[unitId]={seq:order.seq,goal:to,sent:w.now,answer:'待回执'}
+  w.orders.push(order)
+  pushEvent(w, 'order_issued', issuer, recipient, [issuer], {order: order.id, unit: unitId, to, courier: sent.mail.id})
+  return {ok: true, order, mail: sent.mail}
+}
+
+function directMove(sc, map, w, emitted, actor, params) {
+  if (!params || !isUnit(sc, params.unit) || !sc.sites[params.to]) return {error: '军令不全'}
+  if (!canCommand(sc, w, actor, params.unit)) return {error: '无权调动此队'}
+  const unit = w.units[params.unit]
+  if (unit.path) return {error: '此队正在行军'}
+  if (unit.skirmish) return {error: '此队正在接敌'}
+  if (unit.routed) return {error: '此队已溃退'}
+  // Direct commands require presence with the unit. Remote commands go
+  // through the courier-backed '军令' action above.
+  if (personUnit(sc, w, actor) !== params.unit && (!unit.at || unit.at !== w.units[personUnit(sc, w, actor)].at)) {
+    return {error: '不在此队近旁，须传令'}
+  }
+  const order = {id: 'o' + (w.orders.length + 1), seq: w.orders.length + 1, issuer: actor,
+    unit: params.unit, action: 'move', to: params.to, reason: '亲令', issuedAt: w.now,
+    receivedAt: w.now, state: 'accepted', ackAt: w.now, acceptedAt: w.now, answer: 'accepted',
+    completedAt: null, receipt: null, arrival: null}
+  const moved = startMove(sc, map, w, emitted, params.unit, params.to, order.id)
+  if (moved.error) return {error: moved.error}
+  order.arrival = w.units[params.unit].path.end
+  unit.received = order.seq
+  w.orders.push(order)
+  pushEvent(w, 'order_issued', actor, params.unit, [actor, ...unitMembers(sc, w, params.unit)], {order: order.id, unit:params.unit, to:params.to, direct: true})
+  pushEvent(w, 'order_accepted', actor, params.unit, [actor, ...unitMembers(sc, w, params.unit)], {order: order.id, unit:params.unit, to:params.to, direct: true})
+  return {ok: true, order}
+}
+
+function request(sc, map, w, input) {
+  const previous = priorReceipt(w,input)
+  if (previous) return previous
+  const action = input.action
+  const actor = input.actor
+  let error = null
+  if (action === '接管') {
+    const target = input.target ?? null
+    const allowed = input.developer || w.mode === 'free'
+    if (!allowed || w.pause.dialogue) error = '不能接管'
+    else if (target !== null && (!isPerson(sc, target) || !w.people[target].alive || w.people[target].wounded || w.riders[target])) error = '不能接管'
+    else {
+      const before = w.control
+      transferControl(w,target)
+      for (const o of w.orders) if (o.state==='pending') {
+        if (o.recipient === target) w.pause.decision=true
+        else answerOrder(sc,map,w,o)
+      }
+      pushEvent(w, 'takeover', target, before, [...new Set([before, target].filter(Boolean))], {epoch: w.epoch})
+    }
+  } else {
+    if (!w.control || actor !== w.control) error = '当前无法发令'
+    else if (!w.people[actor]?.alive || w.people[actor]?.wounded) error = '人物已失去行动能力'
+    else if (w.pause.dialogue) error = '对话中不能下令'
+    else if (action === '受令' || action === '拒令') {
+      const order = w.orders.find(o=>o.id===input.target && o.recipient===actor && o.state==='pending')
+      if (!order) error='没有待决军令'
+      else answerOrder(sc,map,w,order,action==='拒令'?'declined':null,true)
+    } else if (w.pause.decision) error='请先答复军令'
+    else if (staffActions.includes(action)) error=commandStaff(sc,map,w,actor,action,input.params)
+    else if (action === '军令') {
+      const result = issueOrder(sc, map, w, true, actor, input.params || {})
+      if (result.error) error = result.error
+    } else if (action === '行军') {
+      const result = directMove(sc, map, w, true, actor, input.params || {})
+      if (result.error) error = result.error
+    } else if (action === '传报' || action === '报告' || action === '书信') {
+      const params = input.params || {}
+      if (!isPerson(sc, params.to)) error = '收报人不在'
+      else if (!params.topic) error = '缺少主题'
+      else {
+        const result = sendMail(sc, map, w, true, {
+          from: actor, to: params.to, kind: action === '书信' ? 'letter' : 'report', topic: params.topic,
+          claims: params.claims ?? null, observedAt: params.observedAt ?? w.now,
+        })
+        if (result.error) error = result.error
+      }
+    } else if (action === '战法') {
+      error=changeStance(sc,w,actor,input.target).error
+    } else if (action === '赏功') {
+      const target = input.target
+      if (!isPerson(sc, target) || !w.people[target]?.alive) error = '无人可赏'
+      else if (actor === target || !canCommand(sc, w, actor, sc.people[target].unit)) error = '无权赏功'
+      else if ((w.people[target].merit || 0) <= (w.people[target].rewarded || 0)) error = '此人已无未赏之功'
+      else {
+        w.people[target].rewarded = (w.people[target].rewarded || 0) + 1
+        w.people[target].honor = (w.people[target].honor || 0) + 1
+        pushEvent(w, 'rewarded', actor, target, [actor, target], {
+          target, honor:w.people[target].honor, merit:w.people[target].merit, rewarded:w.people[target].rewarded,
+        })
+      }
+    } else if (action === '代理指挥') {
+      const unitId = personUnit(sc, w, actor)
+      const current = isUnit(sc, unitId) ? leaderOf(sc, w, unitId) : null
+      if (!isUnit(sc, unitId)) error = '所在队伍不存在'
+      else if (current === actor) error = '你已在指挥此队'
+      else if (w.people[current]?.alive && !w.people[current]?.wounded) error = '主将尚能指挥'
+      else {
+        w.units[unitId].acting = actor
+        pushEvent(w, 'acting_leader', actor, unitId, [...unitMembers(sc, w, unitId)], {unit:unitId, previous:current})
+      }
+    } else error = '无权下令'
+  }
+  if (error) return {error}
+  const record = {...clone(input)}
+  w.inputs.push(record)
+  w.receipts[input.id] = {ok: true, epoch: w.epoch, time: w.now}
+  return clone(w.receipts[input.id])
+}
+
+export function chronicle(sc, map, options = {}, saved = null) {
+  if (!sc?.id || !sc.version || !map?.grid) throw Error('缺少剧本或地图')
+  const w = saved === null ? initial(sc, map, options) : (typeof saved === 'string' ? JSON.parse(saved) : clone(saved))
+  checkChronicle(sc, map, w)
+  if (sc.muster && !w.corps) muster(sc,w)
+  w.riders ||= {}
+  w.skirmishes ||= {}
+  w.aftermath ||= []
+  w.owners ||= Object.fromEntries(Object.entries(sc.sites).map(([id, site]) => [id, site.owner ?? null]))
+  w.forts ||= Object.fromEntries(Object.entries(sc.forts || {}).map(([id, fort]) => [id, {gate:fort.gate, max:fort.max ?? fort.gate}]))
+  for (const [id, unit] of Object.entries(w.units)) { unit.id ??= id; unit.acting ??= null; unit.restStart ??= null }
+  for (const person of Object.values(w.people)) {
+    person.medicine ??= 3
+    person.stance ??= 2000
+    person.weapon ??= 'katana'
+    person.merit ??= 0; person.honor ??= 0; person.rewarded ??= 0; person.deeds ||= []
+  }
+  const objectives=prepareObjectives(sc,(from,to,runner)=>route(map,sc.sites[from],[sc.sites[to]],runner).time)
+  let forecastAt=-1, forecastCount=-1, forecast
+  function projection(){
+    if(forecastAt!==w.now || forecastCount!==w.events.length) {
+      forecast=forecastObjectives(objectives,w)
+      forecastAt=w.now
+      forecastCount=w.events.length
+    }
+    return forecast
+  }
+  const sweep=createSweep()
+  let stepping = false
+  let fieldStepping = false
+  let fieldLock = null
+  if (w.field?.skirmish) {
+    const front=w.field.front
+    if (!front || front.actors?.length!==6 || w.field.controlId!==w.control ||
+        front.actors[0].id!==w.control || new Set(front.actors.map(a=>a.id)).size!==6 ||
+        front.actors.some(a=>!front.roster.includes(a.id) || !w.people[a.id]))
+      throw Error('亲战存档身份不一致')
+    front.actors.forEach(bodyState)
+    fieldLock = w.skirmishes[w.field.skirmish]?.status === 'active' ? w.field.skirmish : null
+    if (!fieldLock) w.field = null
+  }
+
+  function view(observer = w.control) {
+    const all = observer === 'all' || observer == null
+    const viewer = all || observer==='observer' ? null : observer
+    const ownUnitId = viewer ? personUnit(sc, w, viewer) : null
+    const commanded = new Set([...(viewer ? sc.people[viewer]?.authority || [] : []), ownUnitId].filter(Boolean))
+    const local = id => id===ownUnitId || !!w.units[ownUnitId]?.at && w.units[id].at===w.units[ownUnitId].at
+    const visibleAfter = (w.aftermath || []).filter(r => all || r.witnesses.includes(viewer))
+    const knownForts = all ? clone(w.forts || {}) : Object.fromEntries(Object.entries(w.forts || {})
+      .filter(([site]) => Object.entries(w.units).some(([id, unit]) =>
+        id === ownUnitId && unit.at === site)))
+    let summary = null
+    if (w.summary) {
+      if (all) summary = clone(w.summary)
+      else {
+        const seen = new Set(visibleAfter.map(r => r.id))
+        summary = {
+          id:w.summary.id, at:w.summary.at, title:w.summary.title, private:true,
+          controlled:w.summary.controlled===viewer?viewer:null,
+          controlledName:w.summary.controlled === viewer ? w.summary.controlledName : null,
+          owned:[], records:(w.summary.records || []).filter(r => seen.has(r.id)),
+          notables:(w.summary.notables || []).filter(p => p.id === viewer ||
+            visibleAfter.some(r => r.witnesses.includes(viewer) && r.wounded.includes(p.id))),
+          counts:null,
+        }
+      }
+      if (summary.notables) summary.notables = summary.notables.map(p => ({
+        ...p, merit:w.people[p.id]?.merit ?? p.merit, honor:w.people[p.id]?.honor ?? 0,
+        rewarded:w.people[p.id]?.rewarded ?? 0, alive:w.people[p.id]?.alive, wounded:w.people[p.id]?.wounded,
+      }))
+      if (summary.ranked) summary.ranked = summary.ranked.map(p => ({
+        ...p, merit:w.people[p.id]?.merit ?? p.merit, honor:w.people[p.id]?.honor ?? p.honor ?? 0,
+      }))
+    }
+    const base = {now: w.now, epoch: w.epoch, control: all || viewer === w.control ? w.control : null,
+      viewer, mode: w.mode, play: w.play,
+      speed: w.speed, pause: clone(w.pause), map: {hash: map.hash, sites: clone(sc.sites)},
+      owners: all ? clone(w.owners || {}) : {}, forts: knownForts, summary,
+      endAt: sc.endAt ?? null, weather: clone(weatherAt(sc, w.now)),
+      field: w.field ? {skirmish:w.field.skirmish, controlId:w.field.controlId} : null}
+    const units = []
+    const known = viewer ? w.people[viewer]?.knowledge?.units || {} : {}
+    for (const [id, unit] of Object.entries(w.units)) {
+      const s = sc.units[id]
+      if (all || commanded.has(id) && local(id)) {
+        const point = unitPoint(sc, w, id)
+        const tail = unit.path ? position(unit.path, Math.max(unit.path.start, w.now - 120)) : point
+        let heading = 0
+        if (unit.path) {
+          const a = position(unit.path, Math.max(unit.path.start, w.now - 60))
+          heading = Math.atan2(point.y - a.y, point.x - a.x)
+        }
+        const alive = unitMembers(sc, w, id).length
+        const ready=unit.formed==null?alive:Math.min(alive,16+12*Math.floor(Math.max(0,w.now-unit.formed)/60))
+        units.push({id, name: s.name, side: s.side, leader: leaderOf(sc, w, id), acting: w.units[id].acting || null,
+          size: s.members.length, available:all || id===ownUnitId ? unitMembers(sc,w,id) : undefined,
+          alive, fit: alive, ready, delay: Math.ceil(Math.max(0,alive-ready)/12)*60, at: unit.at, home: unit.home, path: clone(unit.path),
+          goal: unit.goal, x: point.x, y: point.y, tail, heading,
+          source: all || ownUnitId === id ? 'self' : 'command', seen: w.now,
+          skirmish: unit.skirmish || null, morale: unit.morale ?? 100, routed: !!unit.routed,
+          arms: clone(s.arms || {spear:1})})
+      } else if (commanded.has(id)) {
+        const sight = known[id]
+        const at = sight ? sight.at : s.at
+        units.push({id,name:s.name,side:s.side,leader:s.leader,at,...(sight ? {x:sight.x,y:sight.y} : pointOfSite(sc,at)),
+          path:null,seen:sight?.seen ?? 0,source:'command',stale:true})
+      } else if (known[id]) units.push({...known[id], source: known[id].source || 'report'})
+    }
+    const events = w.events.filter(e => all || e.public || e.witnesses.includes(viewer)).map(e => {
+      const event=clone(e)
+      if(!all && e.kind==='gate_damaged') {
+        delete event.detail.crew
+        delete event.detail.shooters
+      }
+      return event
+    })
+    const orders = []
+    for (const o of w.orders) {
+      const recipient = o.recipient ?? sc.units[o.unit].leader
+      if (all || recipient===viewer && (o.receivedAt!=null || o.issuer===viewer)) {
+        const own = clone(o)
+        if (!all && o.issuer!==viewer) {
+          delete own.reply
+          own.ackAt=null
+          own.answer=null
+        }
+        orders.push(own)
+      } else if (o.issuer===viewer) {
+        const ack = o.ackAt!=null
+        orders.push({id:o.id,issuer:o.issuer,unit:o.unit,to:o.to,issuedAt:o.issuedAt,
+          state:ack?o.answer:'in_transit',ackAt:o.ackAt,answer:ack?o.answer:null,arrival:null})
+      }
+    }
+    const messages = w.mail.filter(m=>all || m.from===viewer || m.to===viewer && m.status!=='missed').map(m=>{
+      const p=position(m.path,w.now)
+      if (!all && m.from!==viewer && m.status==='transit')
+        return {id:m.id,from:m.from,to:m.to,kind:m.kind,status:'transit',sealed:true,eta:m.path.end}
+      const shown={...clone(m),x:p.x,y:p.y}
+      if (!all && m.from===viewer && m.to!==viewer) {
+        delete shown.arrived
+        shown.status = w.now >= m.path.end ? 'sent' : 'transit'
+      }
+      return shown
+    })
+    const facts = viewer ? clone(w.people[viewer]?.knowledge?.facts || {}) : {}
+    const unitKnowledge = viewer ? clone(known) : {}
+    const people = all ? Object.keys(sc.people).map(id => ({id, name: sc.people[id].name, side: sc.people[id].side,
+      role: sc.people[id].role, unit: sc.people[id].unit, alive: w.people[id].alive, wounded: w.people[id].wounded,
+      hp: w.people[id].hp, max: w.people[id].max, merit: w.people[id].merit || 0,
+      honor: w.people[id].honor || 0, rewarded: w.people[id].rewarded || 0})) : undefined
+    const skirmishes = Object.values(w.skirmishes)
+      .filter(sk => all || sk.units.includes(ownUnitId)).map(sk => {
+        const result=clone(sk)
+        if(!all){
+          delete result.physical
+          delete result.detail
+          delete result.composition
+          if(result.ranks) for(const id of sk.units) if(sc.units[id].side!==sc.units[ownUnitId].side) delete result.ranks[id]
+        }
+        result.defender=w.owners[sk.site]
+        return result
+      })
+    return clone({...base, units, events, orders, messages, facts, knowledge: {units: unitKnowledge},
+      houses:w.houses ? staffView(w,viewer===sc.units[ownUnitId]?.leader?ownUnitId:null,all) : [],
+      skirmishes, opportunities: all ? Object.values(w.opportunities) : [],
+      forecasts:all?projection():undefined,
+      agency: all ? clone(w.agency || {}) : undefined,
+      aftermath: visibleAfter,
+      leaders: all ? sc.leaders : undefined, people: people || undefined,
+      you: viewer ? {id: viewer,
+        commandsBattle:skirmishes.some(sk=>sk.status==='active' && fieldCommander(sc,w,sk,sc.people[viewer].side)===viewer), ...sc.people[viewer], alive: w.people[viewer]?.alive,
+        wounded: w.people[viewer]?.wounded, merit: w.people[viewer]?.merit || 0,
+        honor: w.people[viewer]?.honor || 0, unit: personUnit(sc, w, viewer)} : null})
+  }
+
+  function act(action, target, developer = false) {
+    if (fieldLock) return {error:'请先结束亲战'}
+    const params = typeof target === 'object' && target !== null ? target : undefined
+    const input = {id: 'i' + (w.inputs.length + 1), actor: w.control, epoch: w.epoch, time: w.now,
+      action, developer, target: params ? undefined : target, params}
+    return request(sc, map, w, input)
+  }
+
+  function finishChronicle() {
+    if (w.summary || !sc.endAt || w.now < sc.endAt) return
+    const owned = Object.entries(w.owners || {}).map(([id, owner]) => ({id, name:sc.sites[id]?.name || id, owner}))
+    const records = (w.aftermath || []).map(r => ({id:r.id, site:r.site, at:r.at, winner:r.winner, rounds:r.rounds, wounded:r.wounded.length}))
+    const notables = Object.entries(sc.people)
+      .map(([id, p]) => ({id, name:p.name, role:p.role, side:p.side, alive:w.people[id].alive,
+        wounded:w.people[id].wounded, merit:w.people[id].merit || 0, honor:w.people[id].honor || 0}))
+      .filter(p => p.id === w.control || p.wounded || p.merit > 0)
+    const ranked = notables.filter(p => p.merit > 0)
+      .sort((a, b) => b.merit - a.merit || b.honor - a.honor).slice(0, 5)
+    w.summary = {
+      id:'sum-1', at:w.now, title:sc.endLabel || '合卷',
+      controlled:w.control, controlledName:w.control ? sc.people[w.control]?.name || w.control : null,
+      owned, records, notables, ranked,
+      counts:{alive:Object.values(w.people).filter(p => p.alive && !p.wounded).length,
+        wounded:Object.values(w.people).filter(p => p.alive && p.wounded).length,
+        dead:Object.values(w.people).filter(p => !p.alive).length,
+        merit:Object.values(w.people).reduce((n, p) => n + (p.merit || 0), 0)},
+    }
+    pushEvent(w, 'chronicle_ended', w.control, 'summary', [], {summary:w.summary.id, title:w.summary.title}, true)
+  }
+
+  function commit() {
+    updateUnits(sc,w,true)
+    restUnits(sc,w,true)
+    detectSkirmishes(sc,w,true)
+    encounterColumns(sc,map,w,sweep)
+    resolveSkirmishes(sc,w,true,fieldLock,map)
+    updateMail(sc,map,w,true)
+    evaluateOpportunities(sc,w,true)
+    runAgency()
+    finishChronicle()
+  }
+
+  function advance(seconds,{budget=Infinity,stop=''}={}) {
+    if (stepping || fieldLock && !fieldStepping) return {elapsed:0,remaining:seconds}
+    stepping = true
+    try { return advanceWorld(w,commit,seconds,{budget,stop}) }
+    finally { stepping = false }
+  }
+
+  function fieldAdvance(seconds) {
+    fieldStepping = true
+    try { return advance(seconds, {inspect:true}) } finally { fieldStepping = false }
+  }
+
+  function save() {
+    checkChronicle(sc, map, w)
+    return JSON.stringify(w)
+  }
+
+  function lockField(skirmishId) {
+    if (fieldLock === skirmishId) return true
+    if (fieldLock) throw Error('已在现场')
+    if (w.skirmishes[skirmishId]?.status !== 'active') throw Error('接战已结束')
+    fieldLock = skirmishId
+    w.play='field'
+    return true
+  }
+
+  function unlockField(skirmishId = null) {
+    if (skirmishId === null || fieldLock === skirmishId) {
+      fieldLock = null
+      w.play='map'
+      if (skirmishId === null || w.field?.skirmish === skirmishId) w.field = null
+    }
+  }
+
+  function syncField(snapshot) {
+    if (!snapshot || snapshot.skirmish !== fieldLock || snapshot.controlId!==w.control || snapshot.front.actors[0].id!==w.control) throw Error('现场状态不属于当前接战')
+    w.field = clone(snapshot)
+    return true
+  }
+
+  function switchField(target) {
+    const front=w.field?.front
+    if (!fieldLock || !front || w.mode!=='free' || w.pause.decision ||
+        !front.actors.slice(1,3).some(a=>a.id===target && a.hp>0) ||
+        w.skirmishes[fieldLock].personal?.[target] || w.skirmishes[fieldLock].participated?.includes(target)) return false
+    const before=w.control
+    transferControl(w,target)
+    pushEvent(w,'takeover',target,before,[target,before],{epoch:w.epoch,skirmish:fieldLock})
+    return true
+  }
+
+  function commitPersonal(skirmishId, actors, result, drivers) {
+    const sk = w.skirmishes[skirmishId]
+    if (!sk || sk.status!=='active' || fieldLock!==skirmishId || !w.field) throw Error('接战已结束')
+    const members = new Set(w.field.front.roster)
+    if (actors.length!==6 || new Set(actors.map(a=>a.id)).size!==6 || actors[0].id!==w.control ||
+        actors.some(a=>!members.has(a.id) || !w.people[a.id]?.alive || w.people[a.id].wounded ||
+          !sk.units.includes(w.people[a.id].unit))) throw Error('现场名册冲突')
+    const states=actors.map(bodyState)
+    const woundedIds=actors.filter(a=>!a.hp).map(a=>a.id)
+    const fallenIds=result.fallen
+    commitWounds(w,sk,woundedIds,sc.units)
+    actors.forEach((actor,i)=>Object.assign(w.people[actor.id],states[i]))
+    const witnesses = battleWitnesses(sc,w,sk)
+    for (const id of woundedIds) {
+      pushEvent(w, 'wounded', id, personUnit(sc, w, id), witnesses,
+        {skirmish:sk.id, site:sk.site, side:sc.people[id].side, personal:true})
+    }
+    for (const id of fallenIds) {
+      if (!w.people[id]?.alive) continue
+      w.people[id].alive = false
+      const side = sc.people[id].side
+      sk.morale ||= {}
+      sk.morale[side] = Math.max(0, (sk.morale[side] ?? 100) - 30)
+      pushEvent(w, 'fallen', id, personUnit(sc, w, id), witnesses,
+        {skirmish:sk.id, site:sk.site, side, personal:true, morale:sk.morale[side]})
+    }
+    // Personal actors have already consumed this interval, including
+    // survivors. A second camera switch must not expose them to a second roll.
+    sk.physical=[...new Set([...(sk.physical||[]),...members])]
+    sk.personal ||= {}
+    sk.personal[w.control] = clone(result)
+    sk.participated = [...new Set([...(sk.participated||[]),...drivers])]
+    unlockField(skirmishId)
+    return clone(result)
+  }
+
+  function runAgency() {
+    for (const id of sc.standing || []) {
+      const u = w.units[id], spec = sc.units[id]
+      if (u.readyAt > w.now || u.path || u.routed || u.skirmish || u.order || u.received ||
+          u.at !== spec.home || u.goal !== spec.goal || w.control === leaderOf(sc,w,id)) continue
+      if (startMove(sc,map,w,true,id,spec.goal,null).ok)
+        pushEvent(w,'march',id,spec.goal,unitMembers(sc,w,id),{standing:true})
+    }
+    w.agency ||= {}
+    for (const id of sc.autonomy || []) {
+      if (id === w.control || !w.people[id]?.alive) continue
+      const memory = w.agency[id] ||= {next: 0, done: {}}
+      memory.done ||= {}
+      if (w.now < (memory.next || 0)) continue
+      const decision = agentDecision({scenarioId: sc.id, personId: id, view: view(id), objective:objectives[id], memory})
+      if (decision.plan) memory.plan={...decision.plan,atTime:w.now}
+      memory.next = w.now + (decision?.wait ?? 60)
+      if (!decision?.action) continue
+      let result = null
+      if (decision.action.kind === 'order') result = issueOrder(sc, map, w, true, id, decision.action)
+      else if (decision.action.kind === 'stance') result=changeStance(sc,w,id,decision.action.stance,true)
+      else if (decision.action.kind === 'report' && decision.action.to) {
+        result = sendMail(sc, map, w, true, {from:id, to:decision.action.to, kind:'report',
+          topic:decision.action.topic || '军情', claims:decision.action.claims ?? null,
+          observedAt:decision.action.observedAt ?? w.now})
+      } else if (decision.action.kind === 'letter' && decision.action.to) {
+        result = sendMail(sc, map, w, true, {from:id, to:decision.action.to, kind:'letter',
+          topic:decision.action.topic || '书信', claims:decision.action.claims ?? null,
+          observedAt:decision.action.observedAt ?? w.now})
+      }
+      if (result?.error) {
+        memory.lastError = result.error
+        memory.next = w.now + 180
+        continue
+      }
+      delete memory.lastError
+      if (decision.rule) memory.done[decision.rule] = w.now
+    }
+  }
+
+  return {advance, act, request: input => fieldLock ? {error:'请先结束亲战'} : request(sc, map, w, input), pause(reason, on) {
+      if (reason==='decision' && !on && w.orders.some(o=>o.state==='pending')) return false
+      if (!['manual', 'dialogue', 'decision'].includes(reason) || (reason === 'manual' && w.mode === 'career' && on)) return false
+      if (on) w.pause[reason] = true
+      else delete w.pause[reason]
+      return true
+    }, view, save, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
+    get paused() { return Object.keys(w.pause).length > 0 }, state() { return clone(w) },
+    lockField, unlockField, syncField, switchField, commitPersonal, fieldAdvance}
+}

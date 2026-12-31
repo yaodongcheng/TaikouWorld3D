@@ -13,18 +13,9 @@ export function history(w,estimates,budget=128){
     ['获告急',null,'maru','前线传报',estimates.report],
     ['今川推进',null,'ima','进军东丘',estimates.ima]
   ]
-  let expanded=0
-  function need(goal,depth=0){
-    if(facts.has(goal))return []
-    if(depth>=6||++expanded>budget)return null
-    const [,parent,actor,action,seconds]=rules.find(r=>r[0]===goal)
-    const prior=parent?need(parent,depth+1):[]
-    if(!prior||!Number.isFinite(seconds))return null
-    return [...prior,{actor,action,seconds,goal}]
-  }
-  const goals=['可拦截','今川推进'],paths=goals.map(g=>need(g))
+  const goals=['可拦截','今川推进']
+  const {paths,expanded,latest}=regressGoals(goals,facts,rules,w.window,budget)
   const missing=goals.filter(g=>!facts.has(g))
-  const latest=paths.some(p=>!p)?null:w.window-Math.max(...paths.map(p=>p.reduce((t,a)=>t+a.seconds,0)))
   const reason=oda.diverted||ima.diverted?'主力转向':w.now>w.window?'逾期':
     [oda,ima].some(u=>u.routed)?'主力退却':null
   // Only the standing strategic goal can be published. Never publish
@@ -59,16 +50,21 @@ export function decide(u,preference,budget=32){
     option('出发','就绪','完成',1,1,1)
     option('留守','本职','完成',2,2)
   }
+  return searchPlan(start,actions,'完成',budget,{strategy:u.strategy,basis:u.reason,rejected})
+}
+
+export function searchPlan(start,actions,goal,budget=32,{strategy=goal,basis,rejected=[]}={}){
   const queue=[{facts:start,steps:[],score:0}],choices=[]
   let expanded=0
   while(queue.length&&expanded<budget){
     const n=queue.shift()
     expanded++
     for(const a of actions){
-      if(!n.facts.includes(a.requires)||n.facts.includes(a.gives))continue
+      if(![a.requires].flat().every(fact=>n.facts.includes(fact))||n.facts.includes(a.gives))continue
       const next={steps:[...n.steps,a.id],score:n.score+a.cost+a.risk-a.bias}
-      if(a.gives==='完成')choices.push(next)
-      else if(next.steps.length<4)queue.push({...next,facts:[...n.facts,a.gives]})
+      if(a.gives===goal)choices.push(next)
+      else if(next.steps.length<actions.length)queue.push({...next,
+        facts:[...n.facts.filter(fact=>!a.consumes?.includes(fact)),a.gives]})
     }
   }
   choices.sort((a,b)=>a.score-b.score)
@@ -77,5 +73,31 @@ export function decide(u,preference,budget=32){
     return score(a)-score(b)
   })
   return {selected:queue.length?'等待复查':choices[0]?.steps[0]||'等待复查',
-    strategy:u.strategy,basis:u.reason,neutral:neutral[0]?.steps[0],expanded,choices,rejected,actions}
+    strategy,basis,neutral:neutral[0]?.steps[0],expanded,choices,rejected,actions}
+}
+
+
+
+// Work backwards from a deadline. A chain is sequential, independent
+// objectives run in parallel. No chosen effect is asserted as a fact.
+export function regressGoals(goals,facts,rules,deadline,budget=128){
+  let expanded=0
+  const cost=path=>path.reduce((n,a)=>n+a.seconds,0)
+  function need(goal,ancestors){
+    if(facts.has(goal))return []
+    if(ancestors.has(goal)||expanded>budget)return null
+    let best=null
+    for(const [effect,parent,actor,action,seconds] of rules){
+      if(effect!==goal||!Number.isFinite(seconds)||seconds<0)continue
+      if(++expanded>budget)return null
+      const before=parent?need(parent,new Set([...ancestors,goal])):[]
+      if(!before)continue
+      const path=[...before,{actor,action,seconds,goal}]
+      if(!best||cost(path)<cost(best))best=path
+    }
+    return best
+  }
+  const paths=goals.map(goal=>need(goal,new Set()))
+  const latest=expanded>budget||paths.some(p=>!p)?null:deadline-Math.max(0,...paths.map(cost))
+  return {paths,expanded,latest,exhausted:expanded>budget}
 }

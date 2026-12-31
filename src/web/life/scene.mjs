@@ -5,6 +5,8 @@ import {decodeSheet as decode} from '../shared/character-render.mjs'
 import {placeCharacterCamera} from '../shared/character-control.mjs'
 import {model} from '../sim/actors.mjs'
 import {unpackTokichiro} from '../career/traveller.js'
+import {districtWind} from './breeze.mjs'
+import {fitSleeves} from './sleeves.mjs'
 import {quarter} from '../sortie/quarter.mjs'
 import {floorHeight} from '../towns/plan.mjs'
 import {blocked} from '../towns/walk.mjs'
@@ -43,7 +45,7 @@ function furnish(scene,atlas){
   for(const dx of [-.59,.59])box(-7.14+dx,.16,1.66,.07,.32,.57,wood)
   for(let i=0;i<3;i++)box(-7.4+i*.03,.4+i*.047,1.65,.39,.044,.29,i===1?0xb39969:0x22354c)
 }
-async function residents(scene,pack,texture){
+async function residents(scene,pack,texture,breeze){
   const {hero,clips,parents}=pack,bind=decode(pack.bind)
   const meshes=new Map()
   const traveller={rows:unpackTokichiro(hero.mesh),stride:24,alpha:.38,
@@ -60,6 +62,8 @@ async function residents(scene,pack,texture){
     mesh.bind(rig,new T.Matrix4());mesh.bindMode=T.DetachedBindMode
     mesh.frustumCulled=false;mesh.receiveShadow=mesh.castShadow=true
     if(a.model==='0868')mesh.scale.setScalar(1/1.08)
+    const sleeves=fitSleeves(mesh,a.model,breeze.wind,true)
+    let fresh=true
     scene.add(mesh)
     rig.update=()=>{if(rig.boneTexture)rig.boneTexture.needsUpdate=true}
     const writer=createPoseWriter(parents,bind)
@@ -67,7 +71,7 @@ async function residents(scene,pack,texture){
     let phase=a.x*.23+12,blend=0,travel=0,x=a.x,y=a.y,yaw=a.heading
     return (dt,visible,speaking)=>{
       mesh.visible=visible
-      if(!visible){x=a.x;y=a.y;return}
+      if(!visible){fresh=true;x=a.x;y=a.y;return}
       const step=Math.hypot(a.x-x,a.y-y)
       travel+=step
       x=a.x;y=a.y
@@ -82,6 +86,8 @@ async function residents(scene,pack,texture){
       mesh.position.set(a.x,groundAt(a)+floor(rig.boneMatrices),-a.y)
       mesh.rotation.y=yaw
       mesh.rotation.x=speaking?.012*Math.sin(phase*5):0
+      sleeves?.(dt,fresh||step>.65)
+      fresh=false
     }
   }
   return (game,dt)=>{
@@ -99,8 +105,9 @@ export async function townScene(canvas,{craft,ground,actors}){
   const loader=new T.TextureLoader(),texture=async url=>{
     const map=await loader.loadAsync(url);map.colorSpace=T.SRGBColorSpace;return map
   }
-  const [draw,atlas,...materials]=await Promise.all([residents(scene,actors,texture),...[craft,...ground].map(url=>loader.loadAsync(url))])
-  const {gate,cutaway,water}=quarter(scene,atlas,materials,renderer,'instanced')
+  const breeze=districtWind(scene)
+  const [draw,atlas,...materials]=await Promise.all([residents(scene,actors,texture,breeze),...[craft,...ground].map(url=>loader.loadAsync(url))])
+  const {gate,cutaway,water}=quarter(scene,atlas,materials,renderer,'instanced',breeze)
   gate.visible=false;furnish(scene,atlas)
   const keyLight=new T.DirectionalLight(0xffe5cb,1.1)
   scene.add(keyLight,keyLight.target)
@@ -184,8 +191,9 @@ export async function townScene(canvas,{craft,ground,actors}){
     const theta=Math.atan2(local.x,local.z)
     return {x:50+33*Math.sin(theta),y:50+25*Math.cos(theta),angle:-theta}
   }
-  return {bearing,move:(x,y)=>rig.move(x,y),look:(x,y)=>rig.look(x,y),zoom:k=>rig.zoom(k),
+  return {breeze,bearing,move:(x,y)=>rig.move(x,y),look:(x,y)=>rig.look(x,y),zoom:k=>rig.zoom(k),
     async render(game,dt){
+      breeze.step(dt)
       draw(game,dt);direct(game,dt)
       await cutaway.pages.update(camera,canvas.height)
       water?.(dt,camera)

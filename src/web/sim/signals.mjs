@@ -1,5 +1,9 @@
 import {distance,xy,position} from './scenario.mjs'
 
+export function withinReach(grid,runner,target){
+  return distance(runner,target)<.105&&grid.sight(runner,target)
+}
+
 export function remember(u,claim,received,source){
   const old=u.known[claim.id]
   if(!old||old.seen<=claim.seen)u.known[claim.id]={...claim,received,source}
@@ -100,7 +104,7 @@ export function signals(ctx){
           const seen=event('斥候目击',m.carrier,enemy.id,m.last,[],{mail:m.id})
           if(send(u,u,'警报',m.station,seen,{id:enemy.id,...xy(enemy),seen:w.now},m))continue
         }
-      }else if(w.now>m.sent&&distance(m,u)<.105&&map.grid.sight(m,u)){
+      }else if(w.now>m.sent&&withinReach(map.grid,m,u)){
         m.arrived=w.now
         m.last=event('收到',u.id,m.from,m.last,[u.id],{mail:m.id,type:m.type,seen:m.claim.seen,
           seq:m.claim.seq,goal:m.claim.goal,answer:m.claim.answer,sent:m.sent,claim:m.claim.id})

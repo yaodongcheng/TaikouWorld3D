@@ -209,13 +209,16 @@ export function checkSource(file,code){
   checkOwnership(file,code)
 }
 export const owners=new Map([
+    ...['scanContacts','advanceWorld','priorReceipt','transferControl'].map(fn=>[fn,'web/sim/world.mjs']),
+    ...['mobilize','validateCorps'].map(fn=>[fn,'web/sim/corps.mjs']),
+    ['withinReach','web/sim/signals.mjs'],['agentDecision','ai/chronicle.mjs'],
     ['staffOrder','web/sim/corps.mjs'],['travelRoutes','web/world/travel.js'],
     ['stepFront','web/sim/personal.mjs'],['utterance','web/shared/utterance.js'],
     ['melee','combat/melee.mjs'],['createSparring','combat/sparring.mjs'],
     ...['applyDamage','resolveContact','consumeStrike','recordExchange','landProjectile'].map(fn=>[fn,'combat/exchange.mjs']),
     ...['sweepBlade','sweepEdges','sweepSegment','sweepSphere'].map(fn=>[fn,'combat/blade.mjs']),
     ...['chargeStep','evadeDirection','queueCut'].map(fn=>[fn,'combat/swordplay.mjs']),
-    ['createDuelEffects','combat/effects.mjs'],['commitWounds','web/sim/battle.mjs'],
+    ['createDuelEffects','combat/effects.mjs'],['deployRanks','web/sim/battle.mjs'],['commitWounds','web/sim/battle.mjs'],
     ['regrouping','ai/tactics.mjs'],['defenseIntent','ai/tactics.mjs'],
     ...['searchDue','selectOpponent','viewClearance','fieldSight'].map(fn=>[fn,'combat/spatial.mjs']),
     ['dojoSound','combat/sound.mjs'],['readWindup','ai/tactics.mjs'],
@@ -227,7 +230,7 @@ export const owners=new Map([
     ...['assignRival','partner','chooseCut','coordinateAttackers'].map(fn=>[fn,'ai/training.mjs']),
     ...['fightLane','advanceReserve','orderVolley','escortGuard'].map(fn=>[fn,'ai/assault.mjs']),
     ['eliteDecision','ai/elite.mjs'],['stepOpponents','ai/encounter.mjs'],['dispatchGoal','ai/dispatch.mjs'],
-    ['decide','ai/owari.mjs'],
+    ['decide','ai/owari.mjs'],['regressGoals','ai/owari.mjs'],['searchPlan','ai/owari.mjs'],['forecastObjectives','ai/chronicle.mjs'],['prepareObjectives','ai/chronicle.mjs'],
     ['createStanceWheel','web/shared/stance-wheel.js'],['createDojoMeters','web/shared/dojo-hud.js'],
     ...['makeAtlas','decodeSheet','poseTexture','characterBatch','prepareMaterials'].map(fn=>[fn,'web/shared/character-render.mjs']),
     ['registerCues','combat/sound.mjs'],['staffView','web/sim/corps.mjs'],['signals','web/sim/signals.mjs'],

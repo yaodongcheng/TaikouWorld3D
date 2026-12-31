@@ -2,6 +2,7 @@ import * as T from 'three'
 import {createRandom} from '@astra/engine/simulation'
 import {houses,inside,land} from './plan.mjs'
 import {workshop,streetEdge} from './courts.mjs'
+import {lip,roofPages} from './roof-pages.mjs'
 
 // Vertex-coloured carpentry, in local metres. The shared craft atlas contains
 // long grain, aged boards, lime and fabric. One draw per shell and per roof.
@@ -64,7 +65,8 @@ const old=0x998778,oak=0xd5b998,soot=0x5b504a,chalk=0xfff4d7,grey=0x81776b
 const pi=Math.PI
 
 // Half-round courses and a stepped disc at the eave. All faces use the craft atlas.
-function tileRun(frame,x,height,z,angle,length,radius,tone){
+function tileRun(frame,x,height,z,angle,length,radius,tone,profile=lip){
+  if(frame.tiles){frame.tiles.push([x,height,z,angle,length,radius,tone]);return}
   const tint=new T.Color(tone),si=Math.sin(angle),co=Math.cos(angle)
   function point(i,d,r){
     const a=i*pi/6,h=Math.sin(a)*r
@@ -73,7 +75,6 @@ function tileRun(frame,x,height,z,angle,length,radius,tone){
   const half=length/2
   for(let i=0;i<6;i++)frame.face(point(i,-half,radius),point(i,half,radius),
     point(i+1,half,radius),point(i+1,-half,radius),tint,[.01+i*.04,.02,.04,.435])
-  const profile=[[1,0],[1.22,.008],[1.24,.035],[1.04,.042],[.93,.033],[.65,.034],[.49,.045],[.01,.049]]
   for(let j=1;j<profile.length;j++){
     const [a,b]=profile[j-1],[c,d]=profile[j]
     for(let i=0;i<12;i++)frame.face(point(i,half+b,radius*a),point(i+1,half+b,radius*a),
@@ -372,11 +373,16 @@ function residence(lot,g,roof){
   for(let i=0;i<=bays;i++)r(-w+i*1.8,4.058,0,.16,.192,depth+.57,frame)
 }
 
-export function townscape(scene,atlas){
+export function townscape(scene,atlas,mode='full'){
   atlas.anisotropy=8;atlas.colorSpace=T.SRGBColorSpace;atlas.needsUpdate=true
   const finish=new T.MeshStandardMaterial({map:atlas,roughness:.93,bumpMap:atlas,bumpScale:.006,
     side:T.DoubleSide,vertexColors:true})
   const roofs=[]
+  const pages=roofPages(mode,finish,(length,radius,tone,profile)=>{
+    const frame=carpentry(finish,()=>.5)
+    tileRun(frame,0,0,0,0,length,radius,tone,profile)
+    return frame.mesh().geometry
+  })
   for(const lot of houses){
     const seed=Array.from(lot.id).reduce((v,c)=>(v*31+c.charCodeAt(0))>>>0,1560)
     const rand=createRandom(seed).next
@@ -386,15 +392,17 @@ export function townscape(scene,atlas){
       shop(lot,shell,rand,top)
       if(lot.drain)streetEdge(lot,shell,rand)
     }
+    if(mode!=='full')top.tiles=[]
     rafters(lot,top,rand)
     const group=new T.Group(),cover=top.mesh()
     group.name=lot.id;group.position.set(lot.x,lot.base.level,-lot.y)
     group.rotation.y=Math.atan2(lot.s,lot.c)
     if(lot.base.fill>.005)shell.board(0,-lot.base.fill/2,0,lot.width,lot.base.fill+.012,lot.depth,grey,0,2)
     group.add(shell.mesh(),cover);scene.add(group)
+    if(top.tiles)pages.attach(lot,group,cover,top.tiles)
     roofs.push({lot,cover,base:group.position.y})
   }
-  return (actor,eye,overhead,firstPerson)=>{
+  function cutaway(actor,eye,overhead,firstPerson){
     for(const {lot,cover,base} of roofs){
       cover.visible=true
       if(firstPerson||(!lot.passage&&lot.type!=='residence'&&!overhead))continue
@@ -407,4 +415,6 @@ export function townscape(scene,atlas){
       }
     }
   }
+  cutaway.pages=pages
+  return cutaway
 }

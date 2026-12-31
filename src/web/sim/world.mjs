@@ -7,6 +7,37 @@ import {engage,exchange,fielded,strength} from './battle.mjs'
 import {mobilize,validateCorps,staffActions,staffOrder,staffView} from './corps.mjs'
 import {deploy,stepFront,settle,leader,stow,checkLoadout} from './personal.mjs'
 
+// Both campaign adapters commit one second at a time. Inspection never
+// skips a decision. Only the original day desk supports stepping a manual pause.
+export function advanceWorld(w,commit,seconds,{budget=Infinity,stop='',stepManual=false}={}){
+  if(!Number.isSafeInteger(seconds)||seconds<0||budget!==Infinity&&(!Number.isSafeInteger(budget)||budget<1))
+    throw RangeError('time')
+  const begin=w.now,limit=begin+Math.min(seconds,budget)
+  while(w.now<limit&&!w.pause.dialogue&&!w.pause.decision&&(stepManual||!w.pause.manual)){
+    const n=w.events.length
+    w.now++
+    commit()
+    if(stop&&w.events.length>n&&(stop==='事项'||w.events.slice(n).some(e=>e.kind===stop)))break
+  }
+  return {elapsed:w.now-begin,remaining:seconds-(w.now-begin)}
+}
+
+export function priorReceipt(w,input){
+  const id=input?.id
+  if(!id||typeof id!=='string'||id==='__proto__')return {error:'缺少请求号'}
+  if(Object.hasOwn(w.receipts,id))return structuredClone(w.receipts[id])
+  if(input.epoch!==w.epoch||input.actor!==w.control||input.time!==w.now)return {error:'交接或时刻已变'}
+  return null
+}
+
+export function transferControl(w,target){
+  w.control=target
+  w.epoch++
+  w.speed=1
+  delete w.pause.dialogue
+  delete w.pause.decision
+}
+
 function seed(map,o){
   const w={version,hash:map.hash,now:0,branch:o.branch||'main',parent:o.parent||null,random:{battle:o.seed??1560},
     units:{},people:{},owners:{...ownership},orders:[],mail:[],events:[],battles:{},inputs:[],receipts:{},
@@ -267,23 +298,7 @@ export function world(map,options={},saved=null){
     }
   }
   function detect(){
-    const contacts=[]
-    for(let i=0;i<units.length;i++)for(let j=i+1;j<units.length;j++){
-      const a=units[i],b=units[j]
-      if(a.routed||b.routed||a.battle&&a.battle===b.battle)continue
-      const dx=a.x-b.x,dy=a.y-b.y
-      if(Math.abs(dx)>1.1||Math.abs(dy)>1.1)continue
-      const d=dx*dx+dy*dy
-      const range=w.now>=19800&&w.now<20700?.46:1
-      if(d>range*range||!map.grid.sight(a,b))continue
-      see(a,b);see(b,a)
-      if(a.side===b.side||d>.24*.24||a.battle&&b.battle)continue
-      if(d<=.21*.21||swept(sweep,a.prev||a,a,b.prev||b,b,.21)){
-        const mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2}
-        if(map.grid.at(mid.x,mid.y)&&!map.grid.afloat(mid.x,mid.y))contacts.push([a,b])
-      }
-    }
-    return contacts
+    return scanContacts(map.grid,sweep,units,w.now>=19800&&w.now<20700?.46:1,see,(a,b)=>a.side!==b.side)
   }
   function commit(){
     let moving=false
@@ -321,20 +336,15 @@ export function world(map,options={},saved=null){
   function request(input){
     if(field)return {error:'亲战中'}
     const {id,epoch,actor,action,target,developer=false}=input
-    if(!id||typeof id!=='string'||id==='__proto__')return {error:'缺少请求号'}
-    if(Object.hasOwn(w.receipts,id))return {...w.receipts[id]}
+    const previous=priorReceipt(w,input)
+    if(previous)return previous
     const u=w.units[actor]
-    if(epoch!==w.epoch||actor!==w.control||input.time!==w.now)return {error:'交接或时刻已变'}
     let error=null
     if(action==='接管'){
       if(!developer&&(w.mode!=='free'||!target)||![...leaders,null].includes(target)||
         target&&w.people[target].wound)return {error:'不能接管'}
       if(u&&!u.path&&!u.battle&&!u.done&&u.wake===null)u.wake=w.now+1
-      w.control=target
-      w.epoch++
-      w.speed=1
-      delete w.pause.dialogue
-      delete w.pause.decision
+      transferControl(w,target)
       event('接管',target,actor,0,[])
     }else{
       if(!u||w.now>=day||w.pause.dialogue||u.routed||w.people[u.id].wound)return {error:'当前无法发令'}
@@ -395,15 +405,7 @@ export function world(map,options={},saved=null){
   }
   function advance(seconds,{stop='',budget=day,inspect=false}={}){
     if(field&&!stepping)return {elapsed:0,remaining:seconds}
-    if(!Number.isSafeInteger(seconds)||seconds<0||!Number.isSafeInteger(budget)||budget<1)throw RangeError('time')
-    const begin=w.now,limit=begin+Math.min(seconds,budget)
-    while(w.now<limit&&!w.pause.dialogue&&!w.pause.decision&&(inspect||!w.pause.manual)){
-      const n=w.events.length
-      w.now++
-      commit()
-      if(stop&&w.events.length>n&&(stop==='事项'||w.events.slice(n).some(e=>e.kind===stop)))break
-    }
-    return {elapsed:w.now-begin,remaining:seconds-(w.now-begin)}
+    return advanceWorld(w,commit,seconds,{budget,stop,stepManual:inspect})
   }
   function pause(reason,on){
     if(!['manual','dialogue','decision'].includes(reason)||reason==='manual'&&w.mode==='career'&&on)return false
@@ -434,6 +436,25 @@ export function world(map,options={},saved=null){
     save(){if(field)throw Error('请先结束亲战');check(w,map);return JSON.stringify(w)},
     view(id=w.control){return project(w,id)},
     get time(){return w.now},get control(){return w.control},get paused(){return Object.keys(w.pause).length>0}}
+}
+
+export function scanContacts(grid,sweep,units,range,see,isEnemy){
+  const contacts=[]
+  for(let i=0;i<units.length;i++)for(let j=i+1;j<units.length;j++){
+    const a=units[i],b=units[j]
+    if(a.routed||b.routed||a.battle&&a.battle===b.battle)continue
+    const dx=a.x-b.x,dy=a.y-b.y
+    if(Math.abs(dx)>1.1||Math.abs(dy)>1.1)continue
+    const d=dx*dx+dy*dy
+    if(d>range*range||!grid.sight(a,b))continue
+    see(a,b);see(b,a)
+    if(!isEnemy(a,b)||d>.24*.24||a.battle&&b.battle)continue
+    if(d<=.21*.21||swept(sweep,a.prev||a,a,b.prev||b,b,.21)){
+      const mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2}
+      if(grid.at(mid.x,mid.y)&&!grid.afloat(mid.x,mid.y))contacts.push([a,b])
+    }
+  }
+  return contacts
 }
 
 export function swept(sweep,a0,a1,b0,b1,radius){

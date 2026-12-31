@@ -12,7 +12,7 @@ from world_preview import uri, write_preview
 
 
 def costume(number, parts):
-    base = Path(os.environ.get('TAIKOU_GENERAL', 'D:/Astra/ResourceLibrary/characters/jp-sengoku/packages/general-1.0.0/Models'))
+    base = Path(os.environ.get('TAIKOU_GENERAL', 'D:/Astra/ResourceLibrary/characters/jp-sengoku/packages/general-1.1.0/Models'))
     folder = base / ('J1-a10_'+number) / '01'
     bones = {'bone_'+str(n): i for i,n in enumerate([*range(1,25),*range(100,132)])}
     verts, indices, textures, layers = [], {}, {}, {}
@@ -87,7 +87,7 @@ def build_life(root):
     modules.update(dojo_field(root))
     engine = root/'node_modules/@astra/engine'
     exports = json.loads((engine/'package.json').read_bytes())['exports']
-    for key in ['animation','geometry','motion','input','timeline','audio']:
+    for key in ['animation','geometry','motion','input','timeline','audio','cloth','wind','fx']:
         modules['@astra/engine/'+key] = (engine/exports['./'+key]).read_text('utf8')
 
     def link(file):

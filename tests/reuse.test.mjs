@@ -58,7 +58,8 @@ test('兵员动画共用 56 关节和 2 个持物插槽，预烘焙不覆盖保�
 })
 test('绕开相机、动画和输入调用会破坏原入口约束',()=>{
   for(const [path,name] of [['src/web/sim/interaction.mjs','createViewRig'],['src/web/world/map-cast.js','createPoseWriter'],
-    ['src/web/career/map.js','menuButton'],['labs/front/army.js','bakeInfantry']]){
+    ['src/web/life/breeze.mjs','createWindField'],['src/web/life/sleeves.mjs','clothGrid'],
+    ['src/web/life/sleeves.mjs','createCloth'],['src/web/career/map.js','menuButton'],['labs/front/army.js','bakeInfantry']]){
     const code=read(path).replaceAll(name+'(','privateImplementation(')+'\n// '+name+'('
     const result=verifyCalls(parse({[path]:code}),{[path]:data.公共调用[path]})
     assert.ok(result.errors.some(e=>e.includes('缺少有效调用 '+name)),name)

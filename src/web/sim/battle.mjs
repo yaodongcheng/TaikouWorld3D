@@ -4,21 +4,31 @@ import {xy} from './scenario.mjs'
 export const fielded=(w,u)=>u.roll.filter(id=>!w.people[id].wound)
 // Validate the entire transfer before publishing the first loss. The
 // strategic round and the physical encounter write the same named ledger.
-export function commitWounds(w,b,ids){
-  const losses={oda:0,ima:0},seen=new Set(),owners=new Map()
-  for(const id of b.units)for(const person of w.units[id].roll){
-    if(owners.has(person)||!Object.hasOwn(losses,w.units[id].side))throw Error('重复伤亡或无效名册 '+person)
-    owners.set(person,w.units[id])
+export function commitWounds(w,b,ids,roster=null){
+  const losses=roster?{}:{oda:0,ima:0},seen=new Set(),owners=new Map()
+  for(const id of b.units){
+    const unit=(roster||w.units)[id]
+    if(roster)losses[unit.side]??=0
+    for(const person of roster?unit.members:unit.roll){
+      if(owners.has(person)||!Object.hasOwn(losses,unit.side))throw Error('重复伤亡或无效名册 '+person)
+      owners.set(person,unit)
+    }
   }
   for(const id of ids){
-    const owner=owners.get(id)
-    if(!owner||seen.has(id)||!w.people[id]||w.people[id].wound)throw Error('重复伤亡或无效名册 '+id)
+    const owner=owners.get(id),person=w.people[id]
+    if(!owner||w.riders?.[id]||seen.has(id)||!person||person.wound||person.wounded||person.alive===false)
+      throw Error('重复伤亡或无效名册 '+id)
     seen.add(id)
     losses[owner.side]++
   }
-  for(const id of seen)w.people[id].wound=b.id
-  for(const id of b.units)if(b.front[id])b.front[id]=b.front[id].filter(person=>!seen.has(person))
-  for(const side of Object.keys(losses))b.losses[side]+=losses[side]
+  for(const id of seen){
+    w.people[id].wound=b.id
+    if(roster)w.people[id].wounded=true
+  }
+  if(roster)(b.wounded??=[]).push(...seen)
+  else for(const id of b.units)if(b.front[id])b.front[id]=b.front[id].filter(person=>!seen.has(person))
+  b.losses??={}
+  for(const [side,n] of Object.entries(losses))b.losses[side]=(b.losses[side]||0)+n
   return losses
 }
 export function strength(w,u){
@@ -26,20 +36,25 @@ export function strength(w,u){
   const through=u.formed==null?Infinity:16+Math.floor(Math.max(0,w.now-u.formed)/60)*12
   return Math.min(fielded(w,u).length,through)
 }
-function line(w,b){
-  const available={oda:b.width,ima:b.width},front={}
-  const priority=b.units.filter(id=>!w.units[id].relieve)
-  for(const id of [...priority,...b.units.filter(id=>w.units[id].relieve)]){
-    const u=w.units[id]
-    u.relieve=false
-    const n=Math.min(available[u.side],strength(w,u))
-    // Keep officers behind their protection, rotate the exposed rank.
-    const fit=fielded(w,u).reverse().slice(0,strength(w,u))
-    const shift=b.round*7%Math.max(1,fit.length-n+1)
+// One frontage budget per side. Both adapters supply only the IDs already
+// present, excluding casualties, messengers and the tail still on the road.
+export function deployRanks(units,width,round,sideOf,ready,relieved) {
+  const available=new Map(),front={}
+  const first=units.filter(id=>!relieved(id))
+  for(const id of [...first,...units.filter(id=>relieved(id))]){
+    const side=sideOf(id),free=available.get(side)??width
+    const fit=ready(id), n=Math.min(free,fit.length)
+    const shift=round*7%Math.max(1,fit.length-n+1)
     front[id]=fit.slice(shift,shift+n)
-    available[u.side]-=n
+    available.set(side,free-n)
   }
   return front
+}
+function line(w,b){
+  const ranks=deployRanks(b.units,b.width,b.round,id=>w.units[id].side,
+    id=>fielded(w,w.units[id]).reverse().slice(0,strength(w,w.units[id])),id=>w.units[id].relieve)
+  for(const id of b.units)w.units[id].relieve=false
+  return ranks
 }
 export function engage(ctx,a,b){
   const {w,event,map}=ctx

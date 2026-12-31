@@ -7,7 +7,7 @@ import {gateShift,moat} from '../towns/ground.mjs'
 import {townscape} from '../towns/machiya.mjs'
 
 // Local metres. Game north = -Z. This is an original compressed rehearsal area.
-export function quarter(scene,atlas,ground,renderer){
+export function quarter(scene,atlas,ground,renderer,mode,breeze){
   const rnd=createRandom(20681).next,pi=Math.PI
   const sky=document.createElement('canvas');sky.width=1;sky.height=512
   const skyCtx=sky.getContext('2d'),gradient=skyCtx.createLinearGradient(0,0,0,512)
@@ -129,15 +129,23 @@ export function quarter(scene,atlas,ground,renderer){
   function banner(x,z,h,s){
     wood(x,z,h/2,.07,.07,h,0xdec999)
     wood(x+.34,z,h-.12,.83,.06,.07,0xefd5a5)
+    if(breeze){
+      // Consume the three original colour variations to preserve later scenery.
+      for(let i=0;i<3;i++)rnd()
+      breeze.standard(ward,x+.37,z,h-.18,s,slip)
+      return
+    }
     box(x+.37,z,h-1.18,.62,.04,1.98,s)
     box(x+.37,z,h-.79,.34,.07,.34,slip,0,0,pi/4)
     box(x+.37,z,h-.79,.16,.08,.16,s,0,0,pi/4)
   }
+  const tower=new T.Group(),ward=new T.Group()
+  ward.position.z=-gateShift
   const wall=new Map()
-  const cutaway=townscape(scene,atlas)
+  const cutaway=townscape(scene,atlas,mode)
   const water=inValley?null:reflectingWater(scene,renderer)
   if(!inValley){
-    crossing(scene,ground[3],atlas,{box,wood,ball,post,part})
+    crossing(scene,ground[3],atlas,{box,wood,ball,post,part},breeze)
     batches=wall
     outerWard({box,part,wood,lime,ball,post,roof,banner})
     batches=upper
@@ -185,9 +193,8 @@ export function quarter(scene,atlas,ground,renderer){
   for(const s of [-1,1])wood(wx+s*.79,wz,1.51,.14,.14,3,0xb6946a)
   roof(wx,wz,2.91,2.72,2.21,.55)
   batches=street
-  greenery(scene,atlas)
-  const tower=new T.Group(),ward=new T.Group()
-  tower.position.z=ward.position.z=-gateShift
+  greenery(scene,atlas,breeze)
+  tower.position.z=-gateShift
   scene.add(tower,ward)
   const wellGroup=new T.Group();wellGroup.position.y=land.groundAt(wx,-wz);scene.add(wellGroup)
   for(const [batch,parent] of [[street,scene],[upper,tower],[wall,ward],[wellParts,wellGroup]])for(const [k,instances] of batch){

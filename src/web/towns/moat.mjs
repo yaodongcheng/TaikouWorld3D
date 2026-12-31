@@ -130,7 +130,7 @@ function revetment(scene,rock,random){
   stonework.castShadow=stonework.receiveShadow=true;scene.add(stonework)
 }
 
-function sedges(scene,rand){
+function sedges(scene,rand,breeze){
   const verts=[],colors=[],faces=[]
   const dark=new T.Color(0x425232),dry=new T.Color(0xb5ae5e)
   function leaf(x,y,z,angle,h,bend,w){
@@ -163,6 +163,7 @@ function sedges(scene,rand){
   geo.setIndex(faces);geo.computeVertexNormals()
   const reeds=new T.Mesh(geo,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}))
   reeds.receiveShadow=true;reeds.castShadow=true;scene.add(reeds)
+  breeze?.reeds(reeds)
 }
 
 // Split the deck at plank joints so the grain follows each board. Worn paths
@@ -205,10 +206,10 @@ function decking(scene,atlas){
   deck.castShadow=deck.receiveShadow=true;scene.add(deck)
 }
 
-export function crossing(scene,rock,atlas,{box,part,wood,ball,post}){
+export function crossing(scene,rock,atlas,{box,part,wood,ball,post},breeze){
   const rand=createRandom(811560).next
   revetment(scene,rock,rand)
-  sedges(scene,rand)
+  sedges(scene,rand,breeze)
   decking(scene,atlas)
   const tau=2*Math.PI,iron=0x413732
   const slat=(x,z,y,w,d,h,tint)=>part(0,1,x,z,y,h,d,w,tint,0,0,tau/4)
