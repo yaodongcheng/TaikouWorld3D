@@ -18,9 +18,11 @@ section,canvas,.full,.camera,#leaves{position:absolute;inset:0;width:100%;height
 [data-page=B03] .chapters{background-image:var(--B03)}
 button,input,select{font:inherit;color:inherit;border:0;padding:0;background:none}
 button{cursor:pointer;transition:filter .14s,transform .15s}
-button:hover,button:focus-visible{filter:brightness(1.16);outline:1px solid #e0bd76aa}
+:where(#field) button:is(:hover,:focus-visible){filter:brightness(1.16);outline:1px solid #e0bd76aa}
 #leaves button,#leaves input,#leaves select{position:absolute}
-#leaves button:hover{box-shadow:inset 0 0 1.4cqw #ffdc834a}
+/* Book artwork owns the focus mark. Never paint the bounds of a hit area. */
+#leaves button{outline:none;-webkit-tap-highlight-color:transparent}
+#leaves .start:is(:hover,:focus-visible){filter:brightness(1.16)}
 #leaves .art{position:absolute;background-size:100cqw 56.25cqw;pointer-events:none}
 #leaves .leaf{position:absolute;background:var(--wa-folio),#231b16;padding:4.04cqw 3.1cqw 0 4.1cqw;color:#2d2119;font-size:1.56cqw}
 .leaf h1{position:relative;display:flex;align-items:center;gap:.48em;margin:0;padding-bottom:.53em;font-size:1.72em;letter-spacing:.14em;line-height:1.25}
@@ -32,7 +34,7 @@ button:hover,button:focus-visible{filter:brightness(1.16);outline:1px solid #e0b
 #leaves .chapterRow{display:grid;align-items:center;grid-template-columns:38% 62%;text-align:left;padding:0 1.4cqw;background:none;font-size:1.9cqw;font-weight:400;letter-spacing:.03em;filter:none}
 #leaves .chapterRow[aria-current=true]{background:var(--wa-sumi);color:#fff2cb;font-weight:bold}
 #leaves .chapterRow[aria-current=false]:hover{color:#883820}
-#leaves .folioButton:is(.current,:hover){background:var(--wa-focus);color:#ffefca}
+#leaves .folioButton.current,:where([data-page=B01],[data-page=B03]) #leaves .folioButton:hover{background:var(--wa-focus);color:#ffefca}
 #leaves .folioButton:active{background:var(--wa-pressed);transform:translateY(.09cqw)}
 #leaves .folioButton.current:before,#leaves .chapterRow[aria-current=true]:before{content:"";position:absolute;left:4%;border-left:.54cqw solid #ffe5a5;border-block:.39cqw solid transparent}
 #leaves .chapterRow[aria-current=true]:before{left:2.4%}

@@ -1,8 +1,16 @@
 # 第四阶段 01 · 日轮之章清洲首段
 
+## 首册开卷焦点修正
+
+[当前入口](../.local/control-r6/life.html) · [原问题](../.local/book-before6/hover.jpg) · [修正后悬停](../.local/book-r9/cover.jpg) · [键鼠混用](../.local/book-r9/keyboard-focus.jpg) · [操作](../.local/book-r9/操作.json) · [连续实机](../.local/book-r9/sunrise.mp4)。更新原试玩地址，保留第六轮录像对应的独立副本。当前包 SHA-256 `e838347b3c7017fe7661b72c91044e4e8fdab96710f5e225d096f253484b68b6`，未发布。
+
+以首册 A01 第二稿、B02 首册原图和 C01/C02/C05 第十稿对应画面为参照。首册透明按钮只负责点击，不显示操作范围。B02 返回与决定以同一张纸面图集上不同位置表示焦点，鼠标停在返回时用方向键移到决定，只高亮一项。首册仍有依赖原图的区域，本次仅修正焦点反馈。
+
+执行 `python -B tests/life-browser.py book-r9 --kiyosu --book` 时选一个尚不存在的输出目录。1106 × 890 画幅下比较鼠标移入书封前后的整帧，分别点击书封与剧本选择，经过名册返回、确认人物和开始游戏进入清洲。
+
 ## 清洲基础操控 · 第六轮
 
-[启动开发包](../.local/control-r6/life.html) · [连续录像和已批原图对照](../.local/control-r6/review.html) · [操作与状态](../.local/control-r6/操作.json)。本轮优先验证人物、镜头、控制衔接，停在首段传召后的城内。[贴树](../.local/control-wall3/tree.jpg)与[移开后恢复](../.local/control-wall3/outside.jpg)为第五轮补测。下节保留早先完整流程的独立证据。未发布。
+[第六轮录像原包](../.local/control-r6/life-before-book-fix.html) · [连续录像和已批原图对照](../.local/control-r6/review.html) · [操作与状态](../.local/control-r6/操作.json)。本轮优先验证人物、镜头、控制衔接，停在首段传召后的城内。[贴树](../.local/control-wall3/tree.jpg)与[移开后恢复](../.local/control-wall3/outside.jpg)为第五轮补测。下节保留早先完整流程的独立证据。未发布。
 
 | 场合 | 键鼠 | 现场反馈 |
 | --- | --- | --- |

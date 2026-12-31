@@ -76,6 +76,53 @@ try:
  mark('启动首册')
  def phase(p):wait_for("taikouInspect.current().phase==='"+p+"'")
  def tap(k='Enter',delay=.15):key(k,delay)
+ if '--book' in sys.argv:
+  c('Emulation.setDeviceMetricsOverride',width=1106,height=890,deviceScaleFactor=1,mobile=False)
+  def visit(page):
+   wait_for("document.querySelector('#book').dataset.page==='"+page+"'")
+   time.sleep(.78)
+  def hover(name,label,click=False):
+   loc=ev("""(()=>{const b=Array.from(document.querySelectorAll('#leaves button')).find(b=>b.ariaLabel===%s);
+     const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()"""%json.dumps(name))
+   c('Input.dispatchMouseEvent',type='mouseMoved',**loc)
+   time.sleep(.22)
+   result=ev("""(()=>{const b=document.querySelector('#leaves button:hover'),s=getComputedStyle(b);
+    return [b.ariaLabel,s.outlineStyle,s.boxShadow,b.matches(':empty'),s.filter]})()""")
+   mark([name,result])
+   assert result[:2]==[name,'none'],result
+   if result[3]:assert result[2:]==['none',True,'none'],result
+   shot(label,.1)
+   if click:
+    for event in ['mousePressed','mouseReleased']:
+     c('Input.dispatchMouseEvent',type=event,button='left',clickCount=1,**loc)
+  visit('A01')
+  shot('idle')
+  hover('剧本选择','title')
+  hover('开卷','cover',True)
+  assert (dst/'idle.jpg').read_bytes()==(dst/'cover.jpg').read_bytes()
+  visit('B01');tap('Escape');visit('A01')
+  hover('剧本选择','again',True)
+  visit('B01');tap();visit('B02')
+  hover('返回','back')
+  assert ev("document.querySelector('.folioButton.current').ariaLabel==='返回'")
+  tap('ArrowRight')
+  assert ev("document.querySelector('.folioButton.current').ariaLabel==='决定'")
+  # Normal and focused buttons use different regions of the same paper atlas.
+  assert ev("new Set([...document.querySelectorAll('.folioButton')].map(b=>getComputedStyle(b).backgroundPosition)).size===2")
+  shot('keyboard-focus')
+  hover('决定','accept',True);visit('C01')
+  hover('木下藤吉郎','hero')
+  hover('全部人物','list',True);visit('C02')
+  hover('重置','reset');hover('返回','leave-list',True);visit('C01')
+  hover('确认选择','choose',True);visit('C05')
+  hover('返回','leave-detail');hover('开始游戏','start',True)
+  wait_for("!!window.taikouInspect && !!document.querySelector('.actions button')",65)
+  shot('gate')
+  c('Page.stopScreencast');time.sleep(.25)
+  (dst/'timing.json').write_text(json.dumps([start,time.time(),frames]))
+  assert not errors
+  print('BOOK OK',flush=True)
+  sys.exit(0)
  for i,(k,name) in enumerate([('','01'),('Enter','02'),('Enter','03'),('Enter','04'),('Tab','05'),('Escape','06'),('Enter','07')]):
   if k:tap(k)
   shot(name,1.3)
