@@ -1,5 +1,13 @@
 # 工程模块归属与现有例外
 
+## 共用角色动画
+
+[角色状态图](../src/combat/character-motion.mjs)按优先顺序选基础层、武器层。每次创建只给一个人用。图定义、动作编号和时间表共用，过渡、出招序号、步相、收势进度、姿势缓冲归实例。引擎使用锁包的 `animationGraph`、`samplePose`、`mixPose`、`createLimbIK` 和 `createPoseWriter`。不要在场景另写动作表。
+
+- 清洲的 `fieldControl.bind` 为接管者绑定固定时钟。居民和主角都由 [characterPose](../src/combat/character-pose.mjs) 取姿势，未接管时只根据实走距离决定站、走。进入和退出接管均隔离旧武器层。服饰、场景摆位、武器网格和箭的生命周期留在现场。
+- 尾张个人战的 `fieldFigures` 给 `fieldCombat` 传入 `battlePresentation`。每个参战槽在固定步进后读该人的判定姿势，在独立缓冲上接回收势。换座按人物移动原槽，`read`、`hold` 不推进动作。刀轨、接触、伤害、耐力、取消窗口仍由既有公共战斗代码负责。
+- 新皮肤先核对 JP56 父子关系与动作表。居民只需待机和步行，现场完整库由 `checkCharacterClips` 检查，参战库由 `fieldProfile` 检查。新增骨架先提供独立的掩码与挂点标定，不得假定骨数相同即可直接换骨。见[实包核验](design/SUNRISE-01.md#共用角色动画)。
+
 用 `npm run project` 看当前范围和入口索引。用 `node tools/project.mjs find 军令` 查目标，也可按名称、模块路径、资源 ID、哈希或 C 编号搜索。查 `@astra/engine/audio` 或 `createFixedClock` 会列出直接导入与可识别的实验场装配位置。未使用的接口仍要去 Astra 搜索。无素材检查只验证登记与已覆盖的结构约束。
 
 ## 开工时先定位已有能力

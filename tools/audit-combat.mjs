@@ -96,7 +96,7 @@ function inspect(file,field=false){
     modules.set(id,actual)
   }
   if(field){
-    for(const id of ['@owari/personal','@owari/world','@owari/battle','@owari/actors','@owari/interaction','@combat/pose','@combat/melee',
+    for(const id of ['@owari/personal','@owari/world','@owari/battle','@owari/actors','@owari/interaction','@combat/pose','@combat/character-motion','@combat/character-pose','@combat/melee',
       '@combat/duel','@combat/armory','@combat/locomotion','@combat/exchange','@combat/kama',
       '@combat/spatial','@combat/sound','@combat/weapon-mesh',
       '@combat/effects','@combat/blade','@combat/swordplay'])

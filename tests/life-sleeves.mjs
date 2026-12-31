@@ -147,15 +147,23 @@ async function equipped(){
   mesh.skeleton=new T.Skeleton(parents.map(()=>new T.Bone()))
   const player={id:'test',x:0,y:0,hp:3,stamina:100,heading:Math.PI}
   control.bind(player)
-  return {control,gear,mesh,player,clips}
+  const {characterPose,checkCharacterClips}=await import('src/combat/character-pose.mjs')
+  checkCharacterClips(clips,parents)
+  const sample=characterPose(clips)
+  let x=player.x,y=player.y
+  function draw(){
+    gear.attach(mesh,writer,sample(1/60,Math.hypot(player.x-x,player.y-y),control))
+    x=player.x;y=player.y
+  }
+  return {control,gear,mesh,player,clips,draw}
 }
 
 test('清洲实包手弓只在瞄准与收弓过渡可见，拔刀和普攻完整隐藏弓弦与箭',async()=>{
-  const {control,gear,mesh,player,clips}=await equipped()
+  const {control,gear,mesh,player,clips,draw}=await equipped()
   function tick(key){
     if(key)control.command(key)
     control.step(player,()=>{},1/60,0,0,{shoot:()=>true})
-    gear.animate(mesh,clips[0].data.slice(0,392),writer,control,1/60,0,0,0)
+    draw()
     const bow=mesh.getObjectByName('handBow')
     assert.ok(bow)
     const drawn=[]
@@ -198,12 +206,12 @@ test('清洲实包手弓只在瞄准与收弓过渡可见，拔刀和普攻完�
 
 test('清洲实包第四刀收势期间的刀尖轨迹连续，原地、步行与疾跑分别核对',async t=>{
   for(const mode of ['idle','walk','run']){
-    const {control,gear,mesh,player,clips}=await equipped()
+    const {control,gear,mesh,player,clips,draw}=await equipped()
     const input={sprint:mode==='run'}
     function step(n,move=false){
       for(let i=0;i<n;i++){
         control.step(player,(a,x,y)=>{a.y+=y},1/60,0,move&&mode!=='idle'?1:0,move?input:{})
-        gear.animate(mesh,clips[0].data.slice(0,392),writer,control,1/60,player.y,0,0)
+        draw()
       }
     }
     control.command('down');step(37)
@@ -226,4 +234,62 @@ test('清洲实包第四刀收势期间的刀尖轨迹连续，原地、步行�
     t.diagnostic(mode+' peak blade travel (cm/tick) '+Math.round(peak*100))
     assert.ok(peak<(mode==='run'?.34:.17),mode+' '+peak)
   }
+})
+
+test('清洲同一角色从居民到主控再交回，步态缓存、装备和动作表按实例隔离',async()=>{
+  const {characterPose,checkCharacterClips}=await import('src/combat/character-pose.mjs')
+  const {control,clips,player}=await equipped()
+  const small={0:clips[0],30:clips[30]}
+  checkCharacterClips(small,actors.parents,'resident')
+  assert.throws(()=>checkCharacterClips(small,actors.parents),/jog/)
+  assert.throws(()=>checkCharacterClips(clips,actors.parents.slice(1)),/56/)
+  assert.throws(()=>checkCharacterClips({...clips,150:{n:136,data:new Float32Array(136*392)}},actors.parents),/jump/)
+  const sample=characterPose(clips),other=characterPose(small)
+  const walk=other(.02,.04,null),before=walk.pose.slice()
+  assert.equal(walk.state.motion.base,'ground/walk')
+  assert.equal(sample(.02,0,null).state.motion.base,'ground/idle')
+  control.command('aim')
+  control.step(player,()=>{},1/60,0,0,{})
+  assert.equal(sample(.02,0,control).state.motion.weapon,'bow/raise')
+  const released=sample(.02,.04,null)
+  assert.equal(released.state.motion.weapon,'empty')
+  assert.equal(released.state.motion.base,'ground/walk')
+  assert.ok(released.pose.every(Number.isFinite))
+  assert.deepEqual(walk.pose,before)
+})
+
+test('松弓接刀的最后一拍回到当前持刀姿势，跑跳接地期间腿部恢复迈步',async t=>{
+  const {control,player,draw,mesh}=await equipped()
+  function tick(move=false){
+    control.step(player,(a,x,y)=>{a.x+=x;a.y+=y},1/60,0,+move,{sprint:move})
+    draw()
+    return control.state()
+  }
+  control.command('down')
+  for(let i=0;i<37;i++)tick()
+  control.command('aim')
+  for(let i=0;i<30;i++)tick()
+  control.command('lower')
+  const sword=mesh.children[0].children.find(o=>o.isMesh)
+  const tip=()=>new T.Vector3(0,0,1).applyQuaternion(sword.quaternion).add(sword.position)
+  let prev=tip(),last,exit
+  for(let i=0;i<40;i++){
+    const s=tick()
+    if(last&&!s.motion.redraw)exit=prev.distanceTo(tip())
+    prev=tip();last=s.motion.redraw
+  }
+  t.diagnostic('redraw last tick (cm) '+Math.round(exit*100))
+  assert.ok(exit<.16)
+  for(let i=0;i<25;i++)tick(true)
+  control.command('jump')
+  const legs=[]
+  for(let i=0;i<68;i++){
+    const s=tick(true)
+    if(s.motion.base==='jump/land'){
+      assert.equal(s.motion.landingGait,'ground/run')
+      legs.push(mesh.skeleton.boneMatrices.slice(2*16,8*16))
+    }
+  }
+  assert.equal(legs.length,10)
+  assert.ok(legs.at(-1).some((v,i)=>Math.abs(v-legs.at(-3)[i])>.01))
 })

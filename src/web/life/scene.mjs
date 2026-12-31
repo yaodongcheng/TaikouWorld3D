@@ -1,11 +1,13 @@
 import * as T from 'three'
 import {createViewRig} from '@astra/engine/controls'
-import {createPoseWriter,samplePose,mixPose} from '@astra/engine/animation'
+import {createPoseWriter} from '@astra/engine/animation'
 import {decodeSheet as decode} from '../shared/character-render.mjs'
 import {placeCharacterCamera,shoulderCamera} from '../shared/character-control.mjs'
 import {districtWind} from './breeze.mjs'
 import {fitSleeves} from './sleeves.mjs'
 import {model} from '../sim/actors.mjs'
+import {characterPose,checkCharacterClips} from '../../combat/character-pose.mjs'
+import {characterLayers,characterClips} from '../../combat/character-motion.mjs'
 import {fieldCombat} from '../../combat/pose.mjs'
 import {fieldControl} from './field-control.mjs'
 import {fieldGear} from './field-gear.mjs'
@@ -57,7 +59,12 @@ async function residents(scene,pack,groundAt,texture,breeze,gear){
   const traveller={rows:unpackTokichiro(hero.mesh),stride:24,alpha:.38,
     groups:[{map:hero.color,faces:Uint32Array.from(decode(hero.mesh.indices,Uint16Array))}]}
   for(const clip of Object.values(clips))clip.data=decode(clip.data)
-  const control=fieldControl(fieldCombat({...clips},parents))
+  checkCharacterClips(clips,parents)
+  const events=[],states=new Map()
+  const control=fieldControl(fieldCombat({...clips},parents),(id,event)=>{
+    events.push({...event,actor:id})
+    if(events.length>24)events.shift()
+  })
   const skins={}
   await Promise.all(['hero','oda','foot','0840','0810','0868',...Object.keys(pack.people)].map(async id=>{
     const source=id==='hero'?traveller:pack.people[id]??pack[id]
@@ -76,26 +83,24 @@ async function residents(scene,pack,groundAt,texture,breeze,gear){
     scene.add(mesh)
     rig.update=()=>{if(rig.boneTexture)rig.boneTexture.needsUpdate=true}
     const writer=createPoseWriter(parents,bind)
-    const idle=new Float32Array(56*7),stride=idle.slice(),pose=idle.slice()
-    let phase=a.x*.23+12,blend=0,travel=0,x=a.x,y=a.y,yaw=a.heading
+    const animate=characterPose(clips,a.x*.23+12)
+    let phase=a.x*.23+12,x=a.x,y=a.y,yaw=a.heading
     return (dt,visible,speaking,controlled,pitch)=>{
       mesh.visible=visible
       if(!visible){fresh=true;x=a.x;y=a.y;return}
       const step=Math.hypot(a.x-x,a.y-y)
-      travel+=step
       x=a.x;y=a.y
       const delta=a.heading-yaw
       yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*13))
       phase+=dt
-      const status=controlled?control.state():null
-      const walking=status?status.motion.base==='ground/walk':step>.0005
-      blend=T.MathUtils.damp(blend,walking?1:0,16,dt)
-      samplePose(idle,clips[0].data,clips[0].n,phase*30,true)
-      samplePose(stride,clips[30].data,clips[30].n,travel/1.55*clips[30].n,true)
-      mixPose(pose,idle,stride,blend)
-      if(controlled)gear.animate(mesh,pose,writer,control,dt,travel,phase,pitch)
-      if(!status)writer.write(rig.boneMatrices,0,pose)
-      const lift=status?.lift??0
+      const view=animate(dt,step,controlled?control:null,pitch)
+      if(view.controlled)gear.attach(mesh,writer,view)
+      else{
+        if(controlled)gear.hide()
+        writer.write(rig.boneMatrices,0,view.pose)
+      }
+      states.set(a.id,{controlled:view.controlled,...view.state.motion})
+      const lift=view.state.lift??0
       mesh.position.set(a.x,groundAt(a)+floor(rig.boneMatrices)+lift,-a.y)
       mesh.rotation.y=yaw
       mesh.rotation.x=speaking?.012*Math.sin(phase*5):0
@@ -104,12 +109,15 @@ async function residents(scene,pack,groundAt,texture,breeze,gear){
     }
   }
   function draw(game,dt,pitch){
+    states.clear()
     for(const a of Object.values(game.area.people)){
       if(!meshes.has(a.id))meshes.set(a.id,create(a))
       const dx=a.x-game.player.x,dy=a.y-game.player.y
       meshes.get(a.id)(dt,dx*dx+dy*dy<(createDistrict?10000:365),a.role===game.area.text?.role&&game.area.phase==='dialogue',game.player===a,pitch)
     }
   }
+  draw.inspect=()=>structuredClone({layers:characterLayers,events,actors:Object.fromEntries(states),
+    clips:Object.fromEntries(Object.entries(characterClips).map(([key,id])=>[key,{id,frames:clips[id].n}]))})
   draw.control=control
   return draw
 }
@@ -305,7 +313,7 @@ export async function townScene(canvas,{craft,ground,actors}){
     shoulderView.look(y)
     rig.look(x*.48,0)
   }
-  return {breeze,bearing,district,control,gear,move:(x,y)=>rig.move(x,y),look,zoom:k=>rig.zoom(k),
+  return {breeze,bearing,district,control,gear,inspectAnimation:draw.inspect,move:(x,y)=>rig.move(x,y),look,zoom:k=>rig.zoom(k),
     get heading(){return Math.PI/2+rig.yaw},
     get returning(){return shoulderView.weight>0&&!control.aiming},
     shot:()=>({eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),fov:camera.fov,weight:shoulderView.weight}),

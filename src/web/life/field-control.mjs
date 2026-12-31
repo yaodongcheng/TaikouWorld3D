@@ -1,7 +1,7 @@
 import {fighter,melee} from '../../combat/melee.mjs'
 
 import {jumpCost,jumpTicks,jumpLift} from '../../combat/swordplay.mjs'
-import {fieldMotion,gatherTicks,landTicks} from './field-motion.mjs'
+import {characterMotion,gatherTicks,landTicks,drawTicks,recoilTicks} from '../../combat/character-motion.mjs'
 import {drain} from '../../combat/exchange.mjs'
 
 // Accumulate browser deltas once. Small adjustments stay direct. Spread
@@ -42,7 +42,7 @@ export function shiftGesture(){
 
 // Control only the current participant. Residents in the opening are not enemies.
 // The field combat sampler owns cut windows, defence, evasion and stamina at 60 Hz.
-export function fieldControl(combat){
+export function fieldControl(combat,emit){
   let animate,motion,owner,body,bout,carry=0,commands=[],draw=0,sheathe=0,armed=false,winded=false
   let jog=false,aim=false,close=false,held=false,charge=0,recoil=0,raise=0
   let airborne=0,landing=0,vx=0,vy=0,wantsBow=false,release=false
@@ -59,7 +59,7 @@ export function fieldControl(combat){
     if(owner===a)return
     reset()
     owner=a
-    animate=fieldMotion()
+    animate=characterMotion(emit&&((event)=>emit(a.id,event)))
     motion=animate(0,{})
     a.arrows??=12
     body=Object.assign(fighter(a.id,1,a.x,a.y,a.hp),{dir:Math.PI-a.heading,stamina:a.stamina})
@@ -71,7 +71,7 @@ export function fieldControl(combat){
     if(key==='cancel'){
       const bow=aim||wantsBow||commands.some(c=>c.key==='aim')
       lower();commands=[]
-      if(!bow&&armed&&!body.cut&&!body.roll&&!sheathe&&!airborne){sheathe=Math.max(1,29-draw);draw=0}
+      if(!bow&&armed&&!body.cut&&!body.roll&&!sheathe&&!airborne){sheathe=Math.max(1,drawTicks-draw);draw=0}
       return
     }
     if(key==='lower'||key==='up'||commands.length<12)commands.push({key,dir})
@@ -128,8 +128,8 @@ export function fieldControl(combat){
         }else if(key==='nock'&&aim){
           if(!recoil&&a.arrows>0)held=true
         }else if((key==='down'||key==='heavy')&&!aim&&!wantsBow&&!p.roll&&!airborne){
-          if(sheathe){draw=29-sheathe;sheathe=0}
-          else if(!armed){draw=29;armed=true}
+          if(sheathe){draw=drawTicks-sheathe;sheathe=0}
+          else if(!armed){draw=drawTicks;armed=true}
           else{attack=key==='down';heavy=key==='heavy'}
         }
       }
@@ -140,7 +140,7 @@ export function fieldControl(combat){
         raise=Math.min(1,raise+tick*4)
         if(held&&!release)charge=Math.min(1,charge+tick/.56)
         if(release&&raise>=.65){
-          if(a.arrows>0&&shoot?.(charge)){a.arrows--;recoil=12}
+          if(a.arrows>0&&shoot?.(charge)){a.arrows--;recoil=recoilTicks}
           charge=0;held=release=false
         }
       }

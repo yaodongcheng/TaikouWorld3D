@@ -18,7 +18,7 @@ const T=await import('three')
 const {fieldFigures}=await import('@owari/actors')
 const scene=new T.Scene()
 assert.equal(field.parents.length,56)
-const {fig}=await fieldFigures(scene,field,async()=>({}),()=>true)
+const {fig,combat}=await fieldFigures(scene,field,async()=>({}),()=>true)
 const sources={...field.people,nobunaga:field.oda,mori_shinsuke:field.foot,nobutada:field.foot}
 Object.assign(sources,{oda:field.oda,matsu:field.people.ieyasu,ima:field.people.yoshimoto,'matsu-1':field.foot})
 const expected={oda:'a01_1936',matsu:'0858',ima:'J2-a01_0577','matsu-1':'a10_0802',nobunaga:'a01_1936',hideyoshi:'a01_1996',ieyasu:'0858',shibata:'J2-a01_0562',maeda_toshiie:'J2-a01_0574',mitsuhide:'J2-a01_0565',yoshimoto:'J2-a01_0577',mori_shinsuke:'a10_0802',nobutada:'a10_0802'}
@@ -36,3 +36,57 @@ for(const id of [...Object.keys(expected),'maeda_toshiie','nobunaga']){
 }
 fig[0](null)
 assert.ok(!scene.children.some(s=>s.visible))
+
+// Same decoded field and commands, one with the actual scene's presentation
+// and one with only authoritative sweep poses. Compare all contacts and health.
+const {fighter,melee}=await import('@combat/melee')
+const {fieldCombat}=await import('@combat/pose')
+function run(rig,display){
+  const actors=[fighter('oda',1,0,-4,8),fighter('a',1,-2.6,-1,4),fighter('b',1,2.6,-1,4),
+    fighter('v',-1,0,6,4),fighter('e',-1,-3,7.5,3),fighter('f',-1,3,7.5,3)]
+  actors[3].pressLeader=true
+  const f={actors,limit:55,t:0,parries:0,hits:0},events=[]
+  rig.reset(actors,false)
+  rig.trace={record(tick,kind,data){
+    if(kind==='exchange')events.push([tick,structuredClone(data)])
+  }}
+  let recovery=false
+  for(let i=0;i<850&&actors[0].hp&&actors.some(a=>a.side<0&&a.hp);i++){
+    melee(f,{stance:3000,attack:true},1/60,rig)
+    if(display)for(let j=0;j<actors.length;j++){
+      const {motion,pose}=rig.read(j,1)
+      assert.ok(motion.base&&pose.every(Number.isFinite))
+      const at=motion.recovery?.ticks
+      if(at)recovery=true
+      assert.equal(rig.read(j,.45).motion.recovery?.ticks,at)
+    }
+  }
+  delete rig.trace
+  assert.ok(events.length>0)
+  if(display)assert.ok(recovery)
+  return {events,hp:actors.map(a=>a.hp)}
+}
+const reference=run(fieldCombat({...field.clips},field.parents),false)
+assert.deepEqual(run(combat,true),reference)
+console.log('display / contacts match',reference.events.length,reference.hp)
+const pair=[fighter('first',1,0,0,5),fighter('next',1,1,1,5)]
+combat.reset(pair,false)
+pair[0].cut={id:2100,frame:18}
+combat.sample(pair)
+pair[0].cut=null
+combat.sample(pair)
+const tail=combat.read(0,1).motion.recovery
+assert.equal(tail.id,2100)
+combat.hold()
+assert.deepEqual(combat.read(0,1).motion.recovery,tail)
+assert.equal(combat.read(1,1).motion.recovery,null)
+combat.sample(pair)
+assert.equal(combat.read(0,1).motion.recovery.ticks,tail.ticks+1)
+// The parallel roster migration also moves the entire display slot when present.
+if(combat.reseat){
+  combat.reseat(pair.reverse())
+  assert.equal(combat.read(0,1).motion.recovery,null)
+  assert.equal(combat.read(1,1).motion.recovery.ticks,tail.ticks+1)
+  combat.sample(pair)
+  assert.equal(combat.read(1,1).motion.recovery.ticks,tail.ticks+2)
+}

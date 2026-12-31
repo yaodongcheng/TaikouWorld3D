@@ -178,7 +178,7 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
         combat = root/'src/combat'
         parts = ['armory', 'exchange', 'spatial', 'swordplay', 'melee']
         if owari:
-            parts += ['locomotion', 'kama', 'blade', 'duel', 'pose', 'sound', 'effects']
+            parts += ['character-motion', 'character-pose', 'locomotion', 'kama', 'blade', 'duel', 'pose', 'sound', 'effects']
             imports['@astra/engine/effects'] = uri('text/javascript', (engine/pkg['exports']['./effects']).read_bytes())
             imports['@astra/engine/audio'] = uri('text/javascript', (engine/pkg['exports']['./audio']).read_bytes())
         for name in ('tactics','encounter','owari'):

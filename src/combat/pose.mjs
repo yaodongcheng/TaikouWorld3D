@@ -23,8 +23,9 @@ export function fieldProfile(clips){
 }
 
 // A battle owns its rigs, while roster and wounds stay in the simulation.
-// The same pose feeds the socket in Three and the swept blade in createDuel.
-export function fieldCombat(clips,parents,line=()=>true){
+// createDuel always sweeps its own committed pose. A presenter may continue
+// the visible blade after contact authority ends, without moving that sweep.
+export function fieldCombat(clips,parents,line=()=>true,makePresentation){
   const profile=fieldProfile(clips)
   let duel,slots
   const poses=new Map()
@@ -34,14 +35,14 @@ export function fieldCombat(clips,parents,line=()=>true){
     poses.clear()
     slots=actors.map((a,i)=>({
       body:{id:a.id,slot:i,team:a.side<0?1:0,gripMode:'both',yaw:Math.PI-a.dir,x:a.x,z:-a.y},
-      profile:{...profile},last:buffer(),out:{pose:buffer()},age:i*11,fall:0
+      present:makePresentation?.(clips),profile:{...profile},last:buffer(),out:{pose:buffer()},age:i*11,fall:0
     }))
     sample(actors,camp,true)
   }
   function sample(actors,camp=false,initial=false){
     for(const [i,a] of actors.entries()){
       const s=slots[i],b=s.body
-      if(b.duelPose)s.last.set(b.duelPose)
+      if(b.duelPose)s.last.set(s.display?.pose??b.duelPose)
       s.px=b.x;s.py=-b.z;s.prev=b.yaw
       b.x=a.x;b.z=-a.y;b.hp=a.hp
       const desired=Math.PI-a.dir,turn=angleDelta(b.yaw,desired)
@@ -89,8 +90,9 @@ export function fieldCombat(clips,parents,line=()=>true){
       }
       s.age++
       poses.set(b,duel.bake(b))
+      if(s.present)s.display=s.present(a,b,initial,camp,cut,frame)
       if(!initial)feedback.step?.(b)
-      if(initial)s.last.set(b.duelPose)
+      if(initial)s.last.set(s.display?.pose??b.duelPose)
     }
   }
   function contacts(actors,resolve){
@@ -128,7 +130,7 @@ export function fieldCombat(clips,parents,line=()=>true){
   function hold(){
     for(const s of slots){
       const b=s.body
-      s.last.set(b.duelPose);s.px=b.x;s.py=-b.z;s.prev=b.yaw
+      s.last.set(s.display?.pose??b.duelPose);s.px=b.x;s.py=-b.z;s.prev=b.yaw
     }
   }
   function read(i,alpha){
@@ -136,7 +138,8 @@ export function fieldCombat(clips,parents,line=()=>true){
     out.x=s.px+(b.x-s.px)*alpha
     out.y=s.py+(-b.z-s.py)*alpha
     out.yaw=s.prev+(b.yaw-s.prev)*alpha
-    mixPose(out.pose,s.last,b.duelPose,alpha)
+    mixPose(out.pose,s.last,s.display?.pose??b.duelPose,alpha)
+    if(s.display)out.motion=s.display.motion
     out.action=b.clip;out.frame=b.pose
     return out
   }

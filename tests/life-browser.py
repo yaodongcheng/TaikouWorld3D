@@ -45,7 +45,7 @@ try:
   assert not r.get('exceptionDetails'),str(r)[:350]
   return r['result'].get('value')
  c('Runtime.enable');c('Log.enable')
- c('Emulation.setDeviceMetricsOverride',width=1106 if '--actions' in sys.argv else 1280,height=704 if '--actions' in sys.argv else 720,deviceScaleFactor=1,mobile=False)
+ c('Emulation.setDeviceMetricsOverride',width=1106 if '--actions' in sys.argv else 1280,height=704 if '--actions' in sys.argv else 720,deviceScaleFactor=.75 if '--960' in sys.argv else 1,mobile=False)
  start=time.time()
  def mark(k):
   events.append([round(time.time()-start,3),k])
@@ -183,10 +183,13 @@ try:
    }
    requestAnimationFrame(sample)
   })()""")
+  inspected={}
   def action(label,delay=.05):
    time.sleep(delay)
    if errors:raise Exception(errors)
-   info=ev("(()=>{let p=taikouInspect.current().person;return [p.x,p.y,p.stamina,taikouInspect.action()]})()")
+   info=ev("(()=>{let p=taikouInspect.current().person;return [p.x,p.y,p.stamina,taikouInspect.action(),taikouInspect.animation()]})()")
+   inspected[label]=info.pop()
+   (dst/'动画.json').write_text(json.dumps(inspected,ensure_ascii=False),'utf8')
    mark([label,info]);print(label,flush=True)
    (dst/(label+'.jpg')).write_bytes(base64.b64decode(c('Page.captureScreenshot',format='jpeg',quality=92)['data']))
    return info[-1]
@@ -262,7 +265,21 @@ try:
   assert separation(armedForward,armedRight)>.01 and separation(armedForward,ev('taikouInspect.shot().rotation'))<.001
   def combo(movingChain,prefix):
    startIndex=ev('samples.length')
-   click()
+   # Queue both real CDP edges together. Waiting for the first compositor
+   # acknowledgement before releasing can cost an entire input window.
+   def tapBlade():
+    global i
+    pending=set()
+    for mode in ('mousePressed','mouseReleased'):
+     down=mode=='mousePressed'
+     mark(['left',down])
+     i+=1;pending.add(i)
+     sock.send(json.dumps(dict(id=i,method='Input.dispatchMouseEvent',params=dict(type=mode,x=585,y=360,button='left',buttons=int(down),clickCount=1))))
+    while pending:
+     reply=q.get(timeout=65)
+     assert 'error' not in reply,reply
+     pending.remove(reply['id'])
+   tapBlade()
    # Use render-time reads for the input window, not a round trip for a still.
    for ident,edge in [(2100,16),(2110,14),(2120,18)]:
     deadline=time.time()+3
@@ -270,7 +287,7 @@ try:
      if ev("taikouInspect.action().cut===%d && taikouInspect.action().frame>=%d"%(ident,edge)):break
      time.sleep(.012)
     else: raise Exception(['missed combo',ident,ev('taikouInspect.action()')])
-    click()
+    tapBlade()
    wait_for('taikouInspect.action().cut===2130',3)
    if movingChain:
     press('w',True);press('ShiftLeft',True)

@@ -497,3 +497,43 @@ test('肩后过渡按时长推进，镜臂受阻时不会穿越障碍',()=>{
     assert.equal(view.eye[0],-.7)
   }
 })
+
+import {characterMotion,characterLayers,recoveryTicks} from '../src/combat/character-motion.mjs'
+
+test('动作图实例隔离，连续刀各发一次观察事件，控制权中断立刻清收势',()=>{
+  const events=[],first=characterMotion(e=>events.push(e)),other=characterMotion()
+  const dt=1/60
+  for(const layer of Object.values(characterLayers)){
+    assert.equal(new Set(layer.map(s=>s.name)).size,layer.length)
+    assert.ok(layer.every(s=>s.label&&s.condition&&s.fade>=0))
+  }
+  for(const cut of [2100,2110,2120,2130]){
+    for(let frame=1;frame<=20;frame++){
+      const m=first(dt,{armed:true,cut,frame})
+      assert.equal(m.base,'combat/attack')
+      assert.equal(other(dt,{moving:true}).sequence,0)
+    }
+  }
+  assert.deepEqual(events.filter(e=>e.type==='strike').map(e=>e.sequence),[1,2,3,4])
+  const a=first(dt,{armed:true,sprint:true,moving:true})
+  assert.equal(a.base,'ground/run')
+  assert.equal(a.recovery.id,2130)
+  assert.equal(a.recovery.frame,21)
+  assert.equal(other(dt,{}).recovery,null)
+  const b=first(dt,{armed:true,hurt:true,cut:2100,frame:4})
+  assert.equal(b.base,'combat/hurt')
+  assert.equal(b.recovery,null)
+  assert.equal(first(dt,{armed:true}).recovery,null)
+  assert.equal(first(dt,{down:true,hurt:true,broken:true,roll:1}).base,'combat/down')
+  assert.deepEqual(events.filter(e=>e.type==='recovery').map(e=>e.active),[true,false])
+})
+test('动作图收势按固定时钟结束，拔刀、举弓和闪避打断不复播',()=>{
+  for(const command of [{draw:4},{aim:true},{roll:1},{}]){
+    const graph=characterMotion()
+    graph(1/60,{armed:true,cut:2100,frame:21})
+    for(let i=1;i<=recoveryTicks.end+1;i++){
+      const s=graph(1/60,{armed:true,...(i===2?command:{})})
+      assert.equal(!!s.recovery,i===1||(!Object.keys(command).length&&i<recoveryTicks.end))
+    }
+  }
+})

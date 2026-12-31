@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {battlePresentation} from '@combat/character-pose'
 import {fieldCombat} from '@combat/pose'
 import {createPoseWriter} from '@astra/engine/animation'
 import {weapon,siegeWeapon} from '@combat/weapon-mesh'
@@ -58,7 +59,7 @@ export async function fieldFigures(scene,pack,tex,line){
   const [oda,foot]=await Promise.all([model(pack.oda,tex),model(pack.foot,tex)])
   const bind=decode(pack.bind)
   for(const clip of Object.values(pack.clips))clip.data=decode(clip.data)
-  const combat=fieldCombat(pack.clips,pack.parents,line)
+  const combat=fieldCombat(pack.clips,pack.parents,line,bank=>battlePresentation(bank))
   const sword=fieldWeapon()
   const opposing=foot.materials.map((m,i)=>{
     const mat=m.clone()
