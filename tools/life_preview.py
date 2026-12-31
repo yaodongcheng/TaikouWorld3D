@@ -77,7 +77,7 @@ def road_data(root):
                         for key in ['surface/far','fields','main-roads']])
 
 
-def build_life(root):
+def build_life(root,kiyosu=False):
     out = root/'dist'
     out.mkdir(exist_ok=True)
     if out.resolve()!=out:
@@ -85,6 +85,12 @@ def build_life(root):
     web = root/'src/web'
     modules, craft, ground, _ = town_assets(root)
     modules.update(dojo_field(root))
+    if kiyosu:
+        from kiyosu_district import district_module
+        modules['kiyosu-district'] = district_module(os.environ.get('ASTRA_LIBRARY','D:/Astra/ResourceLibrary'))
+        ground = []
+    else:
+        modules['kiyosu-district'] = 'export const createDistrict=null'
     engine = root/'node_modules/@astra/engine'
     exports = json.loads((engine/'package.json').read_bytes())['exports']
     for key in ['animation','geometry','motion','input','timeline','audio','cloth','wind','fx']:
@@ -129,7 +135,7 @@ def build_life(root):
     art['paper'] = uri('image/webp',(root/'assets/career/washi.webp').read_bytes())
     samples=root/'labs/elements/dojo-local/nioh'
     steps={k:[uri('audio/wav',(samples/f'WALK_{k}-{i}.wav').read_bytes()) for i in range(2)] for k in 'LR'}
-    payload = dict(steps=steps,art=art,craft=craft,ground=ground,roads=road_data(root),actors=residents(root))
+    payload = dict(kiyosu=kiyosu,steps=steps,art=art,craft=craft,ground=ground,roads=road_data(root),actors=residents(root))
     text = json.loads((web/'career/text.json').read_bytes())
     payload['chapter'] = dict(text['2'],title=text['1']['newGame'],intro=text['3'])
     # Local, user-supplied DX-play-01 transcription. Never embed it in a release.
@@ -145,5 +151,6 @@ def build_life(root):
     html = html.replace('__STYLE__',paper+(web/'life/style.css').read_text('utf8'))
     html = html.replace('__MODULES__',json.dumps(dict(imports=imports)))
     html = html.replace('__DATA__',json.dumps(payload,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c'))
-    write_preview(out/'life.html',html.encode())
-    print('dist/life.html',len(html),'characters')
+    target = out/('life-kiyosu.html' if kiyosu else 'life.html')
+    write_preview(target,html.encode())
+    print(target.name,len(html),'characters')

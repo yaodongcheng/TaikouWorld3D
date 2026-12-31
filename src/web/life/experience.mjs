@@ -1,22 +1,24 @@
 import {chronicle} from '../sim/chronicle/runtime.mjs'
-import {householdGoal} from '../../ai/household.mjs'
+import {householdGoal,guidePace} from '../../ai/household.mjs'
 import {walkStep,dist,waypoint} from '../towns/walk.mjs'
 import {sunrise,cast,openingLines} from './sunrise.mjs'
 
 const home={x:-7.6,y:2.8}
-const locationOf=a=>a.y>28.8?'御殿':a.x< -4.8&&Math.abs(a.y-2.8)<1.6?'自宅':a.y>16.56?'清洲城内':a.y<7?'清洲町':'清洲城门'
+const classicPlace=a=>a.y>28.8?'御殿':a.x< -4.8&&Math.abs(a.y-2.8)<1.6?'自宅':a.y>16.56?'清洲城内':a.y<7?'清洲町':'清洲城门'
 const turn=(a,b)=>a.heading=Math.atan2(b.x-a.x,a.y-b.y)
 // Only NPCs use waypoints. A cue is never a movement command for the controlled actor.
 const stations={courier:[.81,11.3],friend:[.74,10.8],elder:[1.69,12.2],rival:[-1.48,12.5],neighbor:[1.2,5.2]}
 
-function move(a,b,step){
-  const target=waypoint({gate:true},a,b),d=dist(a,target)
+function move(a,b,step,district){
+  const target=district?district.next(a,b):waypoint({gate:true},a,b),d=dist(a,target)
   if(d<.005)return
   turn(a,target)
   const t=Math.min(step/d,1)
-  walkStep(a,(target.x-a.x)*t,(target.y-a.y)*t)
+  const walk=district?.walk??walkStep
+  walk(a,(target.x-a.x)*t,(target.y-a.y)*t)
 }
-export function experience(map,saved=null,episode=sunrise(map)){
+export function experience(map,saved=null,episode=sunrise(map),district=null){
+  const locationOf=district?.place??classicPlace,walk=district?.walk??walkStep
   const {sc,local,roles=cast,lines=openingLines,script={}}=episode
   const id=role=>roles[role][0]
   const g=chronicle(sc,map,{control:id('retainer'),mode:'career'},saved?.world)
@@ -30,6 +32,7 @@ export function experience(map,saved=null,episode=sunrise(map)){
   }
   const frame=()=>lines[s.line]?.[3]
   if(!saved){
+    district?.stage(local)
     const state=g.state()
     for(const a of Object.values(s.people)){
       const {hp,max,medicine,stamina}=state.people[a.id]
@@ -49,7 +52,7 @@ export function experience(map,saved=null,episode=sunrise(map)){
     s.text={speaker:role?person(role).name:'',role,words,choices}
     phase(key)
   }
-  function sendTo(role,goal=stations[role]){
+  function sendTo(role,goal=district?.stops[role]??stations[role]){
     const a=person(role)
     a.onStage=true
     a.approach={x:goal[0],y:goal[1]}
@@ -141,6 +144,8 @@ export function experience(map,saved=null,episode=sunrise(map)){
     }[frame()]
     if(!cue)return
     const [role,kind,title,detail,action]=cue,target=person(role)
+    if(district&&role==='friend'&&target.approach)
+      return {role,kind,title:'随利家回到城门',detail,action,target,ready:false}
     if(role==='friend'&&target.approach)return {role,kind,title,detail,action,target:{...target.approach,name:'清洲城门'},ready:false}
     const ready=!target.approach&&(role!=='elder'||!person('rival').approach)&&dist(hero,target)<3.1
     return {role,kind,title,detail,action,target,ready}
@@ -244,7 +249,10 @@ export function experience(map,saved=null,episode=sunrise(map)){
       other.moving=false
       if(other===a)continue
       if(other.approach){
-        move(other,other.approach,dt*2.65)
+        const guiding=district&&a===hero&&other===person('friend')
+        const speed=guiding?guidePace(other,hero,other.approach):2.65
+        if(!speed){turn(other,hero);continue}
+        move(other,other.approach,dt*speed,district)
         other.moving=true
         if(dist(other,other.approach)<.09){delete other.approach;turn(other,hero)}
         continue
@@ -252,14 +260,14 @@ export function experience(map,saved=null,episode=sunrise(map)){
       const dest=householdGoal(other,g.time)
       if(!dest)continue
       const goal={x:dest[0],y:dest[1]}
-      if(dist(other,goal)>.08){move(other,goal,dt*1.5);other.moving=true}
+      if(dist(other,goal)>.08){move(other,goal,dt*1.5,district);other.moving=true}
       else if(other===person('lord'))other.heading=0
     }
     const nearby=encounter()
     if(nearby?.ready)turn(person(nearby.role),a)
     if(dx||dy){
       a.heading=Math.atan2(dx,-dy);a.moving=true
-      walkStep(a,dx*dt*2.65,dy*dt*2.65)
+      walk(a,dx*dt*2.65,dy*dt*2.65)
     }
   }
   function switchTo(target){

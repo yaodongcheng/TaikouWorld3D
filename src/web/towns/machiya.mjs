@@ -373,7 +373,7 @@ function residence(lot,g,roof){
   for(let i=0;i<=bays;i++)r(-w+i*1.8,4.058,0,.16,.192,depth+.57,frame)
 }
 
-export function townscape(scene,atlas,mode='full'){
+export function townscape(scene,atlas,mode='full',lots=houses){
   atlas.anisotropy=8;atlas.colorSpace=T.SRGBColorSpace;atlas.needsUpdate=true
   const finish=new T.MeshStandardMaterial({map:atlas,roughness:.93,bumpMap:atlas,bumpScale:.006,
     side:T.DoubleSide,vertexColors:true})
@@ -383,7 +383,7 @@ export function townscape(scene,atlas,mode='full'){
     tileRun(frame,0,0,0,0,length,radius,tone,profile)
     return frame.mesh().geometry
   })
-  for(const lot of houses){
+  for(const lot of lots){
     const seed=Array.from(lot.id).reduce((v,c)=>(v*31+c.charCodeAt(0))>>>0,1560)
     const rand=createRandom(seed).next
     const shell=carpentry(finish,rand),top=carpentry(finish,rand)

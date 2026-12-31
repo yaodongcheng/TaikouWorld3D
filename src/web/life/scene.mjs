@@ -3,19 +3,22 @@ import {createViewRig} from '@astra/engine/controls'
 import {createPoseWriter,samplePose,mixPose} from '@astra/engine/animation'
 import {decodeSheet as decode} from '../shared/character-render.mjs'
 import {placeCharacterCamera} from '../shared/character-control.mjs'
-import {model} from '../sim/actors.mjs'
-import {unpackTokichiro} from '../career/traveller.js'
 import {districtWind} from './breeze.mjs'
 import {fitSleeves} from './sleeves.mjs'
+import {model} from '../sim/actors.mjs'
+import {unpackTokichiro} from '../career/traveller.js'
 import {quarter} from '../sortie/quarter.mjs'
-import {floorHeight} from '../towns/plan.mjs'
+import {floorHeight,houses} from '../towns/plan.mjs'
+import {townscape} from '../towns/machiya.mjs'
+import {createDistrict} from 'kiyosu-district'
+import {bridgeMarket} from './district.mjs'
 import {blocked} from '../towns/walk.mjs'
 
-function obstruction([x,y],[u,v],d){
+function classicObstruction([x,y],[u,v],d){
   for(let t=.32;t<d;t+=.08)if(blocked(x+t*u,y+t*v,true,.12,true))return Math.max(.65,t-.18)
   return d
 }
-const groundAt=a=>floorHeight(a.x,a.y)+(a.y>30?.037:a.x< -5&&Math.abs(a.y-2.8)<1.56?.055:0)
+const classicGround=a=>floorHeight(a.x,a.y)+(a.y>30?.037:a.x< -5&&Math.abs(a.y-2.8)<1.56?.055:0)
 // A lived-in rear room behind the open street front. The mattress stays to the side of the door axis.
 function furnish(scene,atlas){
   const grain=atlas.clone()
@@ -45,7 +48,7 @@ function furnish(scene,atlas){
   for(const dx of [-.59,.59])box(-7.14+dx,.16,1.66,.07,.32,.57,wood)
   for(let i=0;i<3;i++)box(-7.4+i*.03,.4+i*.047,1.65,.39,.044,.29,i===1?0xb39969:0x22354c)
 }
-async function residents(scene,pack,texture,breeze){
+async function residents(scene,pack,groundAt,texture,breeze){
   const {hero,clips,parents}=pack,bind=decode(pack.bind)
   const meshes=new Map()
   const traveller={rows:unpackTokichiro(hero.mesh),stride:24,alpha:.38,
@@ -94,21 +97,74 @@ async function residents(scene,pack,texture,breeze){
     for(const a of Object.values(game.area.people)){
       if(!meshes.has(a.id))meshes.set(a.id,create(a))
       const dx=a.x-game.player.x,dy=a.y-game.player.y
-      meshes.get(a.id)(dt,dx*dx+dy*dy<365,a.role===game.area.text?.role&&game.area.phase==='dialogue')
+      meshes.get(a.id)(dt,dx*dx+dy*dy<(createDistrict?10000:365),a.role===game.area.text?.role&&game.area.phase==='dialogue')
     }
   }
 }
+// Feed real skinned character silhouettes and the dwelling into the study's
+// personDepth pass. Query the bound attachment through WebGL, not Three internals.
+function districtShadows(renderer,scene,toLocal,native){
+  const gl=renderer.getContext()
+  const depth=new T.DepthTexture(1024,1024,T.UnsignedIntType)
+  depth.compareFunction=T.LessEqualCompare
+  depth.minFilter=depth.magFilter=T.LinearFilter
+  const target=new T.WebGLRenderTarget(1024,1024,{depthTexture:depth})
+  const shadow=new T.OrthographicCamera(-11,11,11,-11,.1,60)
+  const material=new T.MeshDepthMaterial({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2})
+  const matrix=new T.Matrix4()
+  const [east,north,up]=native.light
+  return a=>{
+    shadow.position.set(a.x+east*28,up*28,-a.y-north*28)
+    shadow.lookAt(a.x,0,-a.y)
+    renderer.setRenderTarget(target)
+    renderer.clear()
+    scene.overrideMaterial=material
+    renderer.render(scene,shadow)
+    scene.overrideMaterial=null
+    const texture=gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME)
+    renderer.setRenderTarget(null)
+    matrix.multiplyMatrices(shadow.projectionMatrix,shadow.matrixWorldInverse).multiply(toLocal)
+    return {matrix:matrix.elements,texture}
+  }
+}
+
 export async function townScene(canvas,{craft,ground,actors}){
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:false})
+  const native=createDistrict?await createDistrict(canvas):null
+  const renderer=new T.WebGLRenderer({canvas,antialias:!native,preserveDrawingBuffer:false})
+  const dwelling=houses.find(l=>l.id===document.documentElement.dataset.dwelling)
+  const district=native&&bridgeMarket(native,dwelling)
+  const groundAt=district?.ground??classicGround,obstruction=district?.obstruction??classicObstruction
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(49,16/9,.045,140)
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(49,16/9,native?.08:.045,native?670:140)
+  // Study coordinates are east, north, up. Characters are east, up, south.
+  const toLocal=new T.Matrix4().makeRotationX(-Math.PI/2)
+  const vp=new T.Matrix4(),dir=new T.Vector3()
+  if(native){
+    toLocal.setPosition(-district.east,0,district.north)
+    renderer.autoClear=false
+    scene.add(new T.HemisphereLight(0xfff3df,0x99806a,2.05))
+  }
+  const shadows=native&&districtShadows(renderer,scene,toLocal,native)
   const loader=new T.TextureLoader(),texture=async url=>{
     const map=await loader.loadAsync(url);map.colorSpace=T.SRGBColorSpace;return map
   }
   const breeze=districtWind(scene)
-  const [draw,atlas,...materials]=await Promise.all([residents(scene,actors,texture,breeze),...[craft,...ground].map(url=>loader.loadAsync(url))])
-  const {gate,cutaway,water}=quarter(scene,atlas,materials,renderer,'instanced',breeze)
-  gate.visible=false;furnish(scene,atlas)
+  const [draw,atlas,...materials]=await Promise.all([residents(scene,actors,groundAt,texture,breeze),...[craft,...ground].map(url=>loader.loadAsync(url))])
+  const {gate,cutaway,water}=native?{cutaway:townscape(scene,atlas,'full',[dwelling])}:quarter(scene,atlas,materials,renderer,'instanced',breeze)
+  if(gate){
+    gate.visible=false
+    furnish(scene,atlas)
+  }else{
+    const room=scene.getObjectByName(dwelling.id)
+    room.position.y+=district.rise
+    const interior=new T.Group()
+    interior.position.y=district.rise
+    const base=new T.Mesh(new T.BoxGeometry(dwelling.depth,district.rise,dwelling.width),
+      new T.MeshStandardMaterial({color:0x564434,roughness:1}))
+    base.position.set(dwelling.x,district.rise/2,-dwelling.y)
+    scene.add(base,interior)
+    furnish(interior,atlas)
+  }
   const keyLight=new T.DirectionalLight(0xffe5cb,1.1)
   scene.add(keyLight,keyLight.target)
   function resize(){
@@ -154,11 +210,18 @@ export async function townScene(canvas,{craft,ground,actors}){
       camera.position.set(-.05,h+1.93,-6.85)
       camera.lookAt(.12,h+1.06,-10.82);fov=35
     }else if(which==='dialogue'&&game.frame===14){
-      camera.position.set(1.31,h+1.85,-29.03)
-      camera.lookAt(-1.05,h+1.02,-32.39);fov=38
+      if(native){
+        camera.position.set(2.94,h+1.84,-91.48)
+        camera.lookAt(-.38,h+1.15,-92.92)
+      }else{
+        camera.position.set(1.31,h+1.85,-29.03)
+        camera.lookAt(-1.05,h+1.02,-32.39)
+      }
+      fov=38
     }else if(which==='reminder'||which==='awake'){
-      camera.position.set(-5.15,1.52,-2.21)
-      camera.lookAt(-7.85,1.14,-3.03);fov=49
+      const rise=district?.rise??0
+      camera.position.set(-5.15,1.52+rise,-2.21)
+      camera.lookAt(-7.85,1.14+rise,-3.03);fov=49
     }else if(b){
       const d=Math.hypot(b.x-a.x,b.y-a.y)||1
       const u=(b.x-a.x)/d,v=(b.y-a.y)/d
@@ -191,12 +254,22 @@ export async function townScene(canvas,{craft,ground,actors}){
     const theta=Math.atan2(local.x,local.z)
     return {x:50+33*Math.sin(theta),y:50+25*Math.cos(theta),angle:-theta}
   }
-  return {breeze,bearing,move:(x,y)=>rig.move(x,y),look:(x,y)=>rig.look(x,y),zoom:k=>rig.zoom(k),
+  return {breeze,bearing,district,move:(x,y)=>rig.move(x,y),look:(x,y)=>rig.look(x,y),zoom:k=>rig.zoom(k),
     async render(game,dt){
       breeze.step(dt)
       draw(game,dt);direct(game,dt)
-      await cutaway.pages.update(camera,canvas.height)
+      await cutaway.pages?.update(camera,canvas.height)
       water?.(dt,camera)
+      if(native){
+        const p=camera.position
+        camera.getWorldDirection(dir)
+        vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(toLocal)
+        const cast=shadows(game.player)
+        renderer.resetState()
+        native.render(performance.now(),[p.x+district.east,district.north-p.z,p.y],
+          Math.atan2(-dir.z,dir.x),Math.asin(dir.y),18/(camera.aspect*Math.tan(camera.fov*Math.PI/360)),vp.elements,cast)
+        renderer.resetState()
+      }
       renderer.render(scene,camera)
     }}
 }

@@ -167,3 +167,41 @@ test('日轮不附带五月作战任务，町人不入军籍',()=>{
   assert.equal(sc.opportunities[0].window[0],86400)
   assert.equal(sc.units.oda.goal,sc.units.oda.home)
 })
+
+test('清洲桥市用原城通行和地面，利家自行返桥，主控与读档保持原位',async()=>{
+  const {bridgeMarket}=await import('../src/web/life/district.mjs')
+  const {houses}=await import('../src/web/towns/plan.mjs')
+  const market=bridgeMarket({
+    ground:(x,y)=>x<81?.125:x+y,
+    free:(x,y)=>y<84||y>98||Math.abs(x-85)<1.83
+  },houses.find(l=>l.id==='ferryman'))
+  assert.equal(market.ground({x:1,y:3}),161)
+  assert.ok(Math.abs(market.ground({x:-7.6,y:2.8})-.198)<1e-6)
+  const probe={x:0,y:15}
+  market.walk(probe,7,0)
+  assert.ok(probe.x>1&&probe.x<1.83)
+  const game=experience(survey,null,sunrise(survey),market)
+  summon(game)
+  walk(game,-.44,31.35)
+  assert.equal(game.place,'清洲城内')
+  assert.equal(game.context,null)
+  for(const y of [54,76,91.8])walk(game,-.44,y)
+  assert.equal(game.place,'御殿')
+  assert.equal(game.context.action,'拜见')
+  for(let i=0;i<4;i++)game.act('ok')
+  const y=game.player.y
+  const friend=game.area.people.maeda_toshiie
+  assert.equal(game.guide.target,friend)
+  game.tick(.05)
+  assert.ok(friend.y<92.8)
+  const restored=experience(survey,game.save(),sunrise(survey),market)
+  assert.equal(restored.guide.target.y,friend.y)
+  for(let i=0;i<630;i++)restored.tick(.05)
+  assert.equal(restored.player.y,y)
+  const guide=restored.area.people.maeda_toshiie
+  assert.ok(guide.approach&&guide.y>y-3.4&&guide.y<y-2.7)
+  for(const y of [76,54,31,9.8])walk(restored,-.44,y)
+  settle(restored)
+  assert.equal(guide.approach,undefined)
+  assert.equal(restored.context.subject,'前田利家')
+})

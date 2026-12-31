@@ -55,7 +55,7 @@ function footsteps(){
 }
 addEventListener('keydown',startSound,{once:true})
 addEventListener('pointerdown',startSound,{once:true})
-const slot='taikou-life-01'
+const slot=data.kiyosu?'taikou-life-kiyosu-01':'taikou-life-01'
 let saved
 try{saved=JSON.parse(localStorage.getItem(slot))}catch{}
 let developer=false,game,scene,loading=false,last=0,previous='',lastSave=0
@@ -156,7 +156,7 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
   if(loading)return
   loading=true
   const [view,map]=await prepare
-  scene=view;game=experience(map,bookmark,sunrise(map,data.dialogue))
+  scene=view;game=experience(map,bookmark,sunrise(map,data.dialogue),view.district)
   await scene.render(game,.04)
   book.hidden=true;field.hidden=false;keys.clear()
   last=performance.now();loading=false

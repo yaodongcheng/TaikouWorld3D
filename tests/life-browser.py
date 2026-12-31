@@ -1,6 +1,9 @@
 import os,sys,time,websocket,urllib.request,base64,json,subprocess,tempfile,threading,queue
 from pathlib import Path
 root=Path.cwd()
+city='--kiyosu' in sys.argv
+entry='dist/life-kiyosu.html' if city else 'dist/life.html'
+slot='taikou-life-kiyosu-01' if city else 'taikou-life-01'
 dst=root/'docs/.local'/sys.argv[1]
 assert dst.resolve().parent==(root/'docs/.local').resolve()
 dst.mkdir()
@@ -64,7 +67,7 @@ try:
    time.sleep(.11)
   raise Exception([expression,state()])
  def go():
-  c('Page.navigate',url=(root/'dist/life.html').as_uri())
+  c('Page.navigate',url=(root/entry).as_uri())
   wait_for("document.querySelector('#book')?.dataset.page")
  go()
  (dst/'frames').mkdir(exist_ok=True)
@@ -81,7 +84,7 @@ try:
  def walk(k,condition):
   mark('按下 '+k)
   c('Input.dispatchKeyEvent',type='keyDown',key=k,code='Key'+k.upper())
-  try:wait_for("taikouInspect.current().person."+condition,22)
+  try:wait_for("taikouInspect.current().person."+condition,100 if city else 22)
   finally:
    c('Input.dispatchKeyEvent',type='keyUp',key=k,code='Key'+k.upper())
    mark(['松开 '+k,ev("taikouInspect.current()")])
@@ -95,7 +98,7 @@ try:
   c('Input.dispatchMouseEvent',type='mouseReleased',x=888,y=360,button='left',clickCount=1)
  def ready():
   phase('free')
-  wait_for("!!document.querySelector('.actions button')",18)
+  wait_for("!!document.querySelector('.actions button')",65 if city else 18)
  def talk(start,end):
   ready();tap('e')
   for j in range(start,end+1):
@@ -176,11 +179,22 @@ try:
   for t in ['mousePressed','mouseReleased']:c('Input.dispatchMouseEvent',type=t,x=x,y=y,button='left',clickCount=1)
   mark('点击任务签')
  toggle();shot('detail',1.3);toggle()
- walk('w','y>=20');shot('court')
- walk('w','y>=31.0');shot('hall')
+ if city:
+  walk('w','y>=19');shot('bridge-north')
+  walk('w','y>=37');shot('court')
+  walk('w','y>=70');shot('keep')
+ else:
+  walk('w','y>=20');shot('court')
+ walk('w','y>=91.65' if city else 'y>=31.0');shot('hall')
  talk(12,14)
  shot('return',1.2)
- turn();walk('w','y<=9.82');turn();shot('bridge')
+ turn()
+ if city:
+  shot('wait',1.2)
+  walk('w','y<=70');shot('follow')
+  walk('w','y<=50');shot('pause',2)
+  assert '前田利家' in state()[2] and any(f'　{n} 步' in state()[2] for n in range(1,7)),state()
+ walk('w','y<=9.82');turn();shot('bridge')
  talk(15,29)
  walk('w','y>=10.50');ready();shot('visitors')
  talk(30,35)
@@ -190,7 +204,7 @@ try:
  turn();walk('w','y<=6.92')
  talk(40,48)
  shot('free',1.35)
- turn();walk('w','y>=31.0')
+ turn();walk('w','y>=91.65' if city else 'y>=31.0')
  ready();tap('e');phase('topic');shot('topic',1.2)
  tap();shot('strategy',1.2)
  tap();shot('again',1.2)
@@ -214,13 +228,13 @@ try:
  assert all('想向宁宁提亲' not in p['person']['facts'] for p in batch[:3])
  assert '想向宁宁提亲' in batch[3]['person']['facts']
  mark(batch)
- original=ev("localStorage.getItem('taikou-life-01')")
+ original=ev("localStorage.getItem('"+slot+"')")
  for i,k in enumerate(['nobunaga','maeda_toshiie','mori_shinsuke','hideyoshi']):
   assert ev("taikouInspect.take('"+k+"')")
   time.sleep(.6)
   shot('dev'+str(i))
   mark(ev('taikouInspect.current()'))
- assert ev("localStorage.getItem('taikou-life-01')")==original
+ assert ev("localStorage.getItem('"+slot+"')")==original
  c('Page.reload')
  wait_for("document.querySelector('#book')?.dataset.page==='A02'")
  shot('resume')

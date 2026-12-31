@@ -20,10 +20,13 @@ modes.add_argument('--sortie',action='store_true',help='Local Kiyosu battle and 
 modes.add_argument('--journey',action='store_true',help='Local start-to-play interaction review')
 modes.add_argument('--sho-town',type=Path,metavar='GLB',help='Build only the local Shokuho walking study')
 modes.add_argument('--world-split',action='store_true',help='Local HTTP development viewer with separate terrain pages')
+parser.add_argument('--kiyosu',action='store_true',help='Use the locked Astra bridge market with --life')
 args=parser.parse_args()
+if args.kiyosu and not args.life:
+ parser.error('--kiyosu requires --life')
 if args.life:
  from life_preview import build_life
- build_life(root)
+ build_life(root,args.kiyosu)
  sys.exit(0)
 if args.sortie:
  from sortie_preview import build_sortie

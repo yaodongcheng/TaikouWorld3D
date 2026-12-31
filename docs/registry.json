@@ -458,8 +458,8 @@
     },
     {
       "id":"life","能力":"日轮之章 · 清洲从开卷到自由行动与请教","目标":"life","依据":"docs/design/EVENTS-01.md","记录":"docs/design/SUNRISE-01.md",
-      "归属":["src/web/shared/field-actions.mjs","src/web/life/main.mjs","src/web/life/page.html","src/web/life/style.css","src/web/life/scene.mjs","src/web/life/sleeves.mjs","src/web/life/breeze.mjs","src/web/life/book.mjs","src/web/life/sunrise.mjs","src/web/life/experience.mjs","src/ai/household.mjs","src/web/towns/walk.mjs"],
-      "调用":["tools/life_preview.py","tools/build.py"],"回归":["tests/life.test.mjs","tests/life-sleeves.mjs","tests/life-browser.py"],"参照":"book field clock save kit",
+      "归属":["src/web/shared/field-actions.mjs","src/web/life/main.mjs","src/web/life/page.html","src/web/life/style.css","src/web/life/scene.mjs","src/web/life/sleeves.mjs","src/web/life/breeze.mjs","src/web/life/book.mjs","src/web/life/district.mjs","src/web/life/sunrise.mjs","src/web/life/experience.mjs","src/ai/household.mjs","src/web/towns/walk.mjs"],
+      "调用":["tools/life_preview.py","tools/kiyosu_district.py","tools/build.py"],"回归":["tests/life.test.mjs","tests/life-sleeves.mjs","tests/life-browser.py"],"参照":"book field clock save kit",
       "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
       "证据":"日轮首段共用同局时钟、人物、清洲街区与控件，限定本机检查",
       "关闭":"从 A01 手动步行、交谈、请教与归宅，复验任务收展、非宽屏装备、同局换人及跨日恢复"
