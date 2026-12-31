@@ -75,7 +75,7 @@ export const characterAPIs={
 export const gameAPIs={
   controls:['placeCharacterCamera','fieldSight','viewClearance','rig.move','rig.look','rig.step'],
   animation:['bindInfantry','bakeInfantry','poseTexture','decodeSheet'],
-  input:['menuButton','mountField','createStanceWheel','utterance']
+  input:['menuButton','fieldActions','mountField','createStanceWheel','utterance']
 }
 export function experience(data,files,source=read){
   const usage=new Map(),mapped=new Set()

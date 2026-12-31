@@ -219,6 +219,7 @@ export const owners=new Map([
     ['regrouping','ai/tactics.mjs'],['defenseIntent','ai/tactics.mjs'],
     ...['searchDue','selectOpponent','viewClearance','fieldSight'].map(fn=>[fn,'combat/spatial.mjs']),
     ['dojoSound','combat/sound.mjs'],['readWindup','ai/tactics.mjs'],
+    ['fieldActions','web/shared/field-actions.mjs'],
     ['mountField','web/shared/visit-field.js'],['quickFocus','web/career/map.js'],
     ['campaignDesk','web/sim/desk.mjs'],
     ['createArmy','labs/front/army.js'],

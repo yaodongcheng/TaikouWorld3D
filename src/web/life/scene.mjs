@@ -174,8 +174,8 @@ export async function townScene(canvas,{craft,ground,actors}){
     camera.updateMatrixWorld()
     cutaway(a,camera.position,false,game.place==='御殿')
   }
-  function bearing(target){
-    const point=new T.Vector3(target.x,groundAt(target)+2.14,-target.y)
+  function bearing(target,height=2.14){
+    const point=new T.Vector3(target.x,groundAt(target)+height,-target.y)
     const local=point.clone().applyMatrix4(camera.matrixWorldInverse)
     point.project(camera)
     if(local.z<0&&Math.abs(point.x)<.79&&Math.abs(point.y)<.58)

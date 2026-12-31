@@ -42,7 +42,7 @@ try:
   assert not r.get('exceptionDetails'),str(r)[:350]
   return r['result'].get('value')
  c('Runtime.enable');c('Log.enable')
- c('Emulation.setDeviceMetricsOverride',width=1280,height=720,deviceScaleFactor=1,mobile=False)
+ c('Emulation.setDeviceMetricsOverride',width=1106 if '--actions' in sys.argv else 1280,height=704 if '--actions' in sys.argv else 720,deviceScaleFactor=1,mobile=False)
  start=time.time()
  def mark(k):
   events.append([round(time.time()-start,3),k])
@@ -118,6 +118,52 @@ try:
   assert all(x<=l<right<=r and y<=top<bottom<=b for l,top,right,bottom in meters),bounds
   shot('hud-%dx%d'%(w,h))
  ready();shot('gate')
+ if '--actions' in sys.argv:
+  def reload_gate():
+   c('Page.reload')
+   wait_for("document.querySelector('#book')?.dataset.page==='A02'")
+   tap();wait_for("!!window.taikouInspect")
+   ready()
+  def glyph(kind):
+   wait_for("document.querySelector('.actions kbd')?.dataset.device==='"+kind+"'",6)
+   assert ev("document.querySelector('.actions strong').textContent==='忍者' && document.querySelector('.actions button span').textContent==='交谈'")
+   assert ev("document.querySelector('.bearing.near')?.textContent===''")
+   shot('gate-'+kind,.65)
+  def first_line():
+   phase('dialogue')
+   assert ev("!document.querySelector('.actions') && document.querySelector('.speaker').textContent==='忍者'")
+  glyph('key')
+  walk('s','y<7.8')
+  assert not ev("!!document.querySelector('.actions')")
+  tap('e');phase('free');shot('away')
+  walk('w','y>9.22');ready()
+  x,y=ev("(()=>{const r=document.querySelector('.actions kbd').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()")
+  mark('点击交谈键帽')
+  for t in ['mouseMoved','mousePressed','mouseReleased']:c('Input.dispatchMouseEvent',type=t,x=x,y=y,button='left',clickCount=1)
+  first_line();shot('clicked')
+  reload_gate()
+  tap('e');first_line();shot('keyboard')
+  reload_gate()
+  # Feed a standard device to the real Astra reader. No game state is injected.
+  ev("""(()=>{
+   window.pad={index:0,id:'Xbox',mapping:'standard',axes:[0,0,0,0],connected:true,buttons:Array.from({length:17},(_,i)=>({pressed:i===12,value:i===12?1:0}))}
+   Object.defineProperty(navigator,'getGamepads',{value:()=>[window.pad]})
+  })()""")
+  glyph('xb')
+  ev("pad.id='054c DualSense'")
+  glyph('ps')
+  mark('模拟手柄按住确认')
+  ev("pad.buttons[12].pressed=false;pad.buttons[0].pressed=true")
+  time.sleep(.65);first_line();shot('held')
+  ev("pad.buttons[0].pressed=false")
+  tap();tap();phase('free')
+  assert not ev("!!document.querySelector('.actions')")
+  shot('finished')
+  c('Page.stopScreencast');time.sleep(.25)
+  (dst/'timing.json').write_text(json.dumps([start,time.time(),frames]))
+  assert not errors
+  print('ACTIONS OK',flush=True)
+  sys.exit(0)
  talk(10,11)
  before=ev('taikouInspect.current().person')
  tap('m');tap()

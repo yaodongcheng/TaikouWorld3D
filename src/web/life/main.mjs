@@ -1,5 +1,6 @@
 import {createAudioMixer} from '@astra/engine/audio'
 import {mountField} from 'dojo-field'
+import {fieldActions} from '../shared/field-actions.mjs'
 import {firstVolume} from './book.mjs'
 import {experience} from './experience.mjs'
 import {sunrise} from './sunrise.mjs'
@@ -76,7 +77,11 @@ const hudStyle=document.createElement('style')
 hudStyle.textContent='.field :is(.ability,.fieldnav,.fieldTips,.gripHelp,.stanceWheel,#camp){display:none}.field .vitals{top:118px;left:173px}'
 gear.shadowRoot.append(hudStyle)
 // 专项 05 r15 J39 / J40. Disclosure changes only the presentation.
-let expanded=false,marker
+let expanded=false,marker,shown,updateKeycap,deviceHint=null
+function hint(device){
+  deviceHint=device
+  updateKeycap?.(device)
+}
 function taskStrip(q){
   const panel=make('aside',field,'quest')
   panel.ariaLabel='当前任务'
@@ -96,11 +101,11 @@ function taskStrip(q){
 }
 function orient(){
   if(!marker)return
-  const {target,ready,role}=game.guide
-  const {x,y,angle}=scene.bearing(target)
+  const {target,ready,role}=shown?.target?{target:shown.target,ready:true}:game.guide
+  const {x,y,angle}=scene.bearing(target,ready?1.91:undefined)
   const steps=Math.ceil(Math.hypot(target.x-game.player.x,target.y-game.player.y)/.775)
   const name=role==='elder'&&!ready?'武士':target.name
-  const text=ready?name:name+'　'+steps+' 步'
+  const text=ready?'':name+'　'+steps+' 步'
   marker.classList.toggle('near',ready)
   if(marker.textContent!==text)marker.textContent=text
   marker.style.left=x+'%'
@@ -118,17 +123,19 @@ function fieldInfo(a,p){
   meters.vitals(a.hp,a.max,a.stamina,a.medicine)
   if(p!=='free')return
   if(game.guide)taskStrip(game.guide)
-  if(game.context){
-    const button=make('button',make('div',field,'actions'),'',game.context)
-    button.onclick=()=>send('ok')
+  if(shown){
+    if(shown.target&&!marker)marker=make('div',field,'bearing')
+    updateKeycap=fieldActions(field,shown,id=>send('ok',id))
+    updateKeycap(deviceHint)
   }
 }
 function display(){
   const s=game.area,a=game.player,p=s.phase
-  const sig=[p,s.line,s.focus,a.id,game.place,game.context,game.guide?.title,date(),Math.floor(game.now/3600)].join('-')
+  const offer=game.context
+  const sig=[p,s.line,s.focus,a.id,game.place,offer?.id,game.guide?.title,date(),Math.floor(game.now/3600)].join('-')
   if(sig===previous)return
   if(field.dataset.mode!==p)keys.clear()
-  previous=sig;field.dataset.mode=p;marker=null
+  previous=sig;field.dataset.mode=p;marker=null;shown=offer;updateKeycap=null
   field.replaceChildren();gear.hidden=true
   if(['free','rest','sleep','awake'].includes(p)){
     fieldInfo(a,p)
@@ -158,15 +165,18 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
     current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;display()};return ok}
   })})
 })
-function send(action){
+function send(action,id){
   if(!action||loading)return
   if(!game)return menu(action)
-  game.act(action);display()
+  if(id&&id!==shown?.id)return
+  if(game.area.phase==='free'&&action==='ok'&&!shown)return
+  game.act(action,id??shown?.id);display()
 }
 const binds={Enter:'ok',' ':'ok',Escape:'back',Backspace:'back',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'up',ArrowRight:'down',
   e:'ok',E:'ok',Tab:'list'}
 addEventListener('keydown',event=>{
   if(event.target.matches('input,select')&&event.key!=='Escape')return
+  hint(null)
   if(event.repeat)return
   if(event.target.closest('.quest')&&['Enter',' '].includes(event.key))return
   keys.add(event.code)
@@ -176,15 +186,19 @@ addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',()=>keys.clear())
 addEventListener('pagehide',checkpoint)
 addEventListener('contextmenu',e=>{e.preventDefault();send('back')})
+addEventListener('pointerdown',()=>hint(null),true)
+addEventListener('pointermove',e=>{if(e.movementX||e.movementY)hint(null)})
 let dragged=false
 canvas.onpointerdown=()=>dragged=false
-canvas.onclick=()=>{if(!dragged&&(!game.area.text?.choices.length||game.area.phase==='free'))send('ok')}
+canvas.onclick=()=>{if(!dragged&&game&&game.area.phase!=='free'&&!game.area.text?.choices.length)send('ok')}
 canvas.onpointermove=e=>{if(e.buttons===1&&game?.area.phase==='free'){dragged=true;scene.look(e.movementX*.005,e.movementY*.004)}}
 canvas.onwheel=e=>{if(game?.area.phase==='free')scene.zoom(Math.exp(Math.sign(e.deltaY)*.08))}
 let held
 async function frame(t){
   const dt=Math.max(0,Math.min(.1,(t-last)/1000));last=t
-  const {device}=sample(),button=menuButton(device).key
+  const {device,disconnected}=sample(),button=menuButton(device).key
+  if(disconnected)hint(null)
+  if(device&&(button||device.axes.some(v=>Math.abs(v)>.25)))hint(device)
   if(button&&button!==held)send(binds[button])
   held=button
   if(game&&!loading){

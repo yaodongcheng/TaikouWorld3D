@@ -35,6 +35,12 @@
 
 运行 `npm run review:reuse`、`npm run test:core`、`node --test tests/life.test.mjs`、`npm run project`。用 `python -X utf8 -B tests/life-browser.py 新目录名` 在独立临时配置从正式首屏操作，保留 Chrome 连续采帧时间与按键、截图、同秒接管和读档证据。录屏不采声音。视频为开发者自动输入，未做真人、实体手柄、发布 QC 或用户验收。
 
+### 右下即时交互
+
+[本机开发入口](../.local/field-action-r2/life.html) · [同尺寸实机](../.local/field-action-r2/gate-key.jpg) · [操作](../.local/field-action-r2/操作.json) · [从首屏连续复验](../.local/field-action-r2/sunrise.mp4)。原 manual-c 链接同步此版，旧包保留为 life-before-actions.html。原录像仍为旧版。
+
+对照首册 revise12 的 E02 单项、E04 失焦、E05 Xbox、E06 键鼠和 E22 PlayStation，复看 field12.js、preview12.html 与通用 W08。体验层给出可执行动作和对象，`src/web/shared/field-actions.mjs` 只显示、派发当前输入。按 E、点击动作或键帽、A 或 × 进入交谈。距离失效和正式对白中收起。目标上方保留小金标，单一行为不添加第二句。多人站在同一方向仍可能误认，盲审后已降低指示高度。实体手柄及战斗受击抢焦尚未验。执行 `python -X utf8 -B tests/life-browser.py 新目录 --actions` 可复走走远、回身、点击、续档、键鼠及模拟按住确认。项目复用及 140 项核心测试复跑通过。
+
 ### 现场修订与盲审
 
 - 与上一轮分开留证。专项 01 的 B01、B03 目录和 B02 正文、决定、返回使用清洲无字图集及 `src/web/career/text.json`。指针、键盘焦点分别验证。右侧仍保留已批桌面书画。A、C 页图层和名册尚未全部拆为数据控件。

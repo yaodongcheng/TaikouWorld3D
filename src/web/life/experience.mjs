@@ -132,12 +132,12 @@ export function experience(map,saved=null,episode=sunrise(map)){
     if(me()!==hero)return
     // Enter each exchange by proximity and explicit input. No subsequent encounter is disclosed early.
     const cue={
-      10:['courier','传话','听取来意','城门前的使者正朝你走来。','与忍者交谈'],
-      12:['lord','传召','入殿拜见信长','越过木桥，穿过城门，直行至御殿。','拜见信长'],
-      15:['friend','主命','到城门找利家','主公吩咐利家为你讲解评定。沿原路回到桥头。','与利家交谈'],
+      10:['courier','传话','听取来意','城门前的使者正朝你走来。','交谈'],
+      12:['lord','传召','入殿拜见信长','越过木桥，穿过城门，直行至御殿。','拜见'],
+      15:['friend','主命','到城门找利家','主公吩咐利家为你讲解评定。沿原路回到桥头。','交谈'],
       30:['elder','交谈','听听来人说什么','两名武士走向了利家。','上前听听'],
-      36:['friend','交谈','和利家说几句','利家还在桥头。','与利家交谈'],
-      40:['neighbor','交谈','到桥头见宁宁','宁宁从町里走到了木桥南头。','与宁宁交谈']
+      36:['friend','交谈','和利家说几句','利家还在桥头。','交谈'],
+      40:['neighbor','交谈','到桥头见宁宁','宁宁从町里走到了木桥南头。','交谈']
     }[frame()]
     if(!cue)return
     const [role,kind,title,detail,action]=cue,target=person(role)
@@ -159,17 +159,20 @@ export function experience(map,saved=null,episode=sunrise(map)){
     }
   }
   function context(){
+    if(s.phase!=='free')return null
     const a=me(),where=locationOf(a),cue=encounter()
-    if(cue?.ready)return cue.action
-    if(where==='御殿'&&a.audience&&dist(a,person('lord'))<3.8&&!cue)return '向主君请教'
+    const offer=(action,target,subject=target?.name)=>({
+      id:[a.id,s.line,target?.id??subject,action].join('/'),action,subject,target
+    })
+    if(cue?.ready)return offer(cue.action,cue.target,cue.role==='elder'?'武士':cue.target.name)
+    if(where==='御殿'&&a.audience&&dist(a,person('lord'))<3.8&&!cue)return offer('请教',person('lord'))
     if(where==='自宅'&&a===hero&&!cue&&dist(hero,home)<2.25){
-      if(!a.visited)return person('courier').approach?'':'与忍者交谈'
-      if(a.eligible&&g.time<s.appointment&&a.facts.includes('三月初一辰时评定'))return '歇息'
+      if(!a.visited)return person('courier').approach?null:offer('交谈',person('courier'))
+      if(a.eligible&&g.time<s.appointment&&a.facts.includes('三月初一辰时评定'))return offer('歇息',null,'自宅')
     }
-    return ''
+    return null
   }
   function interact(){
-    if(!context())return
     const a=me(),cue=encounter()
     if(cue?.ready){
       s.partner=cue.role
@@ -187,10 +190,11 @@ export function experience(map,saved=null,episode=sunrise(map)){
     }
     show('','三月初一　辰时',['休息到评定','返回'],'rest')
   }
-  function act(key){
+  function act(key,expected){
     const p=s.phase
     if(p==='free'){
-      if(key==='ok')interact()
+      const current=context()
+      if(key==='ok'&&current&&(!expected||expected===current.id))interact()
       return
     }
     if(!g.paused)return
