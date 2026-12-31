@@ -276,7 +276,8 @@ test('瞄准、切景、挡线与取消不耗箭，松手成功只扣本人一�
   press('up');press('up')
   advance(2,{shoot:c=>c===1})
   assert.equal(p.arrows,n-1)
-  advance(20)
+  assert.equal(advance(11).motion.renocking,true)
+  assert.equal(advance(9).motion.renocking,false)
   press('nock');advance(20);press('cancel');press('up')
   assert.equal(advance(1,{shoot:()=>true}).aim,false)
   assert.equal(p.arrows,n-1)
@@ -288,6 +289,47 @@ test('瞄准、切景、挡线与取消不耗箭，松手成功只扣本人一�
   assert.equal(control.state().arrows,n-1)
 })
 
+test('按住跑动耗尽后保持常跑，松开再按可重新疾跑',()=>{
+  const {p,advance}=field()
+  const input={sprint:true}
+  const state=advance(300,input,0,1)
+  assert.equal(state.motion.base,'ground/jog')
+  const start=p.y
+  for(let i=0;i<300;i++){
+    const next=advance(1,input,0,1)
+    assert.ok(next.jog&&!next.sprint)
+    assert.equal(next.motion.base,'ground/jog')
+  }
+  assert.ok(Math.abs(p.y-start-4.7*5)<1e-6)
+  assert.equal(advance(1,{},0,1).motion.base,'ground/walk')
+  assert.equal(advance(1,input,0,1).motion.base,'ground/run')
+  assert.equal(advance(1,input).motion.base,'ground/idle')
+})
+test('相同按住时间下，8、60 和 120 Hz 的清洲跑动累计相同，碰墙退出跑姿',()=>{
+  let reference
+  for(const hz of [60,8,120]){
+    const {p,control}=field()
+    const input={sprint:true}
+    for(let i=0;i<hz*10;i++)control.step(p,(a,x,y)=>{a.y+=y},1/hz,0,1,input)
+    reference??=p.y
+    assert.ok(p.y>56&&p.y<57&&Math.abs(p.y-reference)<1e-6)
+    assert.equal(control.state().motion.base,'ground/jog')
+    control.step(p,()=>{},1/60,0,1,input)
+    assert.equal(control.state().motion.base,'ground/idle')
+  }
+})
+test('Shift 起跑不用等到长按判定，前半程仍可短按闪避',()=>{
+  const g=shiftGesture(),{p,advance}=field()
+  g.down(50)
+  assert.equal(g.ramp(90),0)
+  const runUp=g.ramp(170)
+  assert.ok(runUp>0&&runUp<1)
+  assert.equal(advance(1,{runUp},0,1).motion.base,'ground/jog')
+  assert.ok(p.y*60>2.65&&p.y*60<4.7)
+  assert.equal(p.stamina,100)
+  assert.ok(g.up(178))
+  assert.equal(g.ramp(310),0)
+})
 test('Shift 两个边沿都按实际按键时间判定，长按与失焦不补闪避',()=>{
   const g=shiftGesture()
   g.down(1);assert.equal(g.sprint(180),false)
@@ -346,8 +388,14 @@ test('持刀举弓后松开瞄准恢复双手握刀，取消与失焦不误放�
   const blade=advance(4,{shoot:()=>assert.fail('取消后不得射箭')})
   assert.ok(blade.armed&&!blade.aim&&!blade.cut)
   assert.equal(blade.motion.weapon,'blade/ready')
+  assert.ok(blade.motion.redraw>0)
   assert.equal(p.arrows,count)
-  press('down');assert.equal(advance(1).cut,2100)
+  press('down')
+  const attack=advance(1)
+  assert.equal(attack.cut,2100)
+  assert.equal(attack.motion.lowering,false)
+  assert.equal(attack.motion.redraw,0)
+  assert.equal(advance(10).motion.lowering,false)
   press('aim');advance(1);press('lower')
   assert.equal(advance(100).aim,false)
   press('aim');advance(20);press('cancel');press('nock')

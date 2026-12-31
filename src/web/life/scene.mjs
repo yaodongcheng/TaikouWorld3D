@@ -87,13 +87,15 @@ async function residents(scene,pack,groundAt,texture,breeze,gear){
       const delta=a.heading-yaw
       yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*13))
       phase+=dt
-      blend=T.MathUtils.damp(blend,step>.0005?1:0,16,dt)
+      const status=controlled?control.state():null
+      const walking=status?status.motion.base==='ground/walk':step>.0005
+      blend=T.MathUtils.damp(blend,walking?1:0,16,dt)
       samplePose(idle,clips[0].data,clips[0].n,phase*30,true)
       samplePose(stride,clips[30].data,clips[30].n,travel/1.55*clips[30].n,true)
       mixPose(pose,idle,stride,blend)
       if(controlled)gear.animate(mesh,pose,writer,control,dt,travel,phase,pitch)
-      if(!controlled||!control.state())writer.write(rig.boneMatrices,0,pose)
-      const lift=controlled?(control.state()?.lift??0):0
+      if(!status)writer.write(rig.boneMatrices,0,pose)
+      const lift=status?.lift??0
       mesh.position.set(a.x,groundAt(a)+floor(rig.boneMatrices)+lift,-a.y)
       mesh.rotation.y=yaw
       mesh.rotation.x=speaking?.012*Math.sin(phase*5):0
@@ -277,7 +279,8 @@ export async function townScene(canvas,{craft,ground,actors}){
         view.eye=view.eye.map((v,i)=>T.MathUtils.lerp(v,eye[i],t))
         view.center=view.center.map((v,i)=>T.MathUtils.lerp(v,center[i],t))
       }
-      speedZoom=T.MathUtils.damp(speedZoom,control.state()?.sprint?5:0,9,dt)
+      const gait=control.state()
+      speedZoom=T.MathUtils.damp(speedZoom,gait?.sprint?5:gait?.jog?3.5:0,9,dt)
       fov=shoulderView.compose(view,[x,y,h+1.52],rig.yaw,distance,fov+speedZoom)
       placeCharacterCamera(camera,view)
     }

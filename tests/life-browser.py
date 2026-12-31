@@ -275,7 +275,20 @@ try:
   assert cancel['armed'] and not cancel['aim'] and not cancel['cut'] and cancel['arrows']==after['arrows']
   click();action('resume-cut',.18);time.sleep(1.15)
   key('x',.03);action('sheathing',.18);assert not action('rest',.6)['armed']
-  press('w',True);press('ShiftLeft',True);action('run',.8);press('ShiftLeft',False);press('w',False)
+  # The dodge ends near the pillars beside the hall. Rejoin the central
+  # approach on foot before testing a full stamina bar of straight running.
+  if ev("taikouInspect.current().person.x")>1:
+   press('a',True)
+   wait_for("taikouInspect.current().person.x<=.55",6)
+   press('a',False)
+  action('approach',.2)
+  press('w',True);press('ShiftLeft',True);action('run',.8)
+  wait_for("taikouInspect.action().jog && !taikouInspect.action().sprint",15)
+  origin=ev("taikouInspect.current().person.y")
+  steady=action('sustained',1.25)
+  press('ShiftLeft',False);press('w',False)
+  assert steady['jog'] and steady['motion']['base']=='ground/jog'
+  assert ev("taikouInspect.current().person.y")>origin+3
   action('finish',.6)
   c('Page.stopScreencast');time.sleep(.25)
   (dst/'timing.json').write_text(json.dumps([start,time.time(),frames]))

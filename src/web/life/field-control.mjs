@@ -10,6 +10,8 @@ export function shiftGesture(){
   const delay=180
   return {
     down(now){since??=now},
+    // Give movement an early response without committing a tap to sprint.
+    ramp(now){return since===null?0:Math.max(0,Math.min(1,(now-since-50)/(delay-50)))},
     sprint(now){return since!==null&&now-since>=delay},
     up(now){
       const evade=since!==null&&now-since<delay
@@ -24,7 +26,7 @@ export function shiftGesture(){
 // The field combat sampler owns cut windows, defence, evasion and stamina at 60 Hz.
 export function fieldControl(combat){
   let animate,motion,owner,body,bout,carry=0,commands=[],draw=0,sheathe=0,armed=false,winded=false
-  let aim=false,close=false,held=false,charge=0,recoil=0,raise=0
+  let jog=false,aim=false,close=false,held=false,charge=0,recoil=0,raise=0
   let airborne=0,landing=0,vx=0,vy=0,wantsBow=false,release=false
   const tick=1/60
   function lower(){
@@ -33,7 +35,7 @@ export function fieldControl(combat){
   }
   function reset(){
     lower()
-    commands=[];airborne=landing=vx=vy=draw=sheathe=carry=0;armed=winded=false;owner=body=bout=null
+    commands=[];airborne=landing=vx=vy=draw=sheathe=carry=0;armed=winded=jog=false;owner=body=bout=null
   }
   function bind(a){
     if(owner===a)return
@@ -80,7 +82,8 @@ export function fieldControl(combat){
       if(draw>0)draw--
       if(sheathe>0&&!--sheathe)armed=false
       if(recoil>0)recoil--
-      if(p.stamina>24)winded=false
+      if(!sprint||!(dx||dy))winded=false
+      else if(p.stamina<1)winded=true
       if(landing)landing--
       if(airborne&&!--airborne)landing=landTicks
       const {key,dir}=commands[0]??{}
@@ -94,7 +97,7 @@ export function fieldControl(combat){
           lower()
           drain(p,jumpCost,jumpTicks)
           airborne=jumpTicks+gatherTicks;landing=0
-          const speed=p.sprinting?6.6:2.65
+          const speed=p.sprinting||jog?Math.hypot(p.dx,p.dy)/tick:2.65
           if(dx||dy){
             vx=dx*speed;vy=dy*speed
             p.dir=Math.atan2(dx,dy)
@@ -131,16 +134,23 @@ export function fieldControl(combat){
       const block=guard&&!airborne&&!aim&&!p.roll
       if(block){armed=true;sheathe=0}
       if((aim||attack||heavy||block||roll)&&!p.cut&&!p.roll)p.dir=Math.PI-heading
-      const fast=sprint&&!airborne&&!winded&&!aim&&!draw&&!sheathe&&p.stamina>=1
-      const scale=airborne?0:fast||p.cut||block||roll?1:(aim?1.45:2.65)/4.7
+      // After a burst, keep the normal running gait until the player
+      // releases the command. Stamina recovery must not pulse the speed.
+      const free=!airborne&&!aim&&!draw&&!sheathe&&!p.cut&&!block&&!roll&&!p.roll
+      const fast=free&&sprint&&!winded
+      const ramp=free?(sprint?1:input.runUp??0):0
+      const pace=fast?4.7+1.9*Math.min(1,p.stamina/6):aim?1.45:2.65+2.05*ramp
+      const scale=airborne?0:p.cut||block||roll?1:pace/(fast?6.6:4.7)
       const [x,y]=roll&&dir?dir:[dx,dy]
       melee(bout,{x:x*scale,y:y*scale,sprint:fast,roll,attack,heavy,tap:attack||heavy,
         guard:block&&!draw,stance:2000},tick,sampler)
-      if(p.sprinting&&p.stamina<1)winded=true
+      const moving=Math.hypot(p.dx,p.dy)>.00001
+      if(!moving)p.sprinting=false
+      jog=!!(ramp>=.5&&!p.sprinting&&!p.cut&&!p.roll&&moving)
       if(aim||block&&!p.cut)p.dir=Math.PI-heading
       a.heading=Math.PI-p.dir
       a.stamina=p.stamina
-      motion=animate(tick,{...snapshot(),moving:Math.hypot(p.dx,p.dy)>.00001})
+      motion=animate(tick,{...snapshot(),moving})
     }
     a.moving=Math.hypot(a.x-startX,a.y-startY)>.0001
   }
@@ -149,10 +159,10 @@ export function fieldControl(combat){
     if(!body)return null
     const p=body
     return {armed:armed&&!aim,jump:airborne,lift:jumpLift(Math.min(airborne,jumpTicks)),airSpeed:airborne?Math.hypot(vx,vy):0,landing,draw,sheathe,aim,close,held,raise,charge,recoil,roll:p.rollClip&&p.roll?p.rollClip:0,
-      cut:p.cut?.id??0,frame:p.cut?.frame,guard:p.block,sprint:p.sprinting,arrows:owner.arrows}
+      cut:p.cut?.id??0,frame:p.cut?.frame,guard:p.block,jog,sprint:p.sprinting,arrows:owner.arrows}
   }
   return {step,command,reset,bind,state,
     get pose(){return body&&combat.read(0,1)},
     get aiming(){return aim},get close(){return close},
-    get busy(){return !!(airborne||aim||draw||sheathe||body?.roll||body?.cut||body?.block||body?.sprinting)}}
+    get busy(){return !!(airborne||aim||draw||sheathe||body?.roll||body?.cut||body?.block||jog||body?.sprinting)}}
 }

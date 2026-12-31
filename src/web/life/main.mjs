@@ -50,7 +50,7 @@ function footsteps(){
     const d=Math.hypot(a.x-prev.x,a.y-prev.y)
     const input=a===listener?scene.control.state():null
     if(input?.jump||input?.roll){distances.set(a.id,{x:a.x,y:a.y,step:prev.step});continue}
-    const stride=input?.sprint?1.725:.775
+    const stride=input?.sprint?1.662:input?.jog?1.209:.775
     const step=prev.step+(d<.75?d/stride:0)
     if(Math.floor(step)>Math.floor(prev.step)&&
       (a.y>=7&&a.y<=13||a.y>27.3||a.x< -4.8&&Math.abs(a.y-2.8)<1.5))
@@ -256,7 +256,10 @@ canvas.onpointercancel=()=>{press=null;scene?.control.command('cancel')}
 canvas.onwheel=e=>{if(game?.area.phase==='free')scene.zoom(Math.exp(Math.sign(e.deltaY)*.08))}
 let held,padKeys=[]
 async function frame(t){
-  const dt=Math.max(0,Math.min(.1,(t-last)/1000));last=t
+  // Keep the 60 Hz street simulation in real time through short render stalls.
+  // Still bound catch-up on tab resume, loading and dialogue transitions.
+  const cap=game?.area.phase==='free'&&!loading&&!document.hidden ? .2 : .1
+  const dt=Math.max(0,Math.min(cap,(t-last)/1000));last=t
   const {device,disconnected}=sample(),button=menuButton(device).key
   if(disconnected)hint(null)
   if(device&&(button||device.axes.some(v=>Math.abs(v)>.25)))hint(device)
@@ -285,7 +288,7 @@ async function frame(t){
     const axes=device?.axes||[],[x,y]=radialStick(axes[0],axes[1]),[u,v]=radialStick(axes[2],axes[3])
     if(game.area.phase==='free')scene.look(u*dt*2.7,v*dt*2.3)
     const [dx,dy]=scene.move(x+keys.has('KeyD')-keys.has('KeyA'),-y+keys.has('KeyW')-keys.has('KeyS'))
-    game.tick(dt,dx,dy,{sprint:shift.sprint(t)||pad[10],
+    game.tick(dt,dx,dy,{sprint:shift.sprint(t)||pad[10],runUp:shift.ramp(t),
       guard:keys.has('KeyQ')||keys.has('Tab')||pad[4],heading:scene.heading,shoot:scene.gear.fire})
     footsteps()
     display()

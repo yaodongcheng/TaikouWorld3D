@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {strideSpeed} from '../../combat/locomotion.mjs'
 import {fieldWeapon} from '../sim/actors.mjs'
 import {createLimbIK,mixPose,samplePose} from '@astra/engine/animation'
 
@@ -43,7 +44,9 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
     }
   }
   const gear=new T.Group(),sword=fieldWeapon(),bow=fieldWeapon(true),nock=arrow()
-  const string=[rod(gear,.003,0xf3dec0),rod(gear,.003,0xf3dec0)]
+  const ranged=new T.Group()
+  ranged.name='handBow'
+  const string=[rod(ranged,.003,0xf3dec0),rod(ranged,.003,0xf3dec0)]
   const mouth=vec(.22,.94,.18),heel=vec(.41,.78,-.78)
   const rest=mouth.clone().lerp(heel,-.075)
   // Centre the curved blade inside the scabbard along its chord, accounting
@@ -58,7 +61,8 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
   const shape=sword.geometry
   const hilt=shape.index.array.findIndex(i=>shape.attributes.position.getZ(i)>.08)
   const gripCount=hilt-hilt%3
-  gear.add(sword,bow,nock)
+  gear.add(sword,ranged)
+  ranged.add(bow,nock)
   sword.castShadow=bow.castShadow=true
   const hand=new T.Matrix4(),wrist=new T.Matrix4(),target=new T.Quaternion()
   const layer=new Float32Array(392),last=layer.slice(),from=layer.slice()
@@ -70,12 +74,16 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
     if(!state){gear.visible=false;visible=false;return}
     if(bearer!==mesh){mesh.add(gear);bearer=mesh;visible=false}
     gear.visible=true
-    const {aim,draw,sheathe,charge,raise,recoil,guard,cut}=state
+    const {aim,sheathe,charge,raise,recoil,guard,cut}=state
     const {base,weapon,frame,baseWeight,weaponWeight}=state.motion
     const lowering=state.motion.lowering&&weaponWeight<.65
     const armed=state.armed&&!lowering
+    const draw=state.draw||(!lowering&&state.motion.redraw)
     if(base.startsWith('combat/')||weapon==='blade/ready')pose.set(control.pose.pose)
-    else if(base==='ground/run')samplePose(pose,clips[10].data,clips[10].n,travel/3.45*clips[10].n,true)
+    else if(base==='ground/run'||base==='ground/jog'){
+      const gait=clips[base==='ground/run'?10:20]
+      samplePose(pose,gait.data,gait.n,travel*60/strideSpeed(gait),true)
+    }
     if(frame!==null){
       const clip=clips[150]
       samplePose(layer,clip.data,clip.n,frame)
@@ -86,7 +94,7 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
       if(armed)mixPose(layer,layer,pose,1,upper)
       pose.set(layer)
     }
-    if(weapon==='blade/draw'||weapon==='blade/sheathe'){
+    if(draw||sheathe){
       const t=draw||29-sheathe
       samplePose(layer,clips[1006].data,clips[1006].n,Math.max(0,(t-3)*2))
       mixPose(pose,pose,layer,Math.min(1,(29-t)/6),upper)
@@ -141,21 +149,24 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
       if(draw||sheathe||cut||guard)writer.write(mesh.skeleton.boneMatrices,0,pose)
     }
     last.set(pose);visible=true
-    bow.visible=aim||lowering
-    nock.visible=aim&&!recoil&&state.arrows>0
+    // Three skips a subtree only for literal false. Keep the two strings,
+    // nocked arrow and bow on the same gate, independent of arrows in flight.
+    ranged.visible=!!(aim||lowering)
+    nock.visible=!!aim&&!recoil&&!state.motion.renocking&&state.arrows>0
+    if(!ranged.visible)return
     const grip=vec().setFromMatrixPosition(hand)
     const pull=vec().setFromMatrixPosition(wrist)
     const axis=vec(0,0,1).transformDirection(hand)
     const back=vec().subVectors(pull,grip).normalize()
-    if(lowering||recoil||!state.arrows)back.set(0,0,-1)
+    if(!nock.visible)back.set(0,0,-1)
     const side=axis.clone().cross(back).normalize()
     const normal=side.clone().cross(axis).normalize()
     bow.position.copy(grip)
     bow.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(normal,side,axis))
-    const notch=lowering||recoil||!state.arrows?grip.clone().addScaledVector(normal,.2):pull
+    const notch=!nock.visible?grip.clone().addScaledVector(normal,.2):pull
     for(let i=0;i<2;i++){
       const tip=grip.clone().addScaledVector(axis,i?.92:-.92).addScaledVector(normal,.2)
-      string[i](bow.visible?tip:notch,notch)
+      string[i](tip,notch)
     }
     if(nock.visible){
       nock.position.copy(notch)

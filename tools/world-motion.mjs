@@ -34,7 +34,7 @@ if(process.argv.includes('--field')){
 }
 if(process.argv.includes('--life')){
   // Selected at build time against the same local catalog and rig as the dojo.
-  for(const [group,pack,ids] of [['common',3661,[10,150]],['katana',3664,[1006]],['archery',3661,[20000,20001,20002]]]){
+  for(const [group,pack,ids] of [['common',3661,[10,20,150]],['katana',3664,[1006]],['archery',3661,[20000,20001,20002]]]){
     // Astra general-1.1.4 A-6F947710B89470BD, jp56. Use the hash-locked
     // equivalent of its first 137 samples, without the duplicated GLB end key.
     if(group==='common')assert.ok(catalog.groups[group].some(([id,n,p])=>p===3661&&id===150&&n===137))

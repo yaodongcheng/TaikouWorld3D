@@ -29,7 +29,8 @@ const locomotion=layer('ground/idle',[
   ['combat/attack',s=>s.cut,.027],
   ['combat/guard',s=>s.guard,.055],
   ['jump/land',s=>s.landing,0],
-  ['ground/run',s=>s.sprint,.09],
+  ['ground/run',s=>s.sprint,.065],
+  ['ground/jog',s=>s.jog,.075],
   ['ground/walk',s=>s.moving,.11],
   ['ground/idle',()=>true,.13]
 ])
@@ -53,10 +54,19 @@ function jumpSample(s){
 }
 export function fieldMotion(){
   const base=locomotion(),arms=weapon()
+  let aiming=false,redraw=0
   return (dt,s)=>{
     const b=base(dt,s),w=arms(dt,s)
-    return {base:b.state,weapon:w.state,baseWeight:b.weight,weaponWeight:w.weight,
-      lowering:w.previous?.state.startsWith('bow/')&&!s.aim&&!s.cut&&!s.roll&&!s.jump,
+    // An already armed player can act immediately. While uninterrupted,
+    // follow the existing draw track as the bow leaves the support hand.
+    if(w.state!=='blade/ready'||s.cut||s.guard||s.roll||s.jump)redraw=0
+    else if(aiming)redraw=29
+    else if(redraw&&w.weight>=.65)redraw=Math.max(0,redraw-dt*90)
+    aiming=s.aim
+    return {base:b.state,weapon:w.state,baseWeight:b.weight,weaponWeight:w.weight,redraw,
+      renocking:w.state==='bow/raise'&&w.previous?.state==='bow/release',
+      lowering:!!w.previous?.state.startsWith('bow/')&&!s.aim&&!s.cut&&!s.roll&&!s.jump&&
+        !s.draw&&!s.sheathe&&!s.guard,
       frame:b.state.startsWith('jump/')?jumpSample(s):null}
   }
 }
