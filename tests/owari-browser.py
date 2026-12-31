@@ -5,6 +5,7 @@ import tempfile,subprocess,shutil,time,json,websocket,urllib.request,os
 field='--field' in sys.argv or os.environ.get('OWARI_FIELD')=='1'
 company='--company' in sys.argv
 orders='--orders' in sys.argv
+wardrobe='--wardrobe' in sys.argv
 career='--career' in sys.argv
 play=field or company or orders or os.environ.get('OWARI_PLAY')=='1'
 if (field or company) and not os.environ.get('OWARI_SHOTS'):
@@ -15,7 +16,7 @@ chrome=os.environ.get('CHROME_PATH') or shutil.which('google-chrome') or shutil.
 if not __debug__: raise RuntimeError('Run this test without -O')
 with tempfile.TemporaryDirectory(prefix='tk-offline-',ignore_cleanup_errors=True) as td:
  home=Path(td); out=home/'index.html'
- if not career:shutil.copyfile(src,out)
+ if not career and not wardrobe:shutil.copyfile(src,out)
  prof=home/'chrome'
  proc=subprocess.Popen([chrome,'--headless','--no-first-run','--no-default-browser-check','--disable-background-networking','--window-size=1000,650','--remote-debugging-port=0','--user-data-dir='+str(prof),'about:blank'],creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
  sock=None
@@ -60,6 +61,38 @@ with tempfile.TemporaryDirectory(prefix='tk-offline-',ignore_cleanup_errors=True
     folder=Path(os.environ['OWARI_SHOTS'])
     folder.mkdir(exist_ok=True)
     (folder/(label+'.png')).write_bytes(base64.b64decode(c('Page.captureScreenshot')['data']))
+  if wardrobe:
+   sys.path.insert(0,str(src.parents[1]/'tools'))
+   from lab_browser import wait_for_dom
+   page=src.parents[1]/'docs/.local/historical-cast/wardrobe.html'
+   c('Page.navigate',url=page.as_uri())
+   wait_for_dom(ev,"!!document.querySelector('output')?.dataset.ready",90)
+   def choose(node,key):
+    ev(f"(()=>{{const n=document.querySelector('#{node}');n.value='{key}';n.dispatchEvent(new Event('change'))}})()")
+   def caption():
+    return ev("document.querySelector('output').value")
+   wearers=ev("Array.from(document.querySelector('#who').options,x=>x.value)")
+   assert len(wearers)==7
+   pieces=0
+   for person in wearers:
+    choose('who',person)
+    base=caption()
+    for slot in ev("Array.from(document.querySelectorAll('#slots select')).filter(x=>x.value).map(x=>x.id)"):
+     click=f"document.querySelector('#{slot}').nextElementSibling.click()"
+     ev(click)
+     assert caption()!=base
+     ev(click)
+     assert caption()==base
+     pieces+=1
+    for donor in wearers:
+     choose('set',donor)
+     assert ev("document.querySelector('output').dataset.ready")==person
+    ev("document.querySelector('#reset').click()")
+    assert caption()==base
+   assert pieces==38 and not errors,(pieces,errors)
+   assert all(url.startswith(('blob:','data:',page.as_uri())) for url in reqs)
+   print('Seven identities, 38 individual garments and 49 suit choices passed')
+   sys.exit(0)
   if career:
    sys.path.insert(0,str(src.parents[1]/'tools'))
    from lab_browser import wait_for_dom

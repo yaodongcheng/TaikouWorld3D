@@ -23,6 +23,7 @@ input{accent-color:#debb7a;width:100%;cursor:pointer}span{margin-left:auto;color
 <script type="importmap">IMPORTS</script>
 <script type="module">
 import * as T from 'three'
+import {characterWardrobe} from '@shared/character-render'
 import {GLTFLoader} from 'loader'
 const $=s=>document.querySelector(s),canvas=$('canvas'),range=$('#time'),clip=$('#clip')
 const renderer=new T.WebGLRenderer({canvas,antialias:true})
@@ -45,7 +46,13 @@ for(const r of [.83,1.58,1.62]){
 }
 const raw=Uint8Array.from(atob('KNIGHT_GLB'),c=>c.charCodeAt(0))
 const model=await new GLTFLoader().parseAsync(raw.buffer,'')
-scene.add(model.scene)
+const swordNodes=['1H_Sword','1H_Sword_Offhand','2H_Sword'].map(name=>model.scene.getObjectByName(name))
+const dress=characterWardrobe({body:{knight:[model.scene]},melee:{
+  single:[swordNodes[0]],dual:swordNodes.slice(0,2),great:[swordNodes[2]]
+}},{rig:'KayKit',sockets:{}})
+const knight=dress({body:'knight'})
+scene.add(...knight.parts)
+model.scene.traverse(o=>{if(/Shield/.test(o.name))o.visible=false})
 model.scene.traverse(o=>{if(o.isMesh)o.castShadow=true})
 const mixer=new T.AnimationMixer(model.scene)
 const group={'1H':'单手','2H':'双手共持',Dualwield:'双刀'}
@@ -56,12 +63,8 @@ function choose(){
  const c=moves.find(m=>m.name===clip.value)
  mixer.stopAllAction()
  action=mixer.clipAction(c);action.setLoop(T.LoopOnce,1);action.clampWhenFinished=true;action.play()
- model.scene.traverse(o=>{
-   if(/Shield/.test(o.name))o.visible=false
-   if(o.name==='1H_Sword')o.visible=!c.name.startsWith('2H')
-   if(o.name==='1H_Sword_Offhand')o.visible=c.name.startsWith('Dualwield')
-   if(o.name==='2H_Sword')o.visible=c.name.startsWith('2H')
- })
+ const suit=knight.change({melee:c.name.startsWith('2H')?'great':c.name.startsWith('Dualwield')?'dual':'single'})
+ for(const part of swordNodes)part.visible=suit.bySlot.melee.includes(part)
  range.max=c.duration;elapsed=0
 }
 function run(v){running=v;$('#play').textContent=v?'暂停':'播放'}

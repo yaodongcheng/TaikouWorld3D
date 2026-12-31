@@ -12,9 +12,9 @@ function payload(marker){
   return JSON.parse(bytes.toString('utf8',k+marker.length,bytes.indexOf('</script>',k)))
 }
 const {imports}=payload('type="importmap">')
-const installedURLs=new Map(['animation','timeline'].map(key=>[key,new URL(import.meta.resolve('@astra/engine/'+key))]))
-test('清洲实包的动画与通知实现必须来自当前锁包',()=>{
-  for(const key of ['animation','timeline']){
+const installedURLs=new Map(['assembly','animation','timeline'].map(key=>[key,new URL(import.meta.resolve('@astra/engine/'+key))]))
+test('清洲实包的装配、动画与通知实现必须来自当前锁包',()=>{
+  for(const key of ['assembly','animation','timeline']){
     const entry='@astra/engine/'+key
     const installed=readFileSync(installedURLs.get(key),'utf8')
     const packed=Buffer.from(imports[entry].split('base64,')[1],'base64').toString('utf8')
@@ -154,6 +154,7 @@ async function equipped(){
   const gear=fieldGear(new T.Scene(),clips,()=>0,()=>100,parents)
   const mesh=new T.SkinnedMesh()
   mesh.skeleton=new T.Skeleton(parents.map(()=>new T.Bone()))
+  const dress=gear.wardrobe({actor:mesh})
   const player={id:'test',x:0,y:0,hp:3,stamina:100,heading:Math.PI}
   control.bind(player)
   const {characterPose,checkCharacterClips}=await import('src/combat/character-pose.mjs')
@@ -161,7 +162,7 @@ async function equipped(){
   const sample=characterPose(clips)
   let x=player.x,y=player.y
   function draw(){
-    gear.attach(mesh,writer,sample(1/60,Math.hypot(player.x-x,player.y-y),control))
+    gear.attach(mesh,writer,sample(1/60,Math.hypot(player.x-x,player.y-y),control),dress({body:'actor',...player.equipment}))
     x=player.x;y=player.y
   }
   return {control,gear,mesh,player,clips,draw}

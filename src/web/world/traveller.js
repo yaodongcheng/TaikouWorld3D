@@ -1,5 +1,6 @@
 // Articulated map miniature. Local +X is the direction of travel, +Z is up.
 // A terrain-relative marker pass keeps the traveller readable under tree cover.
+import {characterWardrobe as travelWardrobe} from '@shared/character-render'
 function travellerModel(gl,cast){
   const program=createProgram(gl,`
     layout(location=0) in vec3 position;
@@ -215,6 +216,19 @@ function travellerModel(gl,cast){
       }
     }
   }
+  const dress=travelWardrobe({body:{traveller:[warrior]},mount:{horse:[horse]},melee:{yari:[spear]}},
+    {rig:'map',sockets:{}})
+  const walker=dress({body:'traveller'}),column=dress({body:'traveller',melee:'yari'})
+  const rider=dress({body:'traveller',mount:'horse'})
+  function spear(actor,t,go){
+    // Spears are held upright in column and lowered at contact.
+    const hand=[.06+.15*go*Math.sin(t),-.38,.96]
+    const axis=actor.fighting?[.94,0,.31]:[.18,0,.99]
+    const at=d=>hand.map((v,i)=>v+axis[i]*d)
+    rod(at(-.89),at(1.61),.033,.028,0x542d17)
+    rod(at(1.54),at(1.67),.054,.052,actor.side==='oda'?0xc7451c:0x2b62a3)
+    rod(at(1.67),at(1.99),.067,.005,0xf8eedb)
+  }
   return (actor,matrix,z,scale,sun,visibility)=>{
     cursor=0
     const go=actor.goal&&!actor.paused?1:0
@@ -227,19 +241,12 @@ function travellerModel(gl,cast){
     const line=Math.max(.014,Math.min(.08,2.3/(Math.hypot(matrix[0],matrix[4])*innerWidth*scale)))
     if((!actor.company||actor.selected)&&!document.body.classList.contains('clean'))
       band(circle(0,0,.011,r,r,64),circle(0,0,.011,r-line,r-line,64),0xe2b762)
-    if(actor.company&&!actor.mounted){
-      // Spears are held upright in column and lowered at contact.
-      const hand=[.06+.15*go*Math.sin(t),-.38,.96]
-      const axis=actor.fighting?[.94,0,.31]:[.18,0,.99]
-      const at=d=>hand.map((v,i)=>v+axis[i]*d)
-      rod(at(-.89),at(1.61),.033,.028,0x542d17)
-      rod(at(1.54),at(1.67),.054,.052,actor.side==='oda'?0xc7451c:0x2b62a3)
-      rod(at(1.67),at(1.99),.067,.005,0xf8eedb)
-    }
+    const suit=(actor.mounted?rider:actor.company?column:walker).bySlot
+    suit.melee?.[0](actor,t,go)
     if(actor.sailing)boat(t,go)
     else if(!skinned){
-      const hip=actor.mounted?horse(t,go):.87+.037*go*Math.cos(t*2)
-      warrior(t,actor.mounted,go,hip)
+      const hip=suit.mount?suit.mount[0](t,go):.87+.037*go*Math.cos(t*2)
+      suit.body[0](t,!!suit.mount,go,hip)
     }
     if(cursor>data.length)throw Error('行旅模型缓冲不足')
     gl.useProgram(program);gl.bindVertexArray(vao)

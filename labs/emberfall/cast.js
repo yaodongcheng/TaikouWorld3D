@@ -4,7 +4,7 @@ const D=ASSETS_JSON
 const $=id=>document.getElementById(id), V=T.Vector3, M=T.Matrix4, pi=Math.PI
 const renderer=new T.WebGLRenderer({antialias:true,canvas:$('world'),powerPreference:'high-performance'})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.06,480)
-import {bindInfantry,bakeInfantry,decodeSheet as dec,makeAtlas,poseTexture,characterBatch} from '@shared/character-render'
+import {characterWardrobe,infantryLoadouts,bindInfantry,bakeInfantry,decodeSheet as dec,makeAtlas,poseTexture,characterBatch} from '@shared/character-render'
 const sheet=list=>makeAtlas(T,renderer,list,3072,k=>k===10?'png':'webp')
 const [fabric,relief]=await Promise.all([sheet(D.textures),sheet(D.normals)])
 const shadeMap={value:null},lightMatrix={value:new M()}

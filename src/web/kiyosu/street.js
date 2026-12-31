@@ -1,7 +1,8 @@
 import {placeCharacterCamera} from '@shared/character-control'
 import * as T from 'three'
 import {createViewRig} from '@astra/engine/controls'
-import {createPoseWriter,samplePose} from '@astra/engine/animation'
+import {characterWardrobe,skinnedCharacter} from '@shared/character-render'
+import {samplePose} from '@astra/engine/animation'
 const $=id=>document.getElementById(id),PI=Math.PI,rad=PI/180,V=T.Vector3
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.045,280)
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})

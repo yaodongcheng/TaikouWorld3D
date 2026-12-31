@@ -219,6 +219,8 @@ function advanceBattle(dt){
  for(const lane of lanes)fightLane(lane,dt,time,laneActions)
  while(contacts.length&&time-contacts[0].born>.29)contacts.shift()
 }
+const siegeKeys=['katana','yari','bow']
+const siegeGear=infantryLoadouts({regular:ranks.map(b=>[b])},{katana:[arms[0]],yari:[arms[1]],bow:[arms[2]]}).regular
 function company(){
  strings.count=0;nocked.length=0
  for(const b of batches)b.g.instanceCount=0
@@ -228,18 +230,16 @@ function company(){
   a.lod=k
   if(a.role==='winch'){
    const sample=samplePoseRows(companyRows,{first:crankStart,n:crankFrames},winchTurns*crankFrames,{loop:true})
-   ranks[k].push(a,y,sample.row,sample.next,sample.weight)
+   for(const b of siegeGear.empty[k])b.push(a,y,sample.row,sample.next,sample.weight)
    continue
   }
   const clip=clips[a.clip]
   const {row:first,next,weight:w}=samplePoseRows(companyRows,
     {first:strideRow(a,clip),n:clip.n},frameFor(a),{loop:!a.until,
       previous:a.anim.previous?a.last:null,weight:smooth(0,1,a.anim.weight)})
-  ranks[k].push(a,y,first,next,w)
-  if(a.hp||time-a.since<.39){
-   arms[a.hand].push(a,y,first,next,w)
-   if(a.hand===2)bowString(a,y,first,next,w)
-  }
+  const type=a.hp||time-a.since<.39?siegeKeys[a.hand]:'empty'
+  for(const b of siegeGear[type][k])b.push(a,y,first,next,w)
+  if(type==='bow')bowString(a,y,first,next,w)
  }
  for(const b of batches)b.body.needsUpdate=b.motion.needsUpdate=true
  drawArrows()

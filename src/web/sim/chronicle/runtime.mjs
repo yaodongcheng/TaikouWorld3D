@@ -1,3 +1,4 @@
+import {fieldEquipment} from '../../../combat/armory.mjs'
 // Versioned chronicle kernel. This is the scenario-agnostic state/command
 // layer for historical events. It deliberately has no DOM, rendering, asset or
 // pathfinding implementation of its own: travel uses the shared geography port.
@@ -1074,7 +1075,8 @@ export function chronicle(sc, map, options = {}, saved = null) {
   for (const person of Object.values(w.people)) {
     person.medicine ??= 3
     person.stance ??= 2000
-    person.weapon ??= 'katana'
+    person.equipment=fieldEquipment(person)
+    person.weapon=person.equipment.melee
     person.merit ??= 0; person.honor ??= 0; person.rewarded ??= 0; person.deeds ||= []
   }
   const objectives=prepareObjectives(sc,(from,to,runner)=>route(map,sc.sites[from],[sc.sites[to]],runner).time)
@@ -1097,7 +1099,10 @@ export function chronicle(sc, map, options = {}, saved = null) {
         front.actors[0].id!==w.control || new Set(front.actors.map(a=>a.id)).size!==6 ||
         front.actors.some(a=>!front.roster.includes(a.id) || !w.people[a.id]))
       throw Error('亲战存档身份不一致')
-    front.actors.forEach(bodyState)
+    for(const actor of front.actors){
+      actor.equipment??=fieldEquipment(w.people[actor.id])
+      bodyState(actor)
+    }
     fieldLock = w.skirmishes[w.field.skirmish]?.status === 'active' ? w.field.skirmish : null
     if (!fieldLock) w.field = null
   }
@@ -1290,7 +1295,18 @@ export function chronicle(sc, map, options = {}, saved = null) {
     try { return advance(seconds, {inspect:true}) } finally { fieldStepping = false }
   }
 
+  // Town and chronicle share one inventory per resident. Bind only when
+  // starting or restoring a career, never while a battle owns the record.
+  function bindResident(a){
+    const person=w.people[a.id]
+    if(!person||w.mode!=='career'||fieldLock)throw Error('不能绑定现场装备')
+    person.equipment=fieldEquipment(a)
+    person.weapon=person.equipment.melee
+    a.equipment=person.equipment
+  }
+
   function save() {
+    for(const person of Object.values(w.people))person.weapon=person.equipment.melee
     checkChronicle(sc, map, w)
     return JSON.stringify(w)
   }
@@ -1411,7 +1427,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       if (on) w.pause[reason] = true
       else delete w.pause[reason]
       return true
-    }, view, save, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
+    }, view, save, bindResident, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
     get paused() { return Object.keys(w.pause).length > 0 }, state() { return clone(w) },
     lockField, unlockField, syncField, switchField, commitPersonal, fieldAdvance}
 }

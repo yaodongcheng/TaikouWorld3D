@@ -1,3 +1,4 @@
+import {fieldEquipment} from '../../combat/armory.mjs'
 import {fighter,melee} from '../../combat/melee.mjs'
 
 import {jumpCost,jumpTicks,jumpLift} from '../../combat/swordplay.mjs'
@@ -60,6 +61,7 @@ export function fieldControl(combat,emit,audio){
     if(owner===a)return
     reset()
     owner=a
+    a.equipment??=fieldEquipment(a,{melee:'katana',ranged:'bow'})
     animate=characterMotion(emit&&((event)=>emit(a.id,event)))
     motion=animate(0,{})
     a.arrows??=12
@@ -109,7 +111,7 @@ export function fieldControl(combat,emit,audio){
       if(key&&!(draw&&['down','heavy'].includes(key))){
         commands.shift()
         if(key==='lower')lower()
-        else if(key==='aim')wantsBow=true
+        else if(key==='aim')wantsBow=a.equipment.ranged==='bow'
         else if(key==='zoom'&&aim)close=!close
         else if(key==='up'&&held)release=true
         else if(key==='jump'&&!airborne&&!p.cut&&!p.roll&&!draw&&!sheathe&&p.stamina>=jumpCost){
@@ -128,7 +130,7 @@ export function fieldControl(combat,emit,audio){
           lower();draw=sheathe=0;roll=true
         }else if(key==='nock'&&aim){
           if(!recoil&&a.arrows>0)held=true
-        }else if((key==='down'||key==='heavy')&&!aim&&!wantsBow&&!p.roll&&!airborne){
+        }else if(a.equipment.melee==='katana'&&(key==='down'||key==='heavy')&&!aim&&!wantsBow&&!p.roll&&!airborne){
           if(sheathe){draw=drawTicks-sheathe;sheathe=0}
           else if(!armed){draw=drawTicks;armed=true}
           else{attack=key==='down';heavy=key==='heavy'}
@@ -150,7 +152,7 @@ export function fieldControl(combat,emit,audio){
         const speed=Math.max(Math.hypot(vx,vy),2.65)
         vx+=(dx*speed-vx)*.055;vy+=(dy*speed-vy)*.055
       }
-      const block=guard&&!airborne&&!aim&&!p.roll
+      const block=a.equipment.melee==='katana'&&guard&&!airborne&&!aim&&!p.roll
       if(block){armed=true;sheathe=0}
       if((aim||attack||heavy||block||roll)&&!p.cut&&!p.roll)p.dir=Math.PI-heading
       // After a burst, keep the normal running gait until the player

@@ -39,6 +39,8 @@ function inspect(file,field=false){
       throw Error('道馆或十人战策略未接入')
   }
   const view=key=>normalize(Buffer.from(map[key].split('base64,')[1],'base64').toString('utf8'))
+  if(view('@astra/engine/assembly')!==normalize(read('node_modules/@astra/engine/src/assembly.js').toString()))
+    throw Error(file+' 角色装配运行时不一致')
   if(view('@astra/engine/animation')!==normalize(read('node_modules/@astra/engine/src/animation.js').toString()))
     throw Error(file+' 未嵌入主工程锁定的动画模块')
   const shared=name=>normalize(read('src/web/shared/'+name+'.js').toString('utf8'))
@@ -121,6 +123,10 @@ if(process.argv.includes('--labs')){
   ]){
     const file='labs/'+lab+'/candidate/index.html',html=read(file)
     const bindings=section(html,'<script type="importmap"').imports
+    const assembly=read('labs/'+lab+'/node_modules/@astra/engine/src/assembly.js')
+    if(!bindings['@astra/engine/assembly']?.endsWith(assembly.toString('base64'))||
+       !assembly.equals(read('node_modules/@astra/engine/src/assembly.js')))
+      throw Error(file+' 角色装配运行时不一致')
     if(!bindings['@astra/engine/animation']?.endsWith(read('labs/'+lab+'/node_modules/@astra/engine/src/animation.js').toString('base64')))
       throw Error(file+' 动画运行时不一致')
     if(!read('labs/'+lab+'/node_modules/@astra/engine/src/animation.js').equals(read('node_modules/@astra/engine/src/animation.js')))

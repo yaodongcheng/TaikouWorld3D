@@ -47,12 +47,66 @@ def historical_company(field):
     return people
 
 
+# Selected JP56 costumes. Values are original mesh ordinals (0858 uses
+# MODEL file numbers), never texture ids. Identity includes face and hair.
+# Adjacent armour panels that share an edge with the glove or cuff travel
+# together. A missing outer piece is distinct from a missing base garment.
+TAILOR = {
+    'a01_1996': dict(body=[0,13,14,15,16,17,19], head=[3], arms=[1,2,20],
+                     torso=[6], back=[4,5,7], legs=[9,11,12], feet=[8,10]),
+    'a01_1936': dict(body=[19,20,21,22,25,27], arms=[0,1,2,18],
+                     torso=[10], back=[8], legs=[17], feet=[11,13,14]),
+    'J2-a01_0574': dict(body=[8,9,10,29,30,32,36,37], arms=[0,1,2,3,5,27,28,31],
+                        head=[12,13,14], torso=[16,17,18,19,20], legs=[26], feet=[21,22,23,24]),
+    'J2-a01_0562': dict(body=[0,1,10,11,12,15,16,17], head=[2], back=[5],
+                        arms=[6], torso=[7], legs=[9], feet=[8]),
+    'J2-a01_0565': dict(body=[0,7,8,26,27,28,31,32,33,34], head=[9], arms=[1,2,3,4,5,6],
+                        torso=[11], back=[19], legs=[25], feet=[20,21,22,23]),
+    'J2-a01_0577': dict(body=[0,1,11,12,13,19,20], head=[2], arms=[14],
+                        torso=[15], back=[7], legs=[16], feet=[8]),
+    '0858': dict(body=[7,8], arms=[2], torso=[6], legs=[4], feet=[1])
+}
+
+
+# Eye line and forward depth in millimetres in the final JP56 bind pose.
+# Compress only the listed topknot meshes under borrowed helmets. Hair is
+# still part of the wearer's identity, never donated with a helmet.
+HEAD_FIT = {
+    'a01_1996': (1716,109,[13]), 'a01_1936': (1690,97,[22,25]),
+    'J2-a01_0574': (1622,91,[9,10]), 'J2-a01_0562': (1626,92,[0,1]),
+    'J2-a01_0565': (1610,89,[7,8]), 'J2-a01_0577': (1633,67,[0,1,19]),
+    '0858': (1603,56,[7])
+}
+
+
+def garment_ranges(name, cuts, sizes):
+    template = TAILOR[name]
+    owner = {n:slot for slot,nums in template.items() for n in nums}
+    if len(owner) != sum(map(len,template.values())):
+        raise ValueError('Multiple owners for a piece of '+name)
+    seen, result = set(), {}
+    for group,(material,total) in enumerate(sizes.items()):
+        start = 0
+        for source,count in cuts[material]:
+            if source not in owner or count <= 0 or count%3:
+                raise ValueError(f'Check {name} mesh {source}')
+            result.setdefault(owner[source],[]).append([group,start,count,source])
+            seen.add(source)
+            start += count
+        if start != total:
+            raise ValueError('Unassigned triangles in '+name)
+    if seen != owner.keys():
+        raise ValueError(f'Missing pieces of {name}: {owner.keys()-seen}')
+    return result
+
+
 def costume(number, parts):
     base = general_models()
     folder = base / ('J1-a10_'+number) / '01'
     bones = {'bone_'+str(n): i for i,n in enumerate([*range(1,25),*range(100,132)])}
     verts, indices, textures, layers = [], {}, {}, {}
     offset = 0
+    cuts = {}
     for part in parts:
         g = json.loads((folder/f'a10_{number}_MODEL_{part}.gltf').read_bytes())
         _, _, read = mesh_accessors(g, memoryview((folder/g['buffers'][0]['uri']).read_bytes()))
@@ -85,9 +139,11 @@ def costume(number, parts):
                 layer = layers.setdefault(path,len(layers))
                 if layer not in textures:
                     textures[layer] = 'data:image/png;base64,'+encoded(path.read_bytes())
-                indices.setdefault(layer,[]).append(read(face['indices']).ravel().astype('i4')+offset)
+                faces = read(face['indices']).ravel().astype('i4')+offset
+                indices.setdefault(layer,[]).append(faces)
+                cuts.setdefault(layer,[]).append((part,len(faces)))
                 offset += len(pos)
-    return dict(pack(number,np.vstack(verts),{i:np.concatenate(v) for i,v in indices.items()},textures),alpha=.32)
+    return dict(pack(number,np.vstack(verts),{i:np.concatenate(v) for i,v in indices.items()},textures,cuts if number in TAILOR else None),alpha=.32)
 
 
 # Local general-1.1.0 gallery meshes in bind pose. Remove unplaced cloth
@@ -115,7 +171,7 @@ def historical_armour(foot, people):
         name = 'J2-a01_%04d'%number
         raw = read_local(models/name/'01'/('%d.glb'%number), digest)
         gltf, view, array = actor_buffers(raw)
-        vertices,indices,textures,offset = [],{},{},0
+        vertices,indices,textures,offset,cuts = [],{},{},0,{}
         for i,mesh in enumerate(gltf['meshes']):
             if i in skip:
                 continue
@@ -136,6 +192,7 @@ def historical_armour(foot, people):
                     weights[boots] = np.column_stack((1-t,t,t*0,t*0))
                 vertices.append(np.column_stack((pos,array(attrs['NORMAL'])[ids],array(attrs['TEXCOORD_0'])[ids],joints,weights)))
                 k = p['material']
+                cuts.setdefault(k,[]).append((i,faces.size))
                 indices.setdefault(k,[]).append(faces.ravel().astype('i4')+offset)
                 offset += len(ids)
                 if k not in textures:
@@ -147,7 +204,7 @@ def historical_armour(foot, people):
                         buf = BytesIO()
                         im.save(buf,format='WEBP',quality=92)
                     textures[k]='data:image/webp;base64,'+encoded(buf.getvalue())
-        actors[person] = dict(pack(name,np.vstack(vertices),{i:np.concatenate(v) for i,v in indices.items()},textures),alpha=.34)
+        actors[person] = dict(pack(name,np.vstack(vertices),{i:np.concatenate(v) for i,v in indices.items()},textures,cuts),alpha=.34)
     return actors
 
 
@@ -173,7 +230,7 @@ def rig_nobunaga(raw, reference):
     gltf, view, array = actor_buffers(raw)
 
     transfer = skin_transfer(reference)
-    vertices,indices,offset = [],{},0
+    vertices,indices,offset,cuts = [],{},0,{}
     for i,m in enumerate(gltf['meshes']):
         # Exclude the preview's loose local-space cloth pieces, eye glare
         # overlays, duplicate hair and degenerate material anchors.
@@ -194,16 +251,17 @@ def rig_nobunaga(raw, reference):
             weights[:]=np.column_stack((t,1-t,t*0,t*0))
         vertices.append(np.column_stack((pos,a['NORMAL'],a['TEXCOORD_0'],joints,weights)))
         indices.setdefault(p['material'],[]).append(array(p['indices']).ravel().astype('i4')+offset)
+        cuts.setdefault(p['material'],[]).append((i,len(indices[p['material']][-1])))
         offset+=len(pos)
     textures={}
     for k in indices:
         slot=gltf['materials'][k]['pbrMetallicRoughness']['baseColorTexture']['index']
         img=gltf['images'][gltf['textures'][slot]['source']]
         textures[k]='data:'+img['mimeType']+';base64,'+encoded(view(img['bufferView']))
-    return pack('a01_1936',np.vstack(vertices),{i:np.concatenate(v) for i,v in indices.items()},textures)
+    return pack('a01_1936',np.vstack(vertices),{i:np.concatenate(v) for i,v in indices.items()},textures,cuts)
 
 
-def pack(name,rows,indices,textures):
+def pack(name,rows,indices,textures,cuts=None):
     if (not np.isfinite(rows).all() or np.max(rows[:,8:12])>=56 or np.min(rows[:,8:12])<0
             or not np.allclose(rows[:,12:16].sum(1),1,atol=.001)):
         raise ValueError('Invalid skin '+name)
@@ -213,7 +271,11 @@ def pack(name,rows,indices,textures):
             raise ValueError('Invalid triangles '+name)
         groups.append(dict(indices=encoded(idx.astype('<u4')),map=textures[slot],slot=int(slot)))
     print('Field actor',name,len(rows),'vertices',sum(len(v) for v in indices.values())//3,'triangles')
-    return dict(name=name,vertices=encoded(rows[:,:16].astype('<f4')),groups=groups)
+    actor = dict(name=name,vertices=encoded(rows[:,:16].astype('<f4')),groups=groups)
+    if cuts is not None:
+        actor['headFit'] = HEAD_FIT[name]
+        actor['pieces'] = garment_ranges(name,cuts,{k:len(v) for k,v in indices.items()})
+    return actor
 
 
 def map_company(field):
@@ -256,7 +318,7 @@ def map_company(field):
     return result
 
 
-def field_cast(root):
+def field_cast(root, *, nobunaga=None):
     labs=root/'labs'
     expected=json.loads((labs/'inputs.json').read_bytes())['front']['inputs']['assets.json']
     army=json.loads(read_local(labs/'front/assets.json',expected))
@@ -270,7 +332,7 @@ def field_cast(root):
     textures={i:'data:image/png;base64,'+army['textures'][i] for i in groups}
     foot=pack('a10_0802',rows,groups,textures)
     default=r'D:\BrainMaker\仁王资产解包分析\export\nioh2\characters\label\glb\1936.glb'
-    source=Path(os.environ.get('TAIKOU_NOBUNAGA',default))
+    source=Path(os.environ.get('TAIKOU_NOBUNAGA',nobunaga or default))
     oda=rig_nobunaga(read_local(source,'010b78453dec36342a96a6710ac6d0ed788eeb734ac1cf60e3da1edf6d688fd1'),rows)
     clips={k:army['army'][k] for k in ['hurt','fallBack']}
     poses=json.loads(subprocess.check_output(['node',str(root/'tools/world-motion.mjs'),'--field'],cwd=root))

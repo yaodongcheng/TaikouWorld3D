@@ -4,12 +4,14 @@
 
 | 目录 | 目标 | 固定的 Astra | 入口 |
 |---|---|---|---|
-| [front](front/README.md) | 玩家近战、千人野战、攻城、庭院、双画风与手柄 | 0.36.0 | [运行](front/candidate/index.html) · [回归](front/TESTS.md) |
-| [emberfall](emberfall/README.md) | 攻城器械、双骨 IK、投射物、雨雪、地表和光影 | 0.36.0 | [运行](emberfall/candidate/index.html) · [行军](emberfall/weather/steps.html) · [回归](emberfall/TESTS.md) |
+| [front](front/README.md) | 玩家近战、千人野战、攻城、庭院、双画风与手柄 | 0.37.0 | [运行](front/candidate/index.html) · [回归](front/TESTS.md) |
+| [emberfall](emberfall/README.md) | 攻城器械、双骨 IK、投射物、雨雪、地表和光影 | 0.37.0 | [运行](emberfall/candidate/index.html) · [行军](emberfall/weather/steps.html) · [回归](emberfall/TESTS.md) |
 
 ## 元素试验
 
-[引火](elements/candidate/index.html) 单独锁定 Astra 0.36.0。恢复本机忍者和《阵前》战斗素材后，可[进入《剑术道馆》一对一切磋](elements/candidate/kenjutsu.html)。Enter 开战，Tab 在肩后和俯视间切换。本机恢复忍者素材后可进入[忍术演武](elements/candidate/index.html#ninja)按 1 到 4 试招。点击「特效工坊」试放火球、冰锥和忍术，或用「演示携火」检查地表反应。构建、回归和本机输入见[操作说明](elements/README.md)。下方的恢复和构建命令针对原有两个场景。
+[角色装配与装备](../docs/ARCHITECTURE.md#角色装配与装备)共用主工程的角色目录、骨骼挂点和批次组合。每个试验场都从各自的锁包取 Astra 接口。切换兵器或装束时复核道馆的实绘批次，变更远近景时复验阵前与烬关的持械与空手状态。
+
+[引火](elements/candidate/index.html) 单独锁定 Astra 0.37.0。恢复本机忍者和《阵前》战斗素材后，可[进入《剑术道馆》一对一切磋](elements/candidate/kenjutsu.html)。Enter 开战，Tab 在肩后和俯视间切换。本机恢复忍者素材后可进入[忍术演武](elements/candidate/index.html#ninja)按 1 到 4 试招。点击「特效工坊」试放火球、冰锥和忍术，或用「演示携火」检查地表反应。构建、回归和本机输入见[操作说明](elements/README.md)。下方的恢复和构建命令针对原有两个场景。
 
 ## 统一渲染版本
 

@@ -34,6 +34,64 @@ for(const id of [...Object.keys(expected),'maeda_toshiie','nobunaga']){
  assert.ok(mesh.skeleton.boneMatrices.every(Number.isFinite))
  console.log(id,a.name,mesh.geometry.attributes.position.count)
 }
+// Seven mounted templates. Ranges partition every material exactly, even
+// where a single atlas covers a whole person. Check actual assembled geometry.
+const tailors=['nobunaga','maeda_toshiie','shibata','mitsuhide','yoshimoto','ieyasu','hideyoshi']
+const stand=field.clips.stand.data.subarray(0,392)
+function costume(id,clothes){
+ fig[0]({id,hp:1,equipment:{melee:'katana',clothes}},{x:0,y:0,yaw:0,pose:stand},false)
+ const active=scene.children.filter(c=>c.visible)
+ assert.equal(active.length,1)
+ const mesh=active[0].children.find(m=>m.isSkinnedMesh)
+ assert.ok(mesh.skeleton.boneMatrices.every(Number.isFinite))
+ return mesh
+}
+const size=pieces=>pieces?.reduce((n,r)=>n+r[2],0)??0
+let pieces=0,swaps=0
+for(const id of tailors){
+ const source=sources[id],slots=source.pieces
+ for(const slot of ['body','torso','arms','legs','feet'])assert.ok(size(slots[slot])>0)
+ const original=costume(id),base=original.geometry
+ pieces+=Object.keys(slots).length-1
+ for(const [i,group] of base.groups.entries()){
+  let cursor=0
+  for(const [,start,count] of Object.values(slots).flat().filter(r=>r[0]===i).sort((a,b)=>a[1]-b[1])){
+   assert.equal(start,cursor)
+   assert.equal(count%3,0)
+   cursor+=count
+  }
+  assert.equal(cursor,group.count)
+ }
+ for(const donor of tailors){
+  if(donor===id)continue
+  const other=sources[donor]
+  for(const [slot,ranges] of Object.entries(other.pieces)){
+   if(slot==='body')continue
+   const mesh=costume(id,{[slot]:other.name}),geom=mesh.geometry
+   assert.equal(geom.index.count,base.index.count-size(slots[slot])+size(ranges))
+   for(const [index] of slots.body)assert.ok(mesh.material.includes(original.material[index]))
+   assert.ok(geom.attributes.skinWeight.count>0)
+   assert.equal(geom.attributes.skinWeight.count,geom.attributes.position.count)
+   assert.ok(Number.isFinite(mesh.parent.position.y))
+   swaps++
+  }
+ }
+ for(const slot of ['head','back'])if(slots[slot]){
+  assert.equal(costume(id,{[slot]:null}).geometry.index.count,base.index.count-size(slots[slot]))
+ }
+ assert.equal(costume(id).geometry.index.count,base.index.count)
+ assert.throws(()=>costume(id,{body:'0858'}),/Unknown garment/)
+ assert.throws(()=>costume(id,{feet:null}),/Missing garment/)
+}
+console.log('JP56 garments',pieces,'single swaps',swaps)
+// The same roster position can also change its kit without changing skin.
+for(const melee of ['katana',null,'katana']){
+ const pose=field.clips.stand.data.subarray(0,392)
+ fig[0]({id:'nobunaga',hp:1,equipment:{melee}},{x:0,y:0,yaw:0,pose},false)
+ const active=scene.children.filter(s=>s.visible)
+ assert.equal(active.length,1)
+ assert.equal(active[0].children.filter(c=>!c.isSkinnedMesh&&c.visible).length,melee?1:0)
+}
 fig[0](null)
 assert.ok(!scene.children.some(s=>s.visible))
 

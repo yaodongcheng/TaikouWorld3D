@@ -10,9 +10,9 @@ import numpy as np
 from PIL import Image
 
 
-def tokichiro(bind, *, articulated=False, field_pack=None):
+def tokichiro(bind, *, articulated=False, field_pack=None, model=None):
     default = r'D:\BrainMaker\仁王资产解包分析\export\nioh2\tokichiro\tokichiro_default_skin.glb'
-    raw = Path(os.getenv('TAIKOU_TOKICHIRO', default)).read_bytes()
+    raw = Path(os.getenv('TAIKOU_TOKICHIRO', model or default)).read_bytes()
     if hashlib.sha256(raw).hexdigest() != '32e8c10b6dac401d9dc5ec9bf2d86f48e67716a84e4c4c93e23d12c68894a2b3':
         raise ValueError('Expected the verified 1996 default skin')
     g, view, array = actor_buffers(raw)
@@ -49,7 +49,8 @@ def tokichiro(bind, *, articulated=False, field_pack=None):
                 layer.putalpha(255)
             atlas.paste(layer.resize((w,w),Image.Resampling.LANCZOS),(x,y))
     vertices, indices, offset = [], [], 0
-    for m in g['meshes']:
+    cuts = []
+    for number,m in enumerate(g['meshes']):
         prim = m['primitives'][0]
         material = prim['material']
         if material not in slots:
@@ -91,6 +92,7 @@ def tokichiro(bind, *, articulated=False, field_pack=None):
         _,pick,inverse = np.unique(cells,axis=0,return_index=True,return_inverse=True)
         tris = inverse.reshape(-1)[array(prim['indices']).reshape(-1,3)]
         tris = tris[(tris[:,0]!=tris[:,1])&(tris[:,1]!=tris[:,2])&(tris[:,2]!=tris[:,0])]
+        cuts.append((number,tris.size))
         indices.append(tris+offset)
         offset += len(pick)
         if field_pack:
@@ -112,8 +114,10 @@ def tokichiro(bind, *, articulated=False, field_pack=None):
     print('Career Tokichiro 1996:', offset, 'vertices,', sum(map(len,indices)), 'triangles')
     if field_pack:
         body = field_pack('a01_1996',np.vstack(vertices),{0:np.vstack(indices).ravel()},
-                          {0:'data:image/webp;base64,'+enc(tex.getvalue())})
+                          {0:'data:image/webp;base64,'+enc(tex.getvalue())},{0:cuts})
         return dict(body,alpha=.38)
-    return dict(model='a01_1996',color='data:image/webp;base64,'+enc(tex.getvalue()),
+    from owari_cast import garment_ranges, HEAD_FIT
+    pieces = garment_ranges('a01_1996',{0:cuts},{0:sum(v.size for v in indices)})
+    return dict(model='a01_1996',pieces=pieces,headFit=HEAD_FIT['a01_1996'],color='data:image/webp;base64,'+enc(tex.getvalue()),
                 mesh=dict(packed=enc(np.concatenate(vertices)),indices=enc(np.concatenate(indices).astype('<u2'))))
 

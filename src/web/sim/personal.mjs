@@ -1,3 +1,4 @@
+import {fieldEquipment} from '../../combat/armory.mjs'
 import {fighter,melee} from '../../combat/melee.mjs'
 import {commitWounds} from './battle.mjs'
 // Only stable personal state crosses the scene boundary. No target handles,
@@ -5,11 +6,12 @@ import {commitWounds} from './battle.mjs'
 export function checkLoadout(s){
   if(s!==undefined&&(!s||![2000,3000,4000].includes(s.stance)||!Number.isInteger(s.medicine)||
      s.medicine<0||s.medicine>3||!Number.isFinite(s.stamina)||s.stamina<0||s.stamina>100||
-     !Number.isInteger(s.hp)||s.hp<0||s.hp>8||s.weapon!=='katana'||
+     !Number.isInteger(s.hp)||s.hp<0||s.hp>8||s.weapon!=='katana'||fieldEquipment(s).melee!==s.weapon||
      s.max!=null&&(!Number.isInteger(s.max)||s.max<s.hp||s.max>8||s.max<=0)))throw Error('亲战状态损坏')
 }
-export function bodyState({hp,max,medicine,stamina,stance}){
-  const state={hp,max,medicine,stamina,stance,weapon:'katana'}
+export function bodyState(a){
+  const {hp,max,medicine,stamina,stance}=a,equipment=fieldEquipment(a)
+  const state={hp,max,medicine,stamina,stance,weapon:equipment.melee,equipment}
   checkLoadout(state)
   return state
 }
@@ -17,13 +19,14 @@ export function leader(w,y=-5){
   const id=w.control,actor=fighter(id,1,0,y,8)
   const state=w.people[id].personal
   checkLoadout(state)
+  actor.equipment=fieldEquipment(state)
   if(state)for(const key of ['hp','medicine','stamina','stance'])actor[key]=state[key]
   return actor
 }
 export function stow(w,a){
   if(a.id!==w.control)throw Error('亲战身份已变')
-  const {hp,medicine,stamina,stance}=a
-  const state={hp,medicine,stamina,stance,weapon:'katana'}
+  const {hp,medicine,stamina,stance}=a,equipment=fieldEquipment(a)
+  const state={hp,medicine,stamina,stance,weapon:equipment.melee,equipment}
   checkLoadout(state)
   w.people[a.id].personal=state
 }
@@ -40,6 +43,7 @@ export function deploy(w){
     fighter(enemy[0],-1,0,6,4),fighter(enemy[1],-1,-3,7.5,3),fighter(enemy[2],-1,3,7.5,3)]
   for(const a of actors.slice(1)){
     const previous=w.people[a.id].personal
+    a.equipment=fieldEquipment(previous)
     if(previous){
       checkLoadout(previous)
       for(const key of ['hp','medicine','stamina','stance'])a[key]=previous[key]
@@ -75,7 +79,7 @@ export function settle(ctx,f){
   if(!f.outcome||!b||b.round!==f.round||u.battle!==b.id||b.personal?.[u.id])throw Error('现场已变')
   if(f.actors.length!==f.roster.length||new Set(f.roster).size!==f.roster.length||
     f.actors.some((a,i)=>a.id!==f.roster[i]||!w.people[a.id]||w.people[a.id].wound))throw Error('现场名册冲突')
-  for(const a of f.actors)checkLoadout({...a,weapon:'katana'})
+  for(const a of f.actors)bodyState(a)
   const losses=commitWounds(w,b,f.actors.filter(a=>!a.hp).map(a=>a.id))
   stow(w,f.actors[0])
   for(const a of f.actors.slice(1))w.people[a.id].personal=bodyState(a)

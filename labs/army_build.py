@@ -20,6 +20,7 @@ def render_imports():
     three=subprocess.check_output(['node','--input-type=module','-e',
         "import {imports} from '../three.mjs';process.stdout.write(JSON.stringify({imports}))"],encoding='utf8')
     bindings=json.loads(three)
+    bindings['imports']['@astra/engine/assembly']=url(engine('assembly'))
     bindings['imports']['@astra/engine/animation']=url(engine('animation'))
     bindings['imports']['@shared/character-render']=url(Path('../../src/web/shared/character-render.mjs'))
     return bindings

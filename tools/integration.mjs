@@ -68,6 +68,7 @@ export function inventory(){
 // The screen number is the page in the approved-direction Kiyosu review.
 // Only the source and the design decisions travel with the offline checkout.
 export const characterAPIs={
+  assembly:['compileAssembly'],
   wind:['createWindField'],
   cloth:['createCloth','clothGrid'],
   controls:['createViewRig'],
@@ -77,6 +78,7 @@ export const characterAPIs={
   input:['createGamepadReader','createCommandBuffer','radialStick','triggerPressed']
 }
 export const gameAPIs={
+  assembly:['fieldEquipment','fittedModel','characterWardrobe','skinnedCharacter','infantryLoadouts'],
   wind:[],cloth:[],focus:[],timeline:[],
   controls:['placeCharacterCamera','fieldSight','viewClearance','rig.move','rig.look','rig.step'],
   animation:['characterMotion','characterAudio','characterGrip','characterOverlay','checkCharacterClips','battlePresentation','characterPose','bindInfantry','bakeInfantry','poseTexture','decodeSheet'],
@@ -132,7 +134,7 @@ export function printUI(index,q=''){
   return hits.length
 }
 export function print3C(data,query=''){
-  const labels={wind:'风场 遮风 阵风',cloth:'布料 袖子 衣装',controls:'相机 镜头 跟随 俯视 遮挡',animation:'角色 动画 动作 骨骼 姿势 IK',focus:'注视 头颈跟踪',timeline:'动作通知 音轨',input:'输入 角色控制 手柄 焦点'}
+  const labels={assembly:'角色 装配 换装 装备 分件 挂点',wind:'风场 遮风 阵风',cloth:'布料 袖子 衣装',controls:'相机 镜头 跟随 俯视 遮挡',animation:'角色 动画 动作 骨骼 姿势 IK',focus:'注视 头颈跟踪',timeline:'动作通知 音轨',input:'输入 角色控制 手柄 焦点'}
   for(const [area,apis] of Object.entries(characterAPIs)){
     const names=[...apis,...gameAPIs[area]]
     const heading=labels[area]+' · @astra/engine/'+area

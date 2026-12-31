@@ -1,5 +1,27 @@
 // Pose samples keep the exporter's 56-bone order. The planar root goes through
 // the arena's collision solver exactly once. Preview poses stay in place.
+// Save ids, never mutable mesh handles. The legacy field record only had
+// weapon. A stored empty slot means unarmed, even when upgrading an old save.
+export function fieldEquipment(person,defaults={melee:'katana',ranged:null}){
+  const saved=person?.equipment
+  const melee=saved?saved.melee:person?.weapon??defaults.melee
+  const ranged=saved?saved.ranged:defaults.ranged
+  if(melee!=null&&melee!=='katana'||ranged!=null&&ranged!=='bow')
+    throw Error('Unsupported field equipment')
+  const kit={melee:melee??null,ranged:ranged??null}
+  if(saved?.clothes!=null){
+    const clothes=saved.clothes
+    if(typeof clothes!=='object'||Array.isArray(clothes))throw Error('Invalid clothing')
+    for(const [slot,id] of Object.entries(clothes)){
+      if(!['head','torso','back','arms','legs','feet'].includes(slot)||
+         !(typeof id==='string'&&id.length||id===null&&['head','back'].includes(slot)))
+        throw Error('Invalid clothing slot '+slot)
+    }
+    kit.clothes=Object.freeze({...clothes})
+  }
+  return kit
+}
+
 export const labels={katana:'刀',dual:'双刀',yari:'枪',kama:'锁镰',axe:'斧',odachi:'大太刀',tonfa:'旋棍',
   unarmed:'徒手候选',archery:'远程 · 共用',shoot:'远程 · 专用',common:'共用动作',hit:'受击与状态',
   sword:'刀兵 甲',sword_b:'刀兵 乙',sword_c:'刀兵 丙',spear:'枪兵 甲',spear_b:'枪兵 乙',dual_npc:'双刀兵',bow:'弓兵',ranged:'射手'}

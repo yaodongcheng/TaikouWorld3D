@@ -1,6 +1,7 @@
 // Kiyosu, Owari, Eiroku 3. A map-scale interpretation, not a surveyed plan.
 // The manor faces south. The market faces north, so local +X there is west.
 // Keep the two silhouettes, lots and building projects independent.
+import {characterWardrobe as townWardrobe} from '@shared/character-render'
 function kiyosu(site,{tier,infill},{at,box,quad,tri,spar,roof,pine,grove,plant}){
   const far=site.distant,wood=0x996842,oak=0x684330,ink=0x322524,
     lime=0xeee2c6,slate=0x434650,ash=0x827565,grass=0x858342
@@ -107,15 +108,19 @@ function kiyosu(site,{tier,infill},{at,box,quad,tri,spar,roof,pine,grove,plant})
     })
   }
   // Small silhouettes for the scale of the shops and sentry posts.
+  const dress=townWardrobe({body:{walker:[cloth]},head:{helmet:[ink],hat:[0xd1a364]},melee:{yari:[wood]}},
+    {rig:'miniature',sockets:{}})
+  const sentry=dress({body:'walker',head:'helmet',melee:'yari'}),resident=dress({body:'walker',head:'hat'})
   function figure(x,y,z,dye,guard=false){
     if(far)return
+    const {body,head,melee}=(guard?sentry:resident).bySlot
     for(const s of [-1,1])box(x+.41*s,y,z,.57,.62,1.71,ink)
-    box(x,y,z+1.39,1.23,1.12,1.33,dye,cloth,.25)
-    box(x,y,z+2.74,1.72,1.08,1.37,dye,cloth)
+    box(x,y,z+1.39,1.23,1.12,1.33,dye,body[0],.25)
+    box(x,y,z+2.74,1.72,1.08,1.37,dye,body[0])
     box(x,y,z+2.53,1.65,1.18,.29,oak,timber)
     box(x,y,z+4.11,.85,.95,.97,0xae7245)
-    spar([x,y,z+4.95],[x,y,z+5.72],1.39,.26,guard?ink:0xd1a364)
-    if(guard)box(x+1.12,y+.2,z,.21,.21,8.25,wood,timber)
+    spar([x,y,z+4.95],[x,y,z+5.72],1.39,.26,head[0])
+    if(melee)box(x+1.12,y+.2,z,.21,.21,8.25,melee[0],timber)
   }
   // Clusters use the existing cutout and cast the same shadow as the trunk.
   function landmark(x,y,z,willow){

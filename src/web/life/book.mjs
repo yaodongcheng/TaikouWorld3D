@@ -32,6 +32,14 @@ export function firstVolume(book,bookmark,chapter,begin){
       for(const v of [name,'织田家',rank,'清洲城']){
         const span=document.createElement('span');span.textContent=v;b.append(span)
       }
+      const portrait=chapter.portraits?.[id]
+      if(portrait?.names.includes(name)){
+        b.dataset.character=portrait.id
+        const face=document.createElement('i')
+        face.setAttribute('aria-hidden','true')
+        face.style.backgroundImage='url("'+portrait.url+'")'
+        b.firstElementChild.prepend(face)
+      }
       b.className='row'+(selected===i?' current':'')
       b.onpointerenter=()=>{selected=i;root.querySelectorAll('.row').forEach((row,j)=>row.classList.toggle('current',i===j))}
     })

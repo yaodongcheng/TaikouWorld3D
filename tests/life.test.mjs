@@ -537,3 +537,34 @@ test('动作图收势按固定时钟结束，拔刀、举弓和闪避打断不�
     }
   }
 })
+
+test('角色分别携带刀弓，旧档升级、换人和存读保留明确空槽',()=>{
+  const game=experience(survey)
+  summon(game)
+  const save=game.save()
+  delete save.town.people.hideyoshi.equipment
+  const restored=experience(survey,save)
+  assert.deepEqual(restored.player.equipment,{melee:'katana',ranged:'bow'})
+  restored.player.equipment.clothes={torso:'a01_1936',head:null}
+  restored.player.equipment.ranged=null
+  assert.equal(restored.area.people.nene.equipment.melee,null)
+  assert.ok(restored.switchTo('mori_shinsuke'))
+  assert.equal(restored.player.equipment.ranged,'bow')
+  const next=restored.save()
+  assert.equal(JSON.parse(next.world).people.hideyoshi.equipment.ranged,null)
+  const resume=experience(survey,next)
+  assert.ok(resume.switchTo('hideyoshi'))
+  assert.deepEqual(JSON.parse(next.world).people.hideyoshi.equipment.clothes,{torso:'a01_1936',head:null})
+  assert.deepEqual(resume.player.equipment.clothes,{torso:'a01_1936',head:null})
+  assert.equal(resume.player.equipment.ranged,null)
+})
+test('无刀不能拔刀或格挡，无弓不能开弓',()=>{
+  const {p,advance,press}=field()
+  p.equipment={melee:null,ranged:null}
+  press('down');press('aim')
+  const state=advance(40,{guard:true})
+  assert.equal(state.armed,false)
+  assert.equal(state.aim,false)
+  assert.equal(state.cut,0)
+  assert.equal(state.guard,false)
+})

@@ -31,9 +31,27 @@ with tempfile.TemporaryDirectory(prefix='elements-',ignore_cleanup_errors=True) 
         entry='kama' if kama_review else 'kenjutsu' if '--duel' in sys.argv else 'raid' if '--raid' in sys.argv else 'index'
         classic=entry=='kenjutsu' and '--classic' in sys.argv
         url=Path(f'candidate/{entry}.html').resolve().as_uri()
+        if '--assembly' in sys.argv:url=Path('candidate/combat-study.html').resolve().as_uri()
         if classic:url=Path('candidate/kenjutsu-classic.html').resolve().as_uri()
         call('Page.navigate',url=url)
         def until(condition,timeout=20):return wait_for_dom(js,condition,timeout)
+        if '--assembly' in sys.argv:
+            until("document.querySelector('output')?.textContent.includes('/')")
+            js("""import('three').then(T=>{
+                T.Scene.prototype.onBeforeRender=function(){
+                    window.blades=[]
+                    this.traverseVisible(o=>{if(o.name.includes('Sword'))blades.push(o.name)})
+                }
+            })""")
+            for kind,expected in [('1H',['1H_Sword']),('Dualwield',['1H_Sword','1H_Sword_Offhand']),('2H',['2H_Sword'])]:
+                js("""(()=>{const el=document.querySelector('#clip')
+                    el.value=[...el.options].find(o=>o.value.startsWith('%s_')).value
+                    el.dispatchEvent(new Event('change'))
+                })()"""%kind)
+                until("window.blades && JSON.stringify(blades.sort())==="+json.dumps(json.dumps(expected,separators=(',',':'))))
+                print(kind,js('blades'))
+            call('Browser.close')
+            sys.exit(0)
         if kama_review:
             from kama_review import record
             record(call,js,until,Path(tmp),'--kama-moves' in sys.argv)
@@ -384,6 +402,45 @@ with tempfile.TemporaryDirectory(prefix='elements-',ignore_cleanup_errors=True) 
             frames(14)
             shot('camp')
             state("txt('#talk').includes('师范') && txt('.ability').includes('居合')")
+            if '--armor' in sys.argv:
+                js("""import('three').then(T=>{
+                  T.Scene.prototype.onBeforeRender=function(renderer,scene,camera){
+                    if(!camera.isPerspectiveCamera||camera.position.y<0)return
+                    const parts=this.children.filter(m=>m.geometry?.name?.startsWith('armor/'))
+                    if(parts.length!==5)return
+                    window.plates=parts.filter(m=>m.geometry.instanceCount).map(m=>{
+                      const g=m.geometry
+                      return [g.name,g.instanceCount,g.index.count,...Array.from(g.attributes.motion.array.slice(0,4))]
+                    })
+                  }
+                })""")
+                frames(6)
+                assert js('plates.length')==0
+                for phase in ['heavy','light']:
+                    pad(9)
+                    for zone in range(5):
+                        for _ in range(7):
+                            if js(f"!!ui('[data-act=zone{zone}].focus')"):break
+                            pad(13)
+                        state(f"ui('[data-act=zone{zone}].focus')")
+                        pad(0)
+                        state("ui('.choice.focus')")
+                        pad(0)
+                    shot(phase+'-menu')
+                    pad(1)
+                    frames(15)
+                    plates=js('plates')
+                    print(phase,plates,flush=True)
+                    saved=js("JSON.parse(localStorage.getItem('taikou3d.kenjutsu.loadout.v1')).loadout.worn")
+                    if phase=='heavy':
+                        assert saved==[17,21,19,23,25],saved
+                        assert sorted(p[0] for p in plates)==['armor/'+str(i) for i in sorted(saved)]
+                        assert all(p[1]==1 and p[2]>0 and p[3:]==plates[0][3:] for p in plates)
+                    else:
+                        assert saved==[16,20,18,22,24] and not plates,(saved,plates)
+                    shot(phase+'-kit')
+                call('Browser.close')
+                sys.exit(0)
             if '--smooth' in sys.argv:
                 # Inspect the real draw instances without exposing game state in the candidate.
                 js("""import('three').then(T=>{

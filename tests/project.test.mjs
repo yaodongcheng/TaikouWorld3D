@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
 import {execFileSync} from 'node:child_process'
 import {checkAdapter,checkCatalog,checkSource,combatRows,checkRenderBoundary} from '../tools/project.mjs'
 import {buildIndex,checkScreens,select,scanReuse} from '../tools/integration.mjs'
@@ -8,7 +9,7 @@ import {auditDevices} from '../tools/audit-input.mjs'
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8')
 const cli=(...args)=>execFileSync(process.execPath,['tools/project.mjs',...args],{encoding:'utf8'})
-test('主工程与三个实验场独立锁定同一个离线 Astra 动画包',async()=>{
+test('主工程与三个实验场独立锁定同一个离线 Astra 动画与装配包',async()=>{
   const {createHash}=await import('node:crypto')
   const version=JSON.parse(read('package-lock.json')).packages['node_modules/@astra/engine'].version
   const archive='vendor/astra-engine-'+version+'.tgz'
@@ -23,6 +24,16 @@ test('主工程与三个实验场独立锁定同一个离线 Astra 动画包',as
     assert.equal(dep.resolved,pkg.dependencies[id],dir)
     assert.equal(dep.integrity,reference,dir)
     assert.equal(digest(dir),reference,dir)
+    // A fresh offline checkout installs only the root. Verify every archive
+    // and also check each installed lab for stale runtime files.
+    const tarball=fileURLToPath(new URL('../'+dir+archive,import.meta.url))
+    for(const file of ['animation','assembly']){
+      const path='node_modules/@astra/engine/src/'+file+'.js'
+      const source=execFileSync('tar',['-xOf',tarball,'package/src/'+file+'.js'],{encoding:'utf8'})
+      assert.equal(source,read(path),dir+archive+' '+file)
+      if(existsSync(new URL('../'+dir+'node_modules/',import.meta.url)))
+        assert.equal(read(dir+path),source,dir+path)
+    }
   }
 })
 

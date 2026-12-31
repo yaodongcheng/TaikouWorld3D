@@ -221,7 +221,7 @@ function injected(file,name,owner,files,source){
   const build=source(dir+'/build.py').replace(/^\s*#.*$/gm,'')
   const parts=build.match(/^files='([^']+)'/m)?.[1].split(' ')||[]
   if(!parts.includes(posix.basename(file,'.js')))return false
-  if(['characterBatch','bakeInfantry'].includes(name)||owner==='@astra/engine/animation'){
+  if(['characterBatch','bakeInfantry','infantryLoadouts','characterWardrobe'].includes(name)||owner==='@astra/engine/animation'){
     const actors=dir+(dir==='labs/front'?'/actors.js':'/cast.js')
     return parts.includes(posix.basename(actors,'.js'))&&supplied(actors)
   }

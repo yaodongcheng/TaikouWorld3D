@@ -1,12 +1,11 @@
 import * as T from 'three'
 import {createViewRig} from '@astra/engine/controls'
-import {createPoseWriter} from '@astra/engine/animation'
 import {createFocusTracker} from '@astra/engine/focus'
-import {decodeSheet as decode} from '../shared/character-render.mjs'
+import {skinnedCharacter,decodeSheet as decode} from '../shared/character-render.mjs'
 import {placeCharacterCamera,shoulderCamera} from '../shared/character-control.mjs'
 import {districtWind} from './breeze.mjs'
 import {fitSleeves} from './sleeves.mjs'
-import {model} from '../sim/actors.mjs'
+import {model,fittedModel} from '../sim/actors.mjs'
 import {characterPose,characterOverlay,checkCharacterClips} from '../../combat/character-pose.mjs'
 import {characterAudio} from '../../combat/character-audio.mjs'
 import {characterLayers,characterClips} from '../../combat/character-motion.mjs'
@@ -59,7 +58,7 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
   const audio=characterAudio(pack.audio,play)
   const {hero,clips,parents}=pack,bind=decode(pack.bind)
   const meshes=new Map()
-  const traveller={rows:unpackTokichiro(hero.mesh),stride:24,alpha:.38,
+  const traveller={name:hero.model,pieces:hero.pieces,headFit:hero.headFit,rows:unpackTokichiro(hero.mesh),stride:24,alpha:.38,
     groups:[{map:hero.color,faces:Uint32Array.from(decode(hero.mesh.indices,Uint16Array))}]}
   for(const clip of Object.values(clips))clip.data=decode(clip.data)
   checkCharacterClips(clips,parents)
@@ -73,24 +72,37 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
     const source=id==='hero'?traveller:pack.people[id]??pack[id]
     skins[id]=await model(source,texture)
   }))
+  const dress=gear.wardrobe(skins)
+  const skinOf=a=>Object.hasOwn(pack.people,a.id)?a.id:a.model
   function create(a){
     // Rebind by person even for saves that still carry a generic costume id.
-    const skin=Object.hasOwn(pack.people,a.id)?a.id:a.model
-    const {geom,materials,floor}=skins[skin]
-    const mesh=new T.SkinnedMesh(geom,materials),rig=new T.Skeleton(parents.map(()=>new T.Bone()))
-    mesh.bind(rig,new T.Matrix4());mesh.bindMode=T.DetachedBindMode
-    mesh.frustumCulled=false;mesh.receiveShadow=mesh.castShadow=true
-    if(a.model==='0868')mesh.scale.setScalar(1/1.08)
-    const sleeves=fitSleeves(mesh,skin,breeze.wind,true)
+    const skin=skinOf(a)
+    let suit=dress({...a.equipment,body:skin})
+    let body=fittedModel(suit)
+    const {mesh,rig,writer}=skinnedCharacter(T,parents,bind,body)
+    if(skin==='0868')mesh.scale.setScalar(1/1.08)
+    const cloth=()=>fitSleeves(mesh,suit.bySlot.torso?
+      suit.bySlot.torso[0].skin.name==='a01_1996'?'hero':null:skin,breeze.wind,true)
+    let sleeves=cloth()
     let fresh=true
     scene.add(mesh)
-    rig.update=()=>{if(rig.boneTexture)rig.boneTexture.needsUpdate=true}
-    const writer=createPoseWriter(parents,bind)
     const animate=characterPose(clips,a.x*.23+12)
     const overlay=characterOverlay(parents),focus=createFocusTracker({eyes:[0,0],head:[.83,.38]})
     let lastOwner=null,tracking=false
     let phase=a.x*.23+12,x=a.x,y=a.y,yaw=a.heading
     return (dt,visible,speaking,controlled,pitch,request,listener)=>{
+      if(suit.selection.clothes!==a.equipment.clothes){
+        const next=dress({...a.equipment,body:skin}),replacement=fittedModel(next)
+        if(mesh.geometry!==body.geom)mesh.geometry.dispose()
+        if(suit.changedClothes)body.geom.dispose()
+        suit=next
+        body=replacement
+        mesh.geometry=body.geom
+        mesh.material=body.materials
+        sleeves=cloth()
+        fresh=true
+      }else if(suit.selection.melee!==a.equipment.melee||suit.selection.ranged!==a.equipment.ranged)
+        suit=dress({...a.equipment,body:skin})
       mesh.visible=visible
       if(!visible){audio.reset(a);preview.delete(a.id);fresh=true;x=a.x;y=a.y;return}
       const step=Math.hypot(a.x-x,a.y-y)
@@ -100,13 +112,13 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
       phase+=dt
       const view=animate(dt,step,controlled?control:null,pitch)
       audio.stride(a,step>.75?null:view.stride)
-      if(view.controlled)gear.attach(mesh,writer,view)
+      if(view.controlled)gear.attach(mesh,writer,view,suit)
       else{
         if(controlled)gear.hide()
         writer.write(rig.boneMatrices,0,view.pose)
       }
       const lift=view.state.lift??0
-      mesh.position.set(a.x,groundAt(a)+floor(rig.boneMatrices)+lift,-a.y)
+      mesh.position.set(a.x,groundAt(a)+body.floor(rig.boneMatrices)+lift,-a.y)
       mesh.rotation.y=yaw
       mesh.rotation.x=speaking?.012*Math.sin(phase*5):0
       const {base,weapon,recovery}=view.state.motion
@@ -140,7 +152,8 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
           if(detail)writer.write(rig.boneMatrices,0,view.pose)
         }
       }
-      states.set(a.id,{controlled:view.controlled,...view.state.motion,overlay:detail,
+      gear.atRest(mesh,writer,suit,controlled)
+      states.set(a.id,{equipment:suit.selection,controlled:view.controlled,...view.state.motion,overlay:detail,
         origin:mesh.position.toArray(),yaw,scale:mesh.scale.x})
       sleeves?.(dt,fresh||step>.65)
       fresh=false
@@ -156,7 +169,16 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
     }
     for(const id of preview.keys())if(!states.has(id))preview.delete(id)
   }
-  // Existing local inspector only. No gameplay, input, camera or save writes.
+  // Local inspector only. Resolve all parts before touching the person.
+  draw.outfit=(a,selection)=>{
+    const body=skinOf(a)
+    if(!skins[body]?.pieces)return false
+    const clothes=selection===null?undefined:Object.freeze({...a.equipment.clothes,...selection})
+    try{dress({...a.equipment,body,clothes})}catch{return false}
+    if(clothes)a.equipment.clothes=clothes
+    else delete a.equipment.clothes
+    return true
+  }
   draw.preview=(id,request)=>{
     if(request==null)return preview.delete(id)
     if(!states.has(id))return false
@@ -366,7 +388,7 @@ export async function townScene(canvas,{craft,ground,actors},play){
     shoulderView.look(y)
     rig.look(x*.48,0)
   }
-  return {breeze,bearing,district,control,gear,inspectAnimation:draw.inspect,previewPose:draw.preview,move:(x,y)=>rig.move(x,y),look,zoom:k=>rig.zoom(k),
+  return {breeze,bearing,district,control,gear,inspectAnimation:draw.inspect,previewPose:draw.preview,outfit:draw.outfit,move:(x,y)=>rig.move(x,y),look,zoom:k=>rig.zoom(k),
     get heading(){return Math.PI/2+rig.yaw},
     get returning(){return shoulderView.weight>0&&!control.aiming},
     shot:()=>({eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),fov:camera.fov,weight:shoulderView.weight}),

@@ -139,3 +139,39 @@ test('mixed dojo sheets preserve the PNG slot, bone palette size and source deco
   assert.equal(poseTexture(T,[],10).width,58*4)
   assert.deepEqual([...decodeSheet('AQI=',Uint8Array)],[1,2])
 })
+
+import {characterWardrobe,infantryLoadouts,skinnedCharacter} from '../src/web/shared/character-render.mjs'
+
+test('装配沿用分件引用，换装、遮蔽、手持互斥和不同骨架隔离',()=>{
+  const skin={},blade={},cap={},hair={},bow={}
+  const dress=characterWardrobe({
+    body:{actor:[skin]},head:{helmet:{parts:[cap],hide:['hair'],mask:4}},hair:{bun:[hair]},
+    melee:{katana:{parts:[blade],uses:['left','right']}},
+    ranged:{bow:[bow]},tool:{torch:{parts:[{}],uses:['left']}}
+  })
+  const a=dress({body:'actor',head:'helmet',hair:'bun',melee:'katana',ranged:'bow'})
+  assert.equal(a.bySlot.hair,undefined)
+  assert.equal(a.mask,4)
+  assert.equal(a.bySlot.body[0],skin)
+  assert.equal(a.bySlot.melee[0],blade)
+  assert.equal(a.bySlot.ranged[0],bow)
+  const b=a.change({head:null,melee:null,tool:'torch'})
+  assert.equal(b.bySlot.hair[0],hair)
+  assert.deepEqual(dress(JSON.parse(JSON.stringify(b.selection))).selection,b.selection)
+  assert.throws(()=>a.change({tool:'torch'}),/occupied/)
+  assert.throws(()=>a.change({melee:'bow'}),/invalid/)
+  assert.throws(()=>characterWardrobe({body:{wrong:{parts:[skin],rig:'other'}}}),/rig mismatch/)
+  assert.throws(()=>skinnedCharacter({},Array(68)),/JP56/)
+})
+test('整军各档复用同一套兵器。徒手、双持、骑射不能污染原批次',()=>{
+  const near={},far={},bow={},right={},left={}
+  const {foot}=infantryLoadouts({foot:[[near],[far]]},{dual:[right,left],bow:[bow]})
+  assert.equal(foot.dual[0][0],near)
+  assert.equal(foot.dual[1][0],far)
+  for(const level of [0,1]){
+    assert.equal(foot.dual[level][1],right)
+    assert.equal(foot.dual[level][2],left)
+    assert.equal(foot.bow[level][1],bow)
+    assert.equal(foot.empty[level].length,1)
+  }
+})

@@ -123,7 +123,7 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
     if pkg['version'] != lock['packages']['node_modules/@astra/engine']['version']:
         raise ValueError('Unexpected engine version')
     imports = {pkg['name'] + key[1:]: uri('text/javascript', (engine/path).read_bytes())
-               for key, path in pkg['exports'].items() if key in ('./core', './input', './webgl', './navigation', './animation',
+               for key, path in pkg['exports'].items() if key in ('./core', './input', './webgl', './navigation', './assembly', './animation',
                                                                   './motion', './terrain', './environment', './water', './resources',
                                                                   './simulation', './geometry', './timeline')}
     imports['@shared/character-control'] = uri('text/javascript',(web.parent/'shared/character-control.mjs').read_bytes())

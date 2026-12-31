@@ -77,6 +77,10 @@ const variant=[batch(geos[1],false,true),...D.alternate.map(m=>batch([dec(m.data
 
 
 
+const soldierArms=['katana','yari','bow','yari','gun']
+const uniformsByRole=infantryLoadouts({
+ regular:troops.map(b=>[b]),alternate:variant.map(b=>[b])
+},{katana:[weapons[0]],yari:[weapons[1]],bow:[weapons[2]],gun:[weapons[4]]})
 // Small, irregular clusters leave gaps for the light to pass through.
 function sprig(x,y,z,w,h,c,b){
  const theta=rand()*pi,dx=w*Math.sin(theta),dz=w*Math.cos(theta)
@@ -1029,7 +1033,8 @@ function draw(focus){const radius=5;moveWorks()
   put(shadows,x+.05,a.y+.023,z+.08,mount?.89:.64,1,mount?1.62:.55+flat*.69,yaw)
   if(dead&&mount)put(shadows,model.x,.022,model.z,.56,1,1.02,yaw)
   if(!mode){
-   heroPose(a);heroes[team].push(a,0,team,team,0);arms.push(a,0,team,team,0);stats[0]++
+   for(const b of eliteGear[team].katana[0])b.push(a,0,team,team,0)
+   stats[0]++
   }else{
    const pixels=focal/a.viewDepth*.67
    let level=animationLOD(pixels,limits,a.lod,.058)
@@ -1039,9 +1044,9 @@ function draw(focus){const radius=5;moveWorks()
    const previous=prev?samplePoseRows(displayRows,clips[leaf(prev.state)],prev.time*60).row:null
    const {row,next,weight:w}=samplePoseRows(displayRows,clips[a.clip],a.anim.time*60,{
     stride:level===troops.length-1&&!a.anim.ended?4:1,interpolate:level<2,previous,weight:a.anim.weight})
-   const group=a.id%3===1?variant[level]:troops[level]
-   group.push(model,y,row,next,w,mount&&(!dead||age<.4))
-   if((!dead||age<.46)&&a.phaseName!=='climb')weapons[mount?1:role].push(model,y,row,next,w)
+   const type=(!dead||age<.46)&&a.phaseName!=='climb'?soldierArms[role]:'empty'
+   const pieces=uniformsByRole[a.id%3===1?'alternate':'regular'][type][level]
+   for(const b of pieces)b.push(model,y,row,next,w,b===pieces[0]&&mount&&(!dead||age<.4))
    if(!dead&&mode===1&&a.range>15)backFlag(a,y)
    else if(a.range>19&&!dead&&a.id%8===0&&a.role!==3&&a.phaseName!=='climb'){
     put(poles,x-Math.sin(yaw)*.27,y+1.8,z-Math.cos(yaw)*.27,.017,1.7,.017,yaw)

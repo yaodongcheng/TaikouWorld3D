@@ -1,5 +1,5 @@
 // Offline preview. The dojo actor and cavalry keep their own rigs and poses.
-import {decodeSheet} from '@shared/character-render'
+import {characterWardrobe,decodeSheet} from '@shared/character-render'
 import {createPoseWriter,samplePose,samplePoseRows,createPosePipeline} from '@astra/engine/animation'
 
 async function mapCast(gl,needPortrait){
@@ -164,8 +164,13 @@ async function mapCast(gl,needPortrait){
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW)
     return {vao,count:indices.length}
   }
-  const oda=company&&mesh(company.oda),foot=company&&mesh(company.foot)
-  const regular=mesh(player.mesh),mount=mesh(horse),tokichiro=pack.tokichiro&&mesh(pack.tokichiro.mesh)
+  const models={regular:[mesh(player.mesh)]}
+  if(company){models.oda=[mesh(company.oda)];models.foot=[mesh(company.foot)]}
+  if(pack.tokichiro)models.tokichiro=[mesh(pack.tokichiro.mesh)]
+  const dress=characterWardrobe({body:models,mount:{horse:[mesh(horse)]}})
+  const suits=Object.fromEntries(Object.keys(models).map(body=>[body,[
+    dress({body}),dress({body,mount:'horse'})
+  ]]))
   gl.bindVertexArray(null)
   const frames=gl.createTexture()
   gl.activeTexture(gl.TEXTURE11)
@@ -184,8 +189,10 @@ async function mapCast(gl,needPortrait){
     gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_SHORT,0)
   }
   function draw(actor,vp,z,scale,sun,visibility,portrait=false){
-    const body=company&&actor.company?(actor.commander==='oda'?oda:foot):tokichiro&&document.body.dataset.traveller==='a01_1996'?tokichiro:regular
-    const riding=actor.mounted,moving=!!actor.goal
+    const skin=company&&actor.company?(actor.commander==='oda'?'oda':'foot'):
+      suits.tokichiro&&document.body.dataset.traveller==='a01_1996'?'tokichiro':'regular'
+    const suit=suits[skin][+!!actor.mounted],body=suit.bySlot.body[0]
+    const mount=suit.bySlot.mount?.[0],riding=!!mount,moving=!!actor.goal
     const walk=!riding&&moving, clip=clips[walk?30:0]
     const frame=walk?actor.phase*clip.n/(2*Math.PI):0
     samplePose(pose,clip.data,clip.n,frame,true)

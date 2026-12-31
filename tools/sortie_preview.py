@@ -9,7 +9,8 @@ from kiyosu_preview import scene_modules
 def town_assets(root):
     def read(name):
         return (root/'src/web/sortie'/name).read_text('utf8')
-    modules = scene_modules(root, ('controls', 'navigation', 'simulation','terrain','webgl','water','settlement','detail','resources'))
+    modules = scene_modules(root, ('controls','assembly','animation', 'navigation', 'simulation','terrain','webgl','water','settlement','detail','resources'))
+    modules['@shared/character-render'] = (root/'src/web/shared/character-render.mjs').read_text('utf8')
     mirror = (root/'labs/elements/node_modules/three/examples/jsm/objects/Reflector.js').read_bytes()
     if hashlib.sha256(mirror).hexdigest()!='b5240b9cc39185ea5a9dfabad87631e4ff0e4555838c630e1bd56518ec8c3162':
         raise ValueError('Unexpected Three r188 Reflector')

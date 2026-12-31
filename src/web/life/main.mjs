@@ -174,6 +174,11 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
   display()
   Object.defineProperty(window,'taikouInspect',{value:Object.freeze({
     shot:scene.shot,wind:scene.breeze.set,windAt:(east,north,height)=>scene.breeze.wind([east,height,-north]),
+    outfit:selection=>{
+      if(game.area.phase!=='free'||!scene.outfit(game.player,selection))return false
+      developer=true
+      return true
+    },
     animation:scene.inspectAnimation,previewPose:scene.previewPose,soundTrack:()=>structuredClone(audible),
     action:()=>({...scene.control.state(),blocked:scene.gear.blocked}),current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;keys.clear();shift.clear();press=null;anchor=null;mouse.clear();display()};return ok}
   })})

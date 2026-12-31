@@ -2,6 +2,7 @@
 from pathlib import Path
 import gzip, hashlib, json, os, re, subprocess
 import numpy as np
+from historical_cast import portraits, selected_model
 from career_traveller import tokichiro
 from career_art import travel_paper
 from owari_cast import field_cast, costume, historical_armour
@@ -11,9 +12,9 @@ from world_preview import uri, write_preview
 
 
 def residents(root, include_costumes=False):
-    actors = field_cast(root)
+    actors = field_cast(root, nobunaga=selected_model('nobunaga'))
     actors['clips'].update(json.loads(subprocess.check_output(['node','tools/world-motion.mjs','--life'],cwd=root)))
-    actors['hero'] = tokichiro(actors['bind'], articulated=True)
+    actors['hero'] = tokichiro(actors['bind'], articulated=True, model=selected_model('hideyoshi'))
     actors['people'] = historical_armour(actors['foot'],('maeda_toshiie','shibata'))
     # The compact cloth regression package retains both earlier sleeve rigs.
     for key in (['0806','0808','0810'] if include_costumes else ['0810']):
@@ -35,8 +36,8 @@ def road_data(root):
                         for key in ['surface/far','fields','main-roads']])
 
 
-def build_life(root,kiyosu=False):
-    out = root/'dist'
+def build_life(root,kiyosu=False,*,preview_dir=None):
+    out = preview_dir or root/'dist'
     out.mkdir(exist_ok=True)
     if out.resolve()!=out:
         raise ValueError('Unexpected dist directory')
@@ -97,6 +98,7 @@ def build_life(root,kiyosu=False):
     payload = dict(kiyosu=kiyosu,art=art,craft=craft,ground=ground,roads=road_data(root),actors=actors)
     text = json.loads((web/'career/text.json').read_bytes())
     payload['chapter'] = dict(text['2'],title=text['1']['newGame'],intro=text['3'])
+    payload['chapter']['portraits'] = portraits()
     # Local, user-supplied DX-play-01 transcription. Never embed it in a release.
     script = root/'docs/.local/life-dialogue.json'
     if script.exists():

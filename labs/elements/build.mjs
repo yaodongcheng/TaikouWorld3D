@@ -30,7 +30,7 @@ assert.equal(JSON.parse(read('package.json')).dependencies['@astra/engine'],lock
 assert.equal(JSON.parse(read(local+'/package.json')).version,lock.version)
 assert.equal(lock.integrity,'sha512-'+createHash('sha512').update(readFileSync(lock.resolved.slice(5))).digest('base64'))
 const imports={...threeImports}
-for(const name of ['controls','audio','animation','fx','abilities','elements','effects','flipbook','curves','geometry','simulation','timeline','input','motion']){
+for(const name of ['controls','audio','assembly','animation','fx','abilities','elements','effects','flipbook','curves','geometry','simulation','timeline','input','motion']){
   const id='@astra/engine/'+name
   const file=realpathSync(fileURLToPath(import.meta.resolve(id)))
   assert.ok(file.startsWith(realpathSync(local)+pathSeparator),id)
@@ -250,7 +250,8 @@ if(castData.dojoHud){
   const glb=readFileSync(process.env.COMBAT_STUDY?resolve(process.env.COMBAT_STUDY,'KayKit/Knight.glb'):'dojo-local/KayKit-Knight.glb')
   assert.equal(createHash('sha256').update(glb).digest('hex'),'60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168')
   const addon=path=>source('node_modules/three/examples/jsm/'+path)
-  const extra={...threeImports,loader:url(addon('loaders/GLTFLoader.js').replaceAll('../utils/','utils/'))}
+  const extra={...threeImports,'@shared/character-render':imports['@shared/character-render'],
+    '@astra/engine/animation':imports['@astra/engine/animation'],'@astra/engine/assembly':imports['@astra/engine/assembly'],loader:url(addon('loaders/GLTFLoader.js').replaceAll('../utils/','utils/'))}
   for(const file of ['utils/BufferGeometryUtils.js','utils/SkeletonUtils.js'])extra[file]=url(addon(file))
   study=source('combat-study.html.in').replace('IMPORTS',()=>JSON.stringify({imports:extra})).replace('KNIGHT_GLB',()=>glb.toString('base64'))
 }

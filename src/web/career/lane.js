@@ -221,6 +221,7 @@ function nearby(){
 
 
 // Local 1931 is a static, unrigged A-pose. Lower the sleeves and rest the hands in front.
+import {characterWardrobe as sellerWardrobe} from '@shared/character-render'
 import {GLTFLoader} from 'loaders/GLTFLoader.js'
 async function clothier(){
  const {scene:model}=await new GLTFLoader().parseAsync(Uint8Array.from(atob(assets.seller),v=>v.charCodeAt(0)).buffer,'')
@@ -245,7 +246,8 @@ async function clothier(){
   o.castShadow=true;o.receiveShadow=true
  })
  model.scale.setScalar(.87);model.position.set(4.13,.025,-16.36);model.rotation.y=-PI/2-.35
- scene.add(model)
+ const suit=sellerWardrobe({body:{seller:[model]}},{rig:'static',sockets:{}})({body:'seller'})
+ scene.add(...suit.parts)
  const light=new T.PointLight(0xffe4cf,2.31,3.6)
  light.position.set(3.24,1.56,-16.93);scene.add(light)
 }

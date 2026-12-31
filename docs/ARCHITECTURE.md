@@ -2,11 +2,44 @@
 
 [角色装配与历史衣件复盘](CHARACTER-ASSEMBLY-LESSONS.md)记录了原网格与材质合批的边界、借用头饰的眼线校正、换人存读和本机复验方法。
 
+## 角色装配与装备
+
+角色经过 [characterWardrobe](../src/web/shared/character-render.mjs) 解析。Astra 0.37.0 的 `@astra/engine/assembly` 负责目录校验、部位顺序、覆盖、挂点互斥、替换和恢复。游戏负责职业与物件编号、持用时机、资源、具体挂点和姿态。装配只在造型或装备改变时计算。待机、换人、读档和切换远近景均沿用动画系统，渲染不推进战斗时钟。
+
+| 环节 | 复用与适配 | 复验 |
+| --- | --- | --- |
+| 引擎审计 | 0.36.0 的 animation 已提供骨表、姿势写入、额外挂点矩阵、纹理行和接触 IK。cloth 负责布约束，resources 管理资源引用，mesh-buffers 用于几何压紧。京之町 wardrobe 的分件表、遮盖与携行规则可提炼，原工坊要求 Z 向上、68 骨、18 浮点。四条市 r90 的人物及衣装、costume-atlas 的目录和素材仍是本机研究，未混入 JP56，也未引入被否决头模。 | Astra 的 ledger、search、tests/assembly.test.js 和离线消费检查。核对样段时读 tools/kyoto-living/wardrobe.js 的 dress 和 docs/kyoto-character-lessons.md。 |
+| 个人记录 | [fieldEquipment](../src/combat/armory.mjs) 读写近战和远程的独立选择，旧档只认 weapon 时按入口补全。清洲按人物绑定到编年记录，箭数随本人。固定刀弓和历史道馆左右手架分开适配。刀的双手动作不占远程携带槽。亲战仍只允许既有打刀战法。 | tests/life.test.mjs、tests/chronicle.test.mjs、tests/owari-people.mjs。装备选择存 ID，禁止写入场景对象、动作缓存和 GPU 资源。 |
+| 清洲、尾张、编年战场 | [skinnedCharacter](../src/web/shared/character-render.mjs) 同步绑定 JP56 骨表与 Three 脱离式骨架。主角、居民和六人接战共享材质组与脚底投影。手弓借用当前控制者的两只手，居民收刀时腰带各自跟骨盆，已射出的箭留在原世界。队列换人按身份重新选装，颜料覆盖只作用于相应足轻。 | 首册进入后运行 tests/life-browser.py 及 --kiyosu --assembly，核对装备归属和可见实例。用 --controls 查武器过渡。尾张测试核到各人顶点数和实际接触。 |
+| 道馆、引火与十人战 | [scene.js](../labs/elements/scene.js) 共用 infantryLoadouts，持械手部保留 gripBody 的断岛替换。使用已有装备页和存档的五个护具槽。轻装沿用 a18_0204 的整体服装，重装用 a10_0802 图层 4、7、6、8 适配兜、胴、腕、胫，弦月冠饰和蓑披由游戏生成。卸下额外部件保留基础衣装。锁镰保留原链条和双插槽。独立 KayKit 试播沿用模型自身节点。 | labs/elements 下运行 python -B verify.py --raid --armor --shots 以及 --raid --equipment、--assembly。核对进出菜单、保存、渲染帧、手持数量。护具分件不另改伤害数值。 |
+| 阵前和烬关 | 预编译造型、LOD 与兵器的组合，绘制时只读批次。精英双刀、骑枪、足轻、火枪、弓手、绞盘和倒地空手共享同一条组合路径。沿用 56 骨、2 额外插槽、24 浮点和 ARMH，骑乘仍用独立马骨表。 | npm run audit:armies 包括对抗、接敌切档、弓弦与绞盘。 |
+| 地图和旧场景 | 骑手、坐骑、列阵持枪、缩景行人、清洲旧街旅人、静态店员、旧出阵人物均通过装配目录选资源。无蒙皮模型显式使用独立 rig 和节点，保留原渲染方式。 | npm run audit:ui、npm run test:owari:play。旧场景只供技术回归，玩家开局仍从首册进入。 |
+
+### 历史人物衣件模板
+
+[七人试装](.local/historical-cast/wardrobe.html)只供本机衣装核对。先用 `npm run build -- --owari` 生成包含历史名册的包，再运行 `python -B tools/historical_cast.py --wardrobe`。此工具读取包内模块、绑定姿势、衣件与贴图，离线切换人物、整套、单件和背面，不读取游戏存档。单件按原网格单独看，试穿按穿戴者骨架看。玩家开局仍经首册，未添加游戏菜单。
+
+[TAILOR](../tools/owari_cast.py)按来源网格编号分组，家康用原 MODEL 文件编号。每个索引段保留材质组、组内偏移、长度和原编号。旧导出将相同材质合成一组，藤吉郎还将多个材质合进一张图集。现在仍共享贴图和原始顶点，导出时保留每组的边界。检查时逐段核对无缺口、无重复，来源不齐则停止。脸、发、眼与颈部留在本人身上。头饰和披挂可以卸下，其他四槽只能换件，缺省穿回本人原装。
+
+| 人物 | 模型 | 头饰 | 上衣、手臂、下装、足具 | 披挂 | 共计 |
+| --- | --- | --- | --- | --- | ---: |
+| 木下藤吉郎 | 1996 | 头带 | 四组 | 背杖与坠饰 | 6 |
+| 织田信长 | 1936 | — | 四组 | 肩背饰 | 5 |
+| 前田利家 | 0574 | 兜 | 四组 | — | 5 |
+| 柴田胜家 | 0562 | 兜 | 四组 | 肩披 | 6 |
+| 明智光秀 | 0565 | 兜 | 四组 | 外褂 | 6 |
+| 今川义元 | 0577 | 冠 | 四组 | 外褂 | 6 |
+| 松平元康 | 0858 | — | 四组 | — | 4 |
+
+`equipment.clothes` 只存改动槽和来源 ID。清洲当前载入其中四人，编年现场与本机试装载入七人。[fittedModel](../src/web/sim/actors.mjs)从装配结果合并当前所需的索引与顶点，沿用各自贴图、法线、UV 和权重。借用兜按眼线与前后深度对齐，头顶发髻按盔内高度收拢，恢复原装直接用原缓存。藤吉郎的短袖布料模拟随上衣移动。保持本人头部和原武器，足底高度按换后的足具求取。固定地图缩略外观仍由原地图压缩流程生成。
+
+验证运行 `node tests/owari-people.mjs` 和 `python -I -B tests/owari-browser.py --wardrobe`，再用 `python -I -B tests/life-browser.py 新目录名 --kiyosu --assembly --960` 从首册核对换人、借兜、换装和复原。装备存读见 tests/life.test.mjs。38 组指七套已入场模型的可替换组合。同一件里的连体腰饰、手套与部分袖甲不作进一步切割。72 条馆藏外观包含同人变体，未全部转成可穿戴模板。其他一体衣装仍可使用单件 body。跨体型混搭要另核领口、发髻、肩臂接缝和动态穿插。
+
 ## 共用角色动画
 
 ### 四个工程入口的动画归属
 
-主工程、引火道馆、阵前、烬关各自从本目录 vendor 安装同一份 Astra 0.36.0 包。不得从另一工程 node_modules 或引擎源码目录取实现。更新四处 package、lock 与离线包后，先用 `node tools/astra.js status` 从引擎检查项目，再在项目运行 `npm run test:core` 比较实际归档摘要。保留旧版归档供历史版本重建。
+主工程、引火道馆、阵前、烬关各自从本目录 vendor 安装同一份 Astra 0.37.0 包。不得从另一工程 node_modules 或引擎源码目录取实现。更新四处 package、lock 与离线包后，先用 `node tools/astra.js status` 从引擎检查项目，再在项目运行 `npm run test:core` 比较实际归档摘要。保留旧版归档供历史版本重建。
 
 | 运动入口 | 使用 Astra 的部分 | 留在游戏的部分 |
 | --- | --- | --- |
@@ -22,7 +55,7 @@
 
 [角色状态图](../src/combat/character-motion.mjs)按优先顺序选基础层、武器层。每次创建只给一个人用。图定义、动作编号和时间表共用，过渡、出招序号、步相、收势进度、姿势缓冲归实例。使用锁包的 [Astra 通用动画控制器](design/SUNRISE-01.md#astra-通用动画控制器)。`compileAnimationController` 管状态与临时动作，`createPoseSampler` 采样，`compilePoseTransitions` 分区接续，`createPosePipeline` 组合分层、调整与接触，`createTrackCursor` 定位动作通知。不要在场景另写动作表。
 
-[骨骼分层与接触](design/SUNRISE-01.md#骨骼分层与接触)使用 Astra 0.36.0。共用层定义按骨架编译，逐角色实例化，按局部骨骼姿势混合。主图先给出当帧姿势，装备沿原挂点解算。空手时允许上身、左右臂、头颈叠加，再做手部世界接触，最后更新蒙皮。角色和场地决定目标，引擎只解算。不得把接触结果回写刀轨、角色朝向或世界位置。
+[骨骼分层与接触](design/SUNRISE-01.md#骨骼分层与接触)使用 Astra 0.37.0。共用层定义按骨架编译，逐角色实例化，按局部骨骼姿势混合。主图先给出当帧姿势，装备沿原挂点解算。空手时允许上身、左右臂、头颈叠加，再做手部世界接触，最后更新蒙皮。角色和场地决定目标，引擎只解算。不得把接触结果回写刀轨、角色朝向或世界位置。
 
 - 清洲的 `fieldControl.bind` 为接管者绑定固定时钟。居民和主角都由 [characterPose](../src/combat/character-pose.mjs) 取姿势，未接管时只根据实走距离决定站、走。进入和退出接管均隔离旧武器层。服饰、场景摆位、武器网格和箭的生命周期留在现场。
 - 尾张个人战的 `fieldFigures` 给 `fieldCombat` 传入 `battlePresentation`。每个参战槽在固定步进后读该人的判定姿势，在独立缓冲上接回收势。换座按人物移动原槽，`read`、`hold` 不推进动作。刀轨、接触、伤害、耐力、取消窗口仍由既有公共战斗代码负责。

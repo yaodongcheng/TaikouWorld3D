@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {characterWardrobe} from '../shared/character-render.mjs'
 import {fieldWeapon} from '../sim/actors.mjs'
 import {characterGrip} from '../../combat/character-pose.mjs'
 import {drawTicks} from '../../combat/character-motion.mjs'
@@ -24,7 +25,8 @@ function arrow(){
   return item
 }
 
-// One equipment rig travels with control. Both weapons use the live pose sockets.
+// This pooled display never owns inventory. Rebind the selected person's
+// visible weapons, and leave launched arrows in world space.
 export function fieldGear(scene,clips,ground,obstruction,parents){
   const gripSolver=characterGrip(parents,clips)
   const gear=new T.Group(),sword=fieldWeapon(),bow=fieldWeapon(true),nock=arrow()
@@ -51,15 +53,40 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
   const hand=new T.Matrix4(),wrist=new T.Matrix4(),target=new T.Quaternion()
   let bearer,blocked=false,shot=null
   const flights=[]
-  function attach(mesh,writer,view){
+  // The carried hilt needs a separate draw range from the active blade.
+  // Share it across residents, never the mutable transform or pose.
+  const carried=shape.clone(),belts=new WeakMap()
+  carried.setDrawRange(0,gripCount)
+  function atRest(mesh,writer,suit,controlled){
+    let belt=belts.get(mesh)
+    const worn=!controlled&&!!suit.bySlot.melee
+    if(!belt&&worn){
+      const [blade,caseMesh]=suit.bySlot.melee
+      belt=caseMesh.clone()
+      const handle=blade.clone()
+      handle.geometry=carried
+      handle.visible=true
+      handle.position.copy(rest)
+      handle.quaternion.copy(stowed)
+      belt.add(handle)
+      mesh.add(belt)
+      belts.set(mesh,belt)
+    }
+    if(!belt)return
+    belt.visible=worn
+    if(worn)belt.position.fromArray(writer.matrices[suit.sockets.waist],12).y-=.94
+  }
+  function attach(mesh,writer,view,suit){
     const {pose,state,draw,support,armed,lowering}=view
     const {aim,sheathe,recoil}=state
     if(bearer!==mesh){ranged.visible=false;mesh.add(gear);bearer=mesh;shot=null;blocked=false}
+    const {left,right,waist}=suit.sockets
+    sword.visible=sheath.visible=!!suit.bySlot.melee
     gear.visible=true
     const grasp=gripSolver(writer,mesh.skeleton.boneMatrices)
     writer.write(mesh.skeleton.boneMatrices,0,pose)
-    hand.fromArray(writer.matrices[20]);wrist.fromArray(writer.matrices[21])
-    sheath.position.setFromMatrixPosition(new T.Matrix4().fromArray(writer.matrices[1]))
+    hand.fromArray(writer.matrices[left]);wrist.fromArray(writer.matrices[right])
+    sheath.position.setFromMatrixPosition(new T.Matrix4().fromArray(writer.matrices[waist]))
     sheath.position.y-=.94
     sword.position.copy(rest).add(sheath.position)
     const t=draw?(drawTicks-draw)/drawTicks:sheathe?sheathe/drawTicks:+armed
@@ -86,8 +113,8 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
     // On handoff to the sword, the wrist rolls inwards through the chest.
     // Carry the last bow orientation with the grip until the weapon is stowed.
     const carry=lowering&&ranged.visible
-    ranged.visible=!!(aim||lowering)
-    nock.visible=!!aim&&!recoil&&!state.motion.renocking&&state.arrows>0
+    ranged.visible=!!suit.bySlot.ranged&&!!(aim||lowering)
+    nock.visible=ranged.visible&&!!aim&&!recoil&&!state.motion.renocking&&state.arrows>0
     if(!ranged.visible)return
     const grip=vec().setFromMatrixPosition(hand)
     const pull=vec().setFromMatrixPosition(wrist)
@@ -162,5 +189,11 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
       item.traverse(m=>{m.geometry?.dispose();m.material?.dispose()})
     }
   }
-  return {attach,hide(){gear.visible=false;shot=null;blocked=false},path,fire,update,get blocked(){return blocked}}
+  function wardrobe(skins){
+    return characterWardrobe({
+      body:Object.fromEntries(Object.entries(skins).map(([id,skin])=>[id,[skin]])),
+      melee:{katana:[sword,sheath]},ranged:{bow:[ranged]}
+    })
+  }
+  return {attach,wardrobe,atRest,hide(){gear.visible=false;shot=null;blocked=false},path,fire,update,get blocked(){return blocked}}
 }

@@ -238,8 +238,16 @@ function createRaid(api,sceneMark=marker){
       main.append(hint)
     }
   }
+  let armorKey=''
   function syncLoadout(){
     if(!syncWeapon())return
+    const key=worn.join('/')
+    if(key!==armorKey){
+      const suit=equipArmor(armor,worn)
+      wornPieces.set(player,suit.pieces)
+      player.equipment=suit.selection
+      armorKey=key
+    }
     player.unarmed=!weapons.includes(primary())||!!battle.camp
     player.rightKnife=primary()===4
     player.leftBlade=grip<0&&weapons.includes(inHand(0))

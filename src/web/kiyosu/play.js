@@ -7,7 +7,8 @@ async function traveller(pack){
   part(new T.SphereGeometry(.165),0xac8060,1.57)
   part(new T.ConeGeometry(.39,.2,16),0xc7a265,1.73)
   const legs=[-1,1].map(i=>{const o=part(new T.CylinderGeometry(.105,.08,.63),0x382c22,.33);o.position.x=.12*i;return o})
-  scene.add(group)
+  const suit=characterWardrobe({body:{walker:[group]}},{rig:'street',sockets:{}})({body:'walker'})
+  scene.add(...suit.parts)
   return {mesh:group,pose:(dist,moving)=>legs.forEach((o,i)=>o.rotation.x=moving?.42*Math.sin(dist*4+i*PI):0)}
  }
  if(assets.tokichiro&&(new URLSearchParams(location.search).get('who')||'0')==='0'){
@@ -21,10 +22,10 @@ async function traveller(pack){
  g.setIndex(new T.BufferAttribute(decode(pack.mesh.indices,Uint16Array),1))
  const map=await tex(pack.model?pack.color:'data:image/png;base64,'+pack.color)
  map.flipY=false
- const mesh=new T.SkinnedMesh(g,new T.MeshStandardMaterial({map,alphaTest:pack.model ? .4 : 0,roughness:.87,side:T.DoubleSide}))
- const writer=createPoseWriter(pack.parents,decode(pack.bind)),pose=new Float32Array(392)
- const skel=new T.Skeleton(pack.parents.map(()=>new T.Bone()))
- mesh.bind(skel,new T.Matrix4());mesh.bindMode=T.DetachedBindMode;mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true
+ const materials=new T.MeshStandardMaterial({map,alphaTest:pack.model ? .4 : 0,roughness:.87,side:T.DoubleSide})
+ const suit=characterWardrobe({body:{traveller:[{geom:g,materials}]}})({body:'traveller'})
+ const {mesh,writer,rig:skel}=skinnedCharacter(T,pack.parents,decode(pack.bind),suit.bySlot.body[0])
+ const pose=new Float32Array(392)
  for(const clip of Object.values(pack.clips)){
   clip.data=decode(clip.data)
   for(let i=0;i<clip.data.length;i+=392)clip.data[i]=clip.data[i+2]=0

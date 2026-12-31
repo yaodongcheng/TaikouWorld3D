@@ -4,7 +4,25 @@
 
 **装配经验**　[七人衣件拆分、换装反例与复验](CHARACTER-ASSEMBLY-LESSONS.md)。本机 0.37.0 联调记录，未发布。下一步复核跨体型动作穿插和战斗未关闭项。
 
-**Astra 0.36.0 四入口动画统一**　[模块归属和复验](ARCHITECTURE.md#四个工程入口的动画归属) · [清洲实机](.local/unify-take/life.html) · [实录](.local/unify-take/sunrise.mp4) · [状态图](.local/unify-take/animation.html) · [烬关迁移前](.local/unify-sync/before90.jpg) · [迁移后](.local/unify-sync/after90.jpg)。四份离线包及安装的动画源码摘要一致。引擎 307 项，京之町 54 项，工作区核心 143 项、道馆 92 项、清洲与战斗联合 62 项通过。阵前 72 组固定输入共 15,120 步轨迹摘要一致。尾张 16 次接触比对与换人、恢复通过。
+**历史人物衣件已拆分 · Astra 0.37.0**　[本机七人试装](.local/historical-cast/wardrobe.html) · [利家的兜](.local/assembly37/ward-maeda_toshiie-head.jpg) · [藤吉郎试穿](.local/assembly37/ward-mix.jpg) · [清洲实机](.local/tailoring-02/armour.jpg) · [还原](.local/tailoring-02/restored.jpg) · [模板、范围和复验](ARCHITECTURE.md#历史人物衣件模板)。
+
+此前衣装按材质合批，藤吉郎使用一张图集，丢失的是原网格分组。已为七名实际入场人物登记 38 组衣件和头饰定位。复用当前引擎装配，不变更引擎版本。七人逐一穿七套，38 组单件可单看和返回。跨人单槽 228 项核过面数、本人材质和骨架，清洲从首册进入，核过借兜、换甲、换人再接管、恢复原装。初次试戴兜沿压住鼻梁，按眼线和深度重定位，回看已露出双眼。头饰与背挂可卸，手套和部分腰饰仍与衣件一体。存读回归单独验证，试衣页不写存档。
+
+- [七人换装记录](.local/assembly37/tailor-solo.log) · [尾张现场与单件组合](.local/assembly37/tailor-refit.log) · [清洲与衣袖](.local/assembly37/tailor-resident.log)。试衣为本机技术核查，未新增玩家菜单或发布。历史名册含不同版本，72 条馆藏外观未逐套拆分。地图缩略人物暂沿用原装。下一步核混搭时的领口、手腕、发髻、下摆和动作穿插。未做玩家美术签收。战斗未关闭项、既有暂停和发行限制见下。
+- 复用核对 | 公共组件 | src/web/shared/character-render.mjs | tools/owari_cast.py、tools/career_traveller.py、src/web/sim/actors.mjs、src/web/life/scene.mjs | tests/owari-people.mjs、tests/owari-browser.py、tests/life-browser.py | 保留原贴图和骨表，原装恢复原缓存，混搭合并当前索引，按足具重新落脚。
+
+**Astra 0.37.0 · 角色装配与装备统一**　[审计、归属和复验](ARCHITECTURE.md#角色装配与装备) · [清洲换人](.local/assembly37-handoff/kit-nobunaga.jpg) · [开弓](.local/assembly37-final/full.jpg) · [五件重装](.local/assembly37/heavy-kit.jpg) · [换回轻装](.local/assembly37/light-kit.jpg)。本轮在既有动画链上接通公共装配目录、分槽、挂点、人物存读和渲染。主工程、道馆、阵前、烬关各自锁定相同的离线包，SHA-256 为 `cbeca2149235e1ba0d505a73505187118b17d32197cc56d49e0031ef93b75578`。未发布，首册仍是玩家开局。旧场景仅做技术回归。
+
+- 引擎工作树 309 项通过，离线消费通过。项目核心 145 项、道馆 92 项、清洲与战斗 39 项和实包衣袖等 25 项通过。清洲从首册入场，切换四人再切回，核过八具人物、各自腰刀和唯一手弓。箭数、空槽和存读另有状态回归。尾张已核同位换人、卸刀再持和 16 次显示与接触对照。见[清洲](.local/assembly37/lifefinal.log)、[换人](.local/assembly37/handoff.log)、[战斗](.local/assembly37/combatfinal.log)。
+- [实包装备](.local/assembly37/gearf.log)核到七种兵器、三个原有武器位、五个重装批次跟随同一姿势帧，换轻装后附加批次清零。道馆保存后完整重启，另验独立试播单刀、双刀、大剑切换。保留训练场原有握持规则。旧清洲履历缺四项原输入，沿用既有采集资料。[军团](.local/assembly37/armiesfinal.log)复核普通兵、精英切档、对抗、齐射与绞盘。旧城门技术包实绘八人。
+- [大地图](.local/assembly37/worldfinal.log)复验步行、骑乘、换船再上马、渡河、六次进出聚落。[编年与军令](.local/assembly37/companyfinal.log)核过两剧本的交接、读档，二条进军破门、京都预设街道入场和尾张在途读档。编年情境及旧版技术回归均不作玩家开局。公共调用 284 条，未归类 0，见[交接检查](.local/assembly37/corefinal.log)。
+- [战斗审计](COMBAT-AUDIT.md)仍有 C03–06、C11–18 共 12/21 项未关，C01、C02、C07–10 原凭证与新包不符。见[本次复核](.local/assembly37/auditfinal.log)。下一步优先复查 C12、C17 的持物、刀轨与落脚，再逐动作核重装肩颈、袖口、躯干穿插。未做实体手柄及玩家美术签收。发行与既有暂停项保持原状。
+
+- [ ] [Astra] `src/web/shared/character-render.mjs`、`labs/elements/scene.js` 现接 JP56 与独立节点。合并的轻装仍保留整衣，不能从一体蒙皮单独卸件。需要接入京之町 68 骨分件或第二套异骨架资源时，先用同姿势逐骨核对坐标、绑定、遮盖和还原，再判断是否提炼跨骨表适配。禁止以同名部位直接换骨。
+
+复用核对 | 公共组件 | src/web/shared/character-render.mjs | src/web/life/scene.mjs、src/web/sim/actors.mjs、labs/elements/scene.js、labs/front/army.js、labs/emberfall/company.js | tests/life-browser.py、tests/owari-people.mjs、labs/elements/verify.py | 共用 Astra 装配、骨表和姿势写入，换人和军团实包通过，整衣拆件与全动作穿插待查。
+
+**历史记录 · Astra 0.36.0 四入口动画统一**　[模块归属和复验](ARCHITECTURE.md#四个工程入口的动画归属) · [清洲实机](.local/unify-take/life.html) · [实录](.local/unify-take/sunrise.mp4) · [状态图](.local/unify-take/animation.html) · [烬关迁移前](.local/unify-sync/before90.jpg) · [迁移后](.local/unify-sync/after90.jpg)。四份离线包及安装的动画源码摘要一致。引擎 307 项，京之町 54 项，工作区核心 143 项、道馆 92 项、清洲与战斗联合 62 项通过。阵前 72 组固定输入共 15,120 步轨迹摘要一致。尾张 16 次接触比对与换人、恢复通过。
 
 烬关实跑按键时刻有差异，故从两版同一初始时刻推进 320 次，每 100 毫秒采样。第 39、137、233 次采样前输入发射，后两次先调整方位。两版位置、步态、器械阶段和战果逐次一样，各发射并落地 86 箭，命中 36 次。见[旧记录](.local/unify-sync/before.json)和[新记录](.local/unify-sync/after.json)。盲审四组截图中三组文件一致，另一组有远景旗杆附近微差。道馆初测发现受击过渡旧接口取不到来源，现直接读引擎缓存，保留原断言。
 
@@ -33,6 +51,9 @@
 **清洲角色、跳跃与镜头**　[原入口](.local/control-r6/life.html) · [连续实机、人物和镜头曲线](.local/motion-cam3/review.html) · [实现与核验](design/SUNRISE-01.md)。跳跃接入通用动作 1.1.4 的 P3661/150 后段，移动和武器使用 Astra 两层状态图。Alt 回镜共享肩位、俯仰和视野进度。利家、胜家在清洲实机换模，亲战包共七名历史人物按身份绑定。核心 140、定向 47、袖摆 15、道馆 92 项通过。保留旧凭证与战斗 12/21 未关项，继续复核跑跳、落地收势、甲片穿插和缺少的角色，不发布。
 
 - [ ] [Astra] 清洲 `character-motion.mjs` 和 `scene.mjs` 复用锁包 animationGraph、createViewRig。肩后构图保留在游戏公共 character-control，跑跳和瞄准参数仍在验证。第二处复用前查可逆过渡和遮挡收臂是否有引擎接口，以变帧率、反向输入、近墙和交接测试重验。角色库 general-1.1.0 缺织田信忠、宁宁、佐佐成政和毛利新介的确证造型。角色库更新时复查身份、贴图和骨架，再核剧情同机位。
+
+**清洲人物造型 · 本机**　[从首册进入](.local/historical-cast/life.html) · [造型对照](.local/historical-cast/index.html) · [71 套记录与校验值](.local/historical-cast/characters.json)。按本轮用户指定的角色库 general-1.1.0 取材。运行 python -B tools/historical_cast.py 核对主表和各槽位文件，生成本机索引。常规 python -B tools/build.py --life 在开发预览使用同一映射。C02 名册按人物 ID 和姓名取图，木下藤吉郎 J2-a01_1996、织田信长 J2-a01_1936 同时作为 3D 模型输入，沿用原校验、56 骨适配和动作。前田利家 J2-a01_0574、柴田胜家 J2-a01_0562 用于头像，3D 仍为 0806、0808。毛利新介、佐佐成政无对应头像。今川义元、松平元康、明智光秀为剧本候选。 Chrome 验证书封至名册、姓名筛选、藤吉郎进清洲。未扩大可选人范围，造型未签收，未发布。
+- [ ] [Astra] tools/life_preview.py 的 residents 和 src/web/life/scene.mjs | 两名静态武将还缺独立蒙皮，其他剧本仅完成造型索引 | 复查 A 姿势、手脚、装备挂点、转身及战斗 | 获得兼容绑定或接入相应剧本时复查，保留现有可动造型。
 
 **清洲自由行动**　[本机试玩](.local/control-r6/life.html) · [实机与对照](.local/mobility-r4/review.html) · [当前键位](design/SUNRISE-01.md)。空格跳，Shift 短闪长跑，按住 Alt 举弓，放下恢复先前近战状态。180 毫秒为试用分界。已从首册走到清洲验证键鼠，待复核落地、衣摆和实体手柄，尚无城内敌对结算。保留尾张凭证缺口，未发布。
 

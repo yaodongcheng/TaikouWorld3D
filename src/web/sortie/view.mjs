@@ -1,3 +1,4 @@
+import {characterWardrobe} from '@shared/character-render'
 import * as T from 'three'
 import {createFixedClock} from '@astra/engine/simulation'
 import {createViewRig} from '@astra/engine/controls'
@@ -36,7 +37,7 @@ const pi=Math.PI,clock=createFixedClock({hz:60}),keys=new Set()
 let w,rig,paused=true,last,drag,role,playing=false,ready=false
 const cube=new T.BoxGeometry(),round=new T.CylinderGeometry(.44,.51,1,10)
 function figure(a){
-  const g=new T.Group();scene.add(g)
+  const g=new T.Group()
   const ink=0x202633,red=0x933225,gold=0xd9a045,blue=0x244f65
   const hue=a.side<0?red:a.id==='runner'?0xbf8124:a.id==='lord'?0x25283a:blue
   function part(parent,x,y,z,sx,sy,sz,color,shape=cube){
@@ -66,12 +67,18 @@ function figure(a){
     const arm=new T.Group();arm.position.set(.306*s,1.29,0);trunk.add(arm);arms.push(arm)
     part(arm,0,-.235,0,.14,.53,.17,ink);part(arm,0,-.514,0,.14,.13,.14,0xb38b67)
   }
-  part(arms[1],0,-.52,0,.07,.07,.4,0x684528)
-  part(arms[1],0,-.52,-.22,.152,.15,.035,gold)
-  part(arms[1],0,-.52,-.76,.049,.087,1.05,0xe0e8f4)
-  part(trunk,-.19,1.85,.255,.031,1.87,.031,0x704326)
-  part(trunk,0,2.39,.255,.36,.7,.023,a.side<0?red:blue)
-  part(trunk,0,2.49,.254,.182,.18,.04,0xf9e3ac).rotation.z=pi/4
+  const blade=new T.Group(),banner=new T.Group()
+  const suit=characterWardrobe({body:{soldier:[g]},back:{flag:[banner]},melee:{katana:{parts:[blade],uses:['right']}}},
+    {rig:'sortie',sockets:{right:'arm'}})({body:'soldier',back:'flag',melee:'katana'})
+  scene.add(...suit.bySlot.body)
+  arms[1].add(...suit.bySlot.melee)
+  trunk.add(...suit.bySlot.back)
+  part(blade,0,-.52,0,.07,.07,.4,0x684528)
+  part(blade,0,-.52,-.22,.152,.15,.035,gold)
+  part(blade,0,-.52,-.76,.049,.087,1.05,0xe0e8f4)
+  part(banner,-.19,1.85,.255,.031,1.87,.031,0x704326)
+  part(banner,0,2.39,.255,.36,.7,.023,a.side<0?red:blue)
+  part(banner,0,2.49,.254,.182,.18,.04,0xf9e3ac).rotation.z=pi/4
   const mark=part(g,0,2.99,0,.231,.231,.231,gold)
   const shadow=new T.Mesh(new T.CircleGeometry(.44,20),new T.MeshBasicMaterial({color:0x302312,transparent:true,opacity:.32}))
   shadow.rotation.x=-pi/2;shadow.position.y=.018;g.add(shadow)

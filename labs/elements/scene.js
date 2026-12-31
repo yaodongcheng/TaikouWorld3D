@@ -33,6 +33,93 @@ function practiceBlade(joint,length){
   return batch(geometry)
 }
 const leftSword=practiceBlade(56,1),leftKnife=practiceBlade(56,.76),rightKnife=practiceBlade(57,.76)
+// Keep the masked costume intact. The heavier alternatives share JP56
+// skin weights, atlas coordinates and animated depth pass with infantry.
+function hallArmor(){
+  const [source,triangles]=geos[0]
+  const cloth=source.slice()
+  for(let i=0;i<cloth.length;i+=24){
+    const sheet=cloth[i+16]
+    if(sheet===4){
+      // Round the infantry jingasa into a lower, wider kabuto bowl.
+      const t=Math.max(0,Math.min(1,(cloth[i+1]-1.67)/.22))
+      cloth[i]*=1-.19*t
+      cloth[i+1]+=.042+.05*t*(1-t)
+    }
+    if(sheet===7||sheet===6||sheet===8||sheet===4){
+      for(let k=0;k<3;k++)cloth[i+k]+=.012*source[i+3+k]
+    }
+  }
+  function layer(slot){
+    const faces=[]
+    for(let i=0;i<triangles.length;i+=3){
+      if(source[triangles[i]*24+16]!==slot)continue
+      for(let k=0;k<3;k++){
+        const id=triangles[i+k]
+        if(source[id*24+16]!==slot)throw Error('Mixed armour material')
+        faces.push(id)
+      }
+    }
+    if(!faces.length)throw Error('Missing armour '+slot)
+    if(slot!==4)return batch([cloth,new Uint16Array(faces)],false,true)
+    const rows=Array.from(cloth)
+    const start=rows.length/24
+    for(let i=0;i<=40;i++){
+      const a=(i/40-.5)*Math.PI
+      for(const r of [.225,.225-.043*Math.cos(a)]){
+        rows.push(r*Math.sin(a),1.993-r*Math.cos(a),.183+.03*Math.cos(a),
+          0,0,1,0,0,11,0,0,0,1,0,0,0,-2,.93,.58,.13,1,0,0,1)
+      }
+      const k=start+i*2
+      if(i)faces.push(k-2,k,k-1,k-1,k,k+1)
+    }
+    return batch([new Float32Array(rows),new Uint16Array(faces)],false,true)
+  }
+  // Overlapping rush panels. The same pose texture deforms the upper
+  // attachment and lower rows, including in the depth pass.
+  function strawCape(){
+    const rows=[],faces=[]
+    for(let tier=0;tier<3;tier++)for(let i=0;i<86;i++){
+      const tone=.77+.15*Math.cos(i*41+tier*9)
+      const first=rows.length/24
+      for(let j=0;j<=4;j++)for(const side of [-.63,.63]){
+        const t=j*.25,v=(tier+1.35*t)/3.35
+        const u=((i+side)/85-.5)*2.9
+        const y=1.5-.55*v-.046*t*Math.sin(i*57+tier)
+        const w=Math.min(1,2*v)
+        const x=(.19+.22*Math.min(1,v*2))*Math.sin(u)
+        const z=-.05-(.15+.135*v+.044*t)*Math.cos(u)
+        rows.push(x,y,z,Math.sin(u),.34,-Math.cos(u),0,0,9,8,0,0,1-w,w,0,0,-2,
+          .43*tone,.304*tone,.158*tone,1,0,0,1)
+        if(j&&side>0){
+          const k=first+j*2
+          faces.push(k-2,k,k-1,k-1,k,k+1)
+        }
+      }
+    }
+    return batch([new Float32Array(rows),new Uint16Array(faces)],false,true)
+  }
+  // Five equipment zones in the existing dojo save. Preserve the built-in
+  // cloth layers as a single base skin. No inferred meshes from item icons.
+  // Tag geometry for inspection in the normal renderer, never the HUD.
+  const zones=['head','torso','back','arms','feet']
+  const overlays={17:layer(4),19:strawCape(),21:layer(7),23:layer(6),25:layer(8)}
+  for(const [id,part] of Object.entries(overlays))part.g.name='armor/'+id
+  let dress
+  return function fitArmor(armor,worn){
+    if(!dress){
+      const catalog={body:{base:['base']}}
+      for(const [i,ids] of armor.entries())
+        catalog[zones[i]]=Object.fromEntries(ids.map(id=>[id,[overlays[id]??id]]))
+      dress=characterWardrobe(catalog)
+    }
+    const selection={body:'base'}
+    for(const [i,slot] of zones.entries())if(worn[i]!==-1)selection[slot]=worn[i]
+    const suit=dress(selection)
+    return {selection:suit.selection,pieces:suit.parts.filter(p=>typeof p==='object')}
+  }
+}
+const equipArmor=hallArmor(),wornPieces=new WeakMap()
 for(const b of batches){
   b.states=new T.InstancedBufferAttribute(new Float32Array(4000),4)
   b.burning=new T.InstancedBufferAttribute(new Float32Array(1000),1)
@@ -82,6 +169,22 @@ for(const b of batches){
       rgb+=max(0.,mask.w)*vec3(.31,.49,.027)*(.04+.47*pow(1.-clamp(dot(n,v),0.,1.),2.));
       float d=max(0.,length(cameraPosition`)
     .replace(/}\s*$/,'\n#include <colorspace_fragment>\n}')
+}
+const hallSuits=infantryLoadouts({
+  guard:[[ranks[0]],[ranks[1]]],ninja:[[ranks[3]]],...(grippingBody?{grip:[grippingBody]}:{})
+},{
+  sword:[swords],knife:[rightKnife],leftSword:[leftSword],leftKnife:[leftKnife],
+  twoSwords:[swords,leftSword],twoKnives:[rightKnife,leftKnife],
+  longShort:[swords,leftKnife],shortLong:[rightKnife,leftSword],...studyGear
+})
+function hallWeapon(a,w,kamaGrip){
+  const key=a.studyGear??a.kit?.key
+  if(key)return ['unarmed','common','hit','none'].includes(key)||key==='kama'&&!kamaGrip?'empty':key
+  if(!a.ninja)return a.civilian?'empty':'sword'
+  if(!battle||battle.camp||w.magic.size&&!w.magic.values().next().value.started)return 'empty'
+  if(!a.leftBlade)return a.unarmed?'empty':a.rightKnife?'knife':'sword'
+  if(a.unarmed)return a.leftKnife?'leftKnife':'leftSword'
+  return a.rightKnife?(a.leftKnife?'twoKnives':'shortLong'):(a.leftKnife?'longShort':'twoSwords')
 }
 function bodies(w,present=null){
   const displayRows={}
@@ -133,18 +236,11 @@ function bodies(w,present=null){
     }
     const kamaGrip=a.kamaRig?.joints&&(a.studyGear??a.kit?.key)==='kama'
     const grip=kamaGrip||(a.studyGear??a.kit?.key)==='odachi'
-    const draw=grip&&a.ninja?[...grippingBody]:[a.ninja?ranks[3]:ranks[camera.position.distanceTo(xyz(a.x,1,a.z))>20?1:0]]
-    if(a.studyGear||a.kit){
-      const gear=a.studyGear??a.kit.key
-      // Equipment menus can change the loadout while pose sampling is paused.
-      if(gear!=='kama'||kamaGrip)draw.push(...(studyGear[gear]??[]))
-    }
-    else if(!a.ninja){if(!a.civilian)draw.push(swords)}
-    else if(battle&&!battle.camp&&(!w.magic.size||w.magic.values().next().value.started)){
-      if(!a.unarmed)draw.push(a.rightKnife?rightKnife:swords)
-      if(a.leftBlade)draw.push(a.leftKnife?leftKnife:leftSword)
-    }
-    for(const b of draw){
+    const skin=a.ninja?(grip?'grip':'ninja'):'guard'
+    const level=!a.ninja&&camera.position.distanceTo(xyz(a.x,1,a.z))>20?1:0
+    const draw=hallSuits[skin][hallWeapon(a,w,kamaGrip)][level]
+    const armor=wornPieces.get(source)
+    for(const b of armor?.length?[...draw,...armor]:draw){
       const i=b.g.instanceCount
       b.push(a,a.air?.78*Math.sin(pi*a.air/23):a.lift||0,blend<1?a.fromRow:row,row,blend<1?blend:0)
       const wet=s.get('wet'),ice=s.get('ice')
@@ -155,7 +251,7 @@ function bodies(w,present=null){
   }
   drawTether(w.study??(present?present(w.player):w.player))
   for(const c of w.study?[]:w.copies){
-    const b=ranks[3],i=b.g.instanceCount,clip=clips[c.clip]
+    const b=hallSuits.ninja.empty[0][0],i=b.g.instanceCount,clip=clips[c.clip]
     const {row}=samplePoseRows(displayRows,clip,c.pose,{loop:true,interpolate:false})
     b.push(c,0,row,row,0)
     b.states.setXYZW(i,0,0,0,0);b.burning.setX(i,0)

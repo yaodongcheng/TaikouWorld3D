@@ -1,3 +1,4 @@
+import {fieldEquipment} from '../../combat/armory.mjs'
 import {chronicle} from '../sim/chronicle/runtime.mjs'
 import {householdGoal,guidePace} from '../../ai/household.mjs'
 import {walkStep,dist,waypoint} from '../towns/walk.mjs'
@@ -23,6 +24,13 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   const id=role=>roles[role][0]
   const g=chronicle(sc,map,{control:id('retainer'),mode:'career'},saved?.world)
   const s=saved?.town??{people:local,phase:'free',line:0,answers:{},elapsed:0,focus:0,log:[],appointment:sc.opportunities.find(x=>x.id==='spring-council').window[0]}
+  // Persist inventory by identity, including people currently under AI control.
+  // Upgrade old town saves without changing any explicit empty slots.
+  for(const a of Object.values(s.people)){
+    const armed=['lord','friend','guard','retainer'].includes(a.role)
+    a.equipment??=fieldEquipment(a,{melee:armed?'katana':null,ranged:armed?'bow':null})
+    g.bindResident(a)
+  }
   const person=role=>s.people[id(role)],me=()=>s.people[g.control]
   const hero=person('retainer')
   if(!s.manual){

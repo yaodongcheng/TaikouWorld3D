@@ -180,6 +180,58 @@ try:
   shot(name,1.3)
  tap()
  wait_for("!!window.taikouInspect")
+ if '--assembly' in sys.argv:
+  # After the normal book flow, observe the real per-person rigs and the
+  # single active hand bow. Never put renderer handles in the save record.
+  ev('''import('three').then(T=>{
+   T.Scene.prototype.onBeforeRender=function(){
+    const models=this.children.filter(m=>m.isSkinnedMesh&&m.visible)
+    if(!models.length)return
+    window.gearCheck=models.map(m=>{
+      const bow=m.getObjectByName('handBow')
+      const carried=m.children.filter(c=>c.visible&&c.isGroup&&
+        c.children.some(x=>x.geometry?.type==='BufferGeometry')).length
+      return [m.geometry.attributes.position.count,!!bow,carried]
+    })
+   }
+  })''')
+  for id in ['hideyoshi','maeda_toshiie','mori_shinsuke','nobunaga','hideyoshi']:
+   if ev('taikouInspect.current().person.id')!=id:assert ev('taikouInspect.take('+json.dumps(id)+')')
+   wait_for('taikouInspect.animation().actors['+json.dumps(id)+']?.controlled && !!window.gearCheck')
+   shot('kit-'+id,.35)
+   records=ev('taikouInspect.animation().actors')
+   seen=ev('gearCheck')
+   assert len([a for a in records.values() if a['controlled']])==1
+   assert records[id]['equipment']['melee']=='katana' and records[id]['equipment']['ranged']=='bow'
+   assert sum(row[1] for row in seen)==1 and max(row[2] for row in seen)==1
+   assert sum(row[2] for row in seen)==len([a for a in records.values() if a['equipment']['melee']])
+   print(id,records[id]['equipment'],seen,flush=True)
+  def wearer():
+   return next(row[0] for row in ev('gearCheck') if row[1])
+  original=wearer()
+  assert not ev("taikouInspect.outfit({body:'oda'})")
+  assert not ev("taikouInspect.outfit({torso:null})")
+  assert not ev("taikouInspect.outfit({head:'a01_1936'})")
+  assert ev("taikouInspect.outfit({head:'J2-a01_0574',back:null})")
+  wait_for("gearCheck.some(r=>r[1]&&r[0]!=="+str(original)+")")
+  helmet=wearer()
+  shot('helmet',.43)
+  assert ev("taikouInspect.outfit({torso:'a01_1936',arms:'a01_1936',legs:'a01_1936',feet:'a01_1936'})")
+  wait_for("gearCheck.some(r=>r[1]&&r[0]!=="+str(helmet)+")")
+  armor=wearer()
+  shot('armour',.45)
+  assert ev("taikouInspect.take('nobunaga')")
+  wait_for("gearCheck.some(r=>!r[1]&&r[0]==="+str(armor)+")")
+  assert ev("taikouInspect.take('hideyoshi')")
+  wait_for("gearCheck.some(r=>r[1]&&r[0]==="+str(armor)+")")
+  assert ev('taikouInspect.outfit(null)')
+  wait_for("gearCheck.some(r=>r[1]&&r[0]==="+str(original)+")")
+  shot('restored',.42)
+  print('gear vertices',original,helmet,armor,wearer(),flush=True)
+  c('Page.stopScreencast')
+  assert not errors,errors
+  print('ASSEMBLY OK',flush=True)
+  sys.exit(0)
  def walk(k,condition):
   mark('按下 '+k)
   c('Input.dispatchKeyEvent',type='keyDown',key=k,code='Key'+k.upper())
