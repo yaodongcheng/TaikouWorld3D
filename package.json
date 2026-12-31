@@ -19,7 +19,7 @@
     "audit:ui": "node tools/audit-input.mjs && node --test tests/career-volume.test.cjs tests/career-plates.test.cjs && python -B tests/career_profiles.py && python -I -B tests/owari-browser.py --career",
     "audit:orders": "node --test tests/orders-package.test.mjs && python -I -B tests/owari-browser.py --orders",
     "audit:armies": "npm --prefix labs/front run check && npm --prefix labs/emberfall run check && python -I -B tools/audit-armies.py",
-    "test:core": "npm run audit:reuse && node --conditions=astra-test --test tests/project.test.mjs tests/reuse.test.mjs tests/ai.test.mjs tests/town-kit.test.mjs tests/town-water.test.mjs tests/sortie.test.mjs tests/lane.test.mjs tests/career-volume.test.cjs tests/owari.test.mjs tests/owari-interaction.test.mjs tests/owari-companies.test.mjs",
+    "test:core": "npm run audit:reuse && node --conditions=astra-test --test tests/project.test.mjs tests/reuse.test.mjs tests/ai.test.mjs tests/town-kit.test.mjs tests/town-water.test.mjs tests/sortie.test.mjs tests/lane.test.mjs tests/career-volume.test.cjs tests/owari.test.mjs tests/owari-interaction.test.mjs tests/owari-companies.test.mjs tests/council.test.mjs tests/life-council.test.mjs",
     "test:owari": "node --test tests/owari.test.mjs tests/owari-map.test.mjs tests/owari-interaction.test.mjs tests/owari-companies.test.mjs",
     "test:combat": "npm run test:core && npm --prefix labs/elements run build && npm --prefix labs/elements run check && npm --prefix labs/elements run test:browser && npm run test:owari && npm run test:owari:play",
     "test:owari:play": "npm run build -- --owari && node --test tests/owari-dojo.test.mjs && node tests/owari-people.mjs && node tools/owari-review.mjs && python -I -B tests/owari-browser.py --field",
@@ -28,7 +28,8 @@
     "qc": "python -I -B D:/AstraQC/Taikou3d/gate.py",
     "check": "python -B tools/build.py --check && npm test && npm run qc",
     "release": "npm run candidate && npm test && python -I -B D:/AstraQC/Taikou3d/gate.py --publish",
-    "test": "python -I -B tests/preview.py --candidate"
+    "test": "python -I -B tests/preview.py --candidate",
+    "test:life": "node --test tests/council.test.mjs tests/life-council.test.mjs tests/life.test.mjs tests/life-sleeves.mjs"
   },
   "dependencies": {
     "@astra/engine": "file:vendor/astra-engine-0.37.0.tgz"

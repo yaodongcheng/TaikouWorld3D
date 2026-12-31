@@ -3,12 +3,22 @@ import {chronicle} from '../sim/chronicle/runtime.mjs'
 import {householdGoal,guidePace} from '../../ai/household.mjs'
 import {walkStep,dist,waypoint} from '../towns/walk.mjs'
 import {sunrise,cast,openingLines} from './sunrise.mjs'
+import {
+  MARCH_COUNCIL,missionById,missionOffers,createCouncilState,
+  recordProposal,grantMission,missionBrief
+} from '../sim/council.mjs'
 
 const home={x:-7.6,y:2.8}
 const classicPlace=a=>a.y>28.8?'御殿':a.x< -4.8&&Math.abs(a.y-2.8)<1.6?'自宅':a.y>16.56?'清洲城内':a.y<7?'清洲町':'清洲城门'
 const turn=(a,b)=>a.heading=Math.atan2(b.x-a.x,a.y-b.y)
 // Only NPCs use waypoints. A cue is never a movement command for the controlled actor.
 const stations={courier:[.81,11.3],friend:[.74,10.8],elder:[1.69,12.2],rival:[-1.48,12.5],neighbor:[1.2,5.2]}
+// The study and the locked bridge market use different vertical scales but
+// share the same seating arrangement around the lord's dais.
+const courtSeats={
+  classic:{friend:[-1.35,32.10],elder:[1.35,32.35],rival:[1.75,31.30]},
+  bridge:{friend:[-1.25,92.65],elder:[1.25,92.95],rival:[1.80,92.05]}
+}
 
 function move(a,b,step,district){
   const target=district?district.next(a,b):waypoint({gate:true},a,b),d=dist(a,target)
@@ -24,6 +34,16 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   const id=role=>roles[role][0]
   const g=chronicle(sc,map,{control:id('retainer'),mode:'career'},saved?.world)
   const s=saved?.town??{people:local,phase:'free',line:0,answers:{},elapsed:0,focus:0,log:[],appointment:sc.opportunities.find(x=>x.id==='spring-council').window[0]}
+  s.council??=createCouncilState(MARCH_COUNCIL,0)
+  s.council.id??=MARCH_COUNCIL.id
+  s.council.agenda??={...MARCH_COUNCIL.agenda}
+  s.council.assignments??={}
+  s.council.proposals??=[]
+  s.council.queue??=[]
+  s.council.line??=0
+  s.council.notice??=''
+  s.council.plain??=false
+  s.revision??=0
   // Persist inventory by identity, including people currently under AI control.
   // Upgrade old town saves without changing any explicit empty slots.
   for(const a of Object.values(s.people)){
@@ -52,9 +72,11 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     a.relations[b.id]??='认识';b.relations[a.id]??='认识'
   }
   const note=event=>s.log.push({time:g.time,actor:g.control,event})
+  const officeOf=a=>MARCH_COUNCIL.offices[a.id]??a.rank
   const phase=(key,focus=0)=>{
     if(key!=='free')control?.reset()
     s.phase=key;s.focus=focus
+    s.revision++
     g.pause('dialogue',!['free','sleep'].includes(key))
   }
   const show=(role,words,choices=[],key='dialogue')=>{
@@ -75,6 +97,169 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     s.partner=null
     delete s.text
     phase('free')
+  }
+  function seatCourt(){
+    const c=s.council
+    if(c.status!=='upcoming'&&c.status!=='seated')return
+    const seats=district?courtSeats.bridge:courtSeats.classic,lord=person('lord')
+    for(const role of ['friend','elder','rival']){
+      const a=person(role),p=seats[role]
+      if(!a||!p)continue
+      a.x=p[0];a.y=p[1];a.onStage=true;delete a.approach;turn(a,lord)
+    }
+    lord.onStage=true;delete lord.approach;turn(lord,{x:lord.x,y:(district?91:31)})
+    c.status='seated';c.stage='awaiting'
+  }
+  function awardByRole(role,missionId){
+    const a=person(role),mission=missionById(missionId)
+    const result=grantMission(s.council,a.id,missionId,g.time,'chair',MARCH_COUNCIL)
+    if(result.ok){
+      if(result.assignment.resources.rice)a.rice=(a.rice??0)+result.assignment.resources.rice
+      if(result.assignment.resources.gold)a.publicFunds=(a.publicFunds??0)+result.assignment.resources.gold
+      note('主命 · '+a.name+'：'+mission.title)
+    }
+    return result
+  }
+  const openingDuties=Object.fromEntries(MARCH_COUNCIL.openingAssignments.map(x=>[x.actor,x.mission]))
+  function queueShow(stage,lines){
+    s.council.stage=stage;s.council.queue=lines;s.council.line=0;s.council.notice=''
+    return showQueue()
+  }
+  function showQueue(){
+    const c=s.council,q=c.queue[c.line]
+    if(!q)return endQueue(c.stage)
+    const a=me()
+    if(c.stage==='assign'&&c.line===1){
+      const p=person('elder')
+      if(p&&openingDuties[p.id])awardByRole('elder',openingDuties[p.id])
+    }
+    if(c.stage==='after'&&c.line===0){
+      const p=person('rival')
+      if(p&&openingDuties[p.id])awardByRole('rival',openingDuties[p.id])
+    }
+    if(q.role){
+      const p=person(q.role)
+      if(p){
+        if(p!==hero){turn(hero,p);turn(p,hero)}
+        if(q.role!=='retainer')s.partner=q.role
+        meet(hero,p)
+      }
+    }
+    return show(q.role||'',q.words,[],'dialogue')
+  }
+  function councilGoal(){
+    return queueShow('goal',[
+      {role:'lord',words:'那么，关于今后的方针，\n如你所知，\n吾家的最终目标即是统一天下。'},
+      {role:'lord',words:'首先得先巩固好守备才行，\n因此本月将进行内政。'}
+    ])
+  }
+  function askPolicy(){
+    const c=s.council;c.stage='ask';c.queue=[];c.line=0;s.partner='lord'
+    turn(hero,person('lord'));turn(person('lord'),hero)
+    return show('lord','关于此方针，\n谁还有其它的意见吗？',['对方针进言','不发一语'],'dialogue')
+  }
+  function beginAssignments(){
+    return queueShow('assign',[
+      {role:'lord',words:'那么，我现在要传达主命，\n胜家！'},
+      {role:'lord',words:'3000贯就给你了，\n去开发清洲城的矿山吧。'},
+      {role:'lord',words:'那么，诸位，\n你们选择自己该达成的主命吧。'}
+    ])
+  }
+  function openVolunteer(){
+    const c=s.council,offers=missionOffers(me().id)
+    phase('volunteer',Math.max(0,offers.findIndex(m=>m.eligible)))
+    c.stage='volunteer';c.queue=[];c.line=0;c.notice='';delete s.text
+    return offers
+  }
+  function openDecree(){
+    const c=s.council
+    phase('decree');c.stage='decree';c.queue=[];c.line=0;c.plain=false;c.notice='';delete s.text
+  }
+  function closeDecree(){
+    const c=s.council
+    c.stage='after';c.plain=false
+    return queueShow('after',[
+      {role:'lord',words:'成政，\n3000贯就给你了，\n去把清洲城的治安变好吧。'},
+      {role:'lord',words:'看样子，每个人的主命都\n已经交代完了。'},
+      {role:'rival',words:'我可不认为你能够达成主命……\n不过算了，\n唯独对你我是不会输的。'}
+    ])
+  }
+  function finishCouncil(){
+    const c=s.council
+    c.status='adjourned';c.active=false;c.stage='done';c.adjournedAt=g.time;c.queue=[]
+    for(const role of ['friend','elder','rival']){
+      const p=person(role)
+      if(p){p.onStage=false;delete p.approach}
+    }
+    note('评定结束，领取主命')
+    return resume()
+  }
+  function endQueue(stage){
+    switch(stage){
+      case 'intro_people':return queueShow('scold',[
+        {role:'rival',words:'新来的，吵死了！\n在信长大人驾临之前，\n你就不能安静一点啊！'}
+      ])
+      case 'scold':return councilGoal()
+      case 'goal':return askPolicy()
+      case 'proposal':return beginAssignments()
+      case 'grant':return openDecree()
+      case 'assign':return openVolunteer()
+      case 'after':return finishCouncil()
+    }
+  }
+  function advanceCouncilQueue(){
+    const c=s.council
+    if(c.line+1<c.queue.length){c.line++;return showQueue()}
+    return endQueue(c.stage)
+  }
+  function chooseProposal(label){
+    const c=s.council
+    if(!label)return askPolicy()
+    const proposal=MARCH_COUNCIL.proposals.find(p=>p.label===label)
+    if(!proposal)return
+    const result=recordProposal(c,me().id,proposal.id,g.time,MARCH_COUNCIL)
+    if(!result.ok)return
+    return queueShow('proposal',[
+      {role:'retainer',words:`主公，依在下的考量，\n这次若进行‘${proposal.label}’，\n我想应该较为适合。`},
+      {role:'rival',words:'藤吉郎！\n你对主公的考量能有什么了解，\n搞清楚你自己的身份！'},
+      {role:'lord',words:'……猴子的意见\n虽然也有可取之处，\n但这次无法采用。'},
+      {role:'rival',words:'主公，这是最好的选择。\n藤吉郎！不要胡乱发言！'}
+    ])
+  }
+  function councilForward(choice){
+    const c=s.council
+    if(c.queue.length&&c.line<c.queue.length)return advanceCouncilQueue()
+    switch(c.stage){
+      case 'greeting':
+        c.stage='intro_offer';s.partner='friend'
+        return show('friend','需要我介绍家中的重臣给你认识吗？',['拜托了','不用了'],'dialogue')
+      case 'intro_offer':
+        if(choice==='拜托了')return queueShow('intro_people',[
+          {role:'friend',words:'首先，坐在那边的是\n柴田胜家大人，之前你已经跟他见过面了。'},
+          {role:'friend',words:'若想在战场上活跃，\n那就要向胜家大人多多学习。'}
+        ])
+        return queueShow('scold',[
+          {role:'rival',words:'新来的，吵死了！\n在信长大人驾临之前，\n你就不能安静一点啊！'}
+        ])
+      case 'ask':
+        if(choice==='对方针进言'){
+          c.stage='propose';c.notice=''
+          return show('retainer','（那么，接下来要如何提案呢？）',['合战','计略','军备','关闭'],'dialogue')
+        }
+        if(choice==='不发一语'){note('在评定中保持沉默');return beginAssignments()}
+        return
+      case 'propose':return chooseProposal(choice)
+      case 'volunteer_return':return openVolunteer()
+    }
+  }
+  function startCouncil(){
+    const c=s.council
+    if(c.status!=='seated')return false
+    c.status='session';c.active=true;c.openedAt=g.time;c.stage='greeting';c.queue=[];c.line=0
+    s.partner='friend';turn(hero,person('friend'));turn(person('friend'),hero)
+    note('入席参加评定')
+    show('friend','哦哦，藤吉郎！\n看样子你还很准时嘛。',[],'dialogue')
+    return true
   }
   function beginLine(){
     let [role,words,tag]=lines[s.line]
@@ -125,6 +310,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     show(role,role?words:'（'+words+'）',tag?.endsWith('问答')?['不知道','知道']:[])
   }
   function forward(choice){
+    if(s.council.active)return councilForward(choice)
     const tag=lines[s.line][2]
     if(tag?.endsWith('问答'))s.answers[tag]=choice
     s.line++
@@ -168,6 +354,14 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       return cue
     }
     if(me()===hero&&s.line===lines.length&&hero.facts.includes('三月初一辰时评定')){
+      if(s.council.status==='seated'&&g.time>=s.appointment)
+        return {kind:'评定',title:'入殿参加评定',detail:'出门往北过木桥，穿过城门，直行至御殿，在主君面前入席。'}
+      const assignment=s.council.assignments[hero.id]
+      if(s.council.status==='adjourned'&&assignment){
+        const mission=missionById(assignment.missionId)
+        const days=Math.max(0,Math.ceil((assignment.dueAt-g.time)/86400))
+        return {kind:'主命',title:mission.title+'　余 '+days+'日',detail:missionBrief(mission)+' 复命对象：'+person('lord').name+'。'}
+      }
       if(g.time>=s.appointment)return {kind:'日程',title:'今日进城评定',detail:'出门往北过木桥，穿过城门，直行至御殿。'}
       if(locationOf(hero)!=='自宅')return {kind:'日程',title:'走访或回家歇息',detail:'明日辰时评定。可入殿请教主公，也可从桥南往西回家。'}
     }
@@ -179,7 +373,9 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       id:[a.id,s.line,target?.id??subject,action].join('/'),action,subject,target
     })
     if(cue?.ready)return offer(cue.action,cue.target,cue.role==='elder'?'武士':cue.target.name)
-    if(where==='御殿'&&a.audience&&dist(a,person('lord'))<3.8&&!cue)return offer('请教',person('lord'))
+    if(s.council.status==='seated'&&g.time>=s.appointment&&a===hero&&where==='御殿'&&dist(a,person('lord'))<3.8)
+      return offer('入席',person('lord'),'评定')
+    if(s.council.status!=='seated'&&where==='御殿'&&a.audience&&dist(a,person('lord'))<3.8&&!cue)return offer('请教',person('lord'))
     if(where==='自宅'&&a===hero&&!cue&&dist(hero,home)<2.25){
       if(!a.visited)return person('courier').approach?null:offer('交谈',person('courier'))
       if(a.eligible&&g.time<s.appointment&&a.facts.includes('三月初一辰时评定'))return offer('歇息',null,'自宅')
@@ -193,6 +389,8 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       note('交谈 · '+person(cue.role).name)
       return beginLine()
     }
+    if(s.council.status==='seated'&&g.time>=s.appointment&&a===hero&&locationOf(a)==='御殿'&&dist(a,person('lord'))<3.8)
+      return startCouncil()
     if(locationOf(a)==='御殿'){
       s.partner='lord';turn(a,person('lord'));turn(person('lord'),a)
       return show('lord',script[50]??'有什么事？',['请教战略','告辞'],'topic')
@@ -206,17 +404,62 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   }
   function act(key,expected){
     const p=s.phase
+    s.revision++
+    if(key==='focus'&&Number.isInteger(expected)&&p!=='volunteer'&&p!=='decree'&&s.text?.choices?.[expected]!==undefined){
+      s.focus=expected;return
+    }
+    if(p==='volunteer'){
+      const offers=missionOffers(me().id)
+      if(!offers.length)return
+      if(key==='pick'){
+        const i=offers.findIndex(item=>item.id===expected)
+        if(i>=0){s.focus=i;s.council.notice=''}
+        return
+      }
+      if(key==='up'||key==='down'){
+        s.focus=(s.focus+offers.length+(key==='up'?-1:1))%offers.length;s.council.notice='';return
+      }
+      if(key==='back'){
+        s.partner='lord';s.council.stage='volunteer_return';s.council.queue=[];s.council.notice=''
+        return show('lord','那么，诸位，\n你们选择自己该达成的主命吧。',[],'dialogue')
+      }
+      if(key==='choose'){
+        const i=offers.findIndex(item=>item.id===expected)
+        if(i<0)return
+        s.focus=i
+      }else if(key!=='ok')return
+      const mission=offers[s.focus]
+      if(!mission?.eligible){s.council.notice=mission?.reason||'';return}
+      const result=grantMission(s.council,me().id,mission.id,g.time,'self',MARCH_COUNCIL)
+      if(!result.ok){s.council.notice=result.error;return}
+      const a=me(),issued=result.assignment.resources
+      if(issued.rice)a.rice=(a.rice??0)+issued.rice
+      if(issued.gold)a.publicFunds=(a.publicFunds??0)+issued.gold
+      note('领命 · '+mission.title);s.council.notice=''
+      if(mission.grantSpeech)return queueShow('grant',[mission.grantSpeech])
+      return openDecree()
+    }
+    if(p==='decree'){
+      if(key==='list'){s.council.plain=!s.council.plain;return}
+      if(key==='ok'||key==='back')return closeDecree()
+      return
+    }
     if(p==='free'){
       const current=context()
       if(key==='ok'&&current&&(!expected||expected===current.id))interact()
       return
     }
     if(!g.paused)return
+    if(!s.text)return
     const list=s.text.choices
     if(['up','down'].includes(key)&&list.length){
       s.focus=(s.focus+list.length+(key==='up'?-1:1))%list.length;return
     }
     if(key==='back'){
+      if(p==='dialogue'&&s.council.active){
+        if(s.council.stage==='propose')return askPolicy()
+        return
+      }
       if(['topic','rest'].includes(p))resume()
       return
     }
@@ -236,7 +479,13 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
           show('retainer',script[57]??'有劳了。这里我还熟，你去吧。',[],'dismiss')
       case 'dismiss':release('courier');return resume()
       case 'rest':return show('retainer',script[60]??'明日得去评定，今晚早些歇下吧。',[],'reminder')
-      case 'reminder':return phase('sleep')
+      case 'reminder':{
+        const visitor=person('courier')
+        visitor.x=-5.45;visitor.y=3.37;visitor.onStage=true;delete visitor.approach
+        turn(visitor,hero);turn(hero,visitor);s.partner='courier'
+        return show('courier','木下藤吉郎大人，\n已经到了召开评定的时候，\n请务必在五天之内入城晋见。',[],'visitor')
+      }
+      case 'visitor':release('courier');return phase('sleep')
       case 'awake':return resume()
     }
   }
@@ -248,6 +497,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       g.advance(chunk)
       if(g.time===s.appointment){
         const resident=person('neighbor');resident.x=2.2;resident.y=-8
+        seatCourt()
         note('在家醒来');show('retainer',script[63]??'辰时了。今天是评定的日子，该从家里动身了。',[],'awake')
       }
       return
@@ -258,8 +508,8 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       other.moving=false
       if(other===a)continue
       if(other.approach){
-        const guiding=district&&a===hero&&other===person('friend')
-        const speed=guiding?guidePace(other,hero,other.approach):2.65
+        const guiding=a===hero&&other===person('friend')
+        const speed=guiding?(district?guidePace(other,hero,other.approach):3.05):2.65
         if(!speed){turn(other,hero);continue}
         move(other,other.approach,dt*speed,district)
         other.moving=true
@@ -288,9 +538,24 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     if(target!==hero.id)release('retainer')
     note('接管');return true
   }
+  function councilView(){
+    const c=s.council,a=me(),offers=missionOffers(a.id),assignment=c.assignments[a.id],mission=assignment?missionById(assignment.missionId):null
+    return {
+      active:!!c.active,status:c.status,stage:c.stage,agenda:{...c.agenda},
+      self:{id:a.id,name:a.name,rank:officeOf(a),house:c.agenda.house},
+      missions:offers,focused:offers[s.focus]?.id??null,notice:c.notice,plain:!!c.plain,
+      decree:mission?{
+        mission:structuredClone(mission),assignment:structuredClone(assignment),name:a.name,rank:officeOf(a),
+        issuer:person('lord').name,house:c.agenda.house,dateLabel:'永禄三年　三月初一',
+        remainDays:Math.max(0,Math.ceil((assignment.dueAt-g.time)/86400))
+      }:null
+    }
+  }
+  if(g.time>=s.appointment&&s.council.status==='upcoming'&&hero.eligible)seatCourt()
   if(!saved)sendTo('courier')
   return {act,tick,switchTo,save:()=>({town:structuredClone(s),world:g.save()}),
     snapshot:()=>({time:g.time,epoch:g.epoch,person:structuredClone(me()),location:locationOf(me()),phase:s.phase}),
     get frame(){return frame()},get guide(){return guide()},get context(){return context()},get player(){return me()},get now(){return g.time},get place(){return locationOf(me())},
+    get councilView(){return councilView()},
     get partner(){return s.partner?person(s.partner):null},get area(){return s}}
 }

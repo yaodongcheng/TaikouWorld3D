@@ -8,6 +8,7 @@ import {firstVolume} from './book.mjs'
 import {experience} from './experience.mjs'
 import {sunrise} from './sunrise.mjs'
 import {townScene} from './scene.mjs'
+import {councilAgenda,volunteerPaper,decreeSheet} from './council-view.mjs'
 import {createGamepadReader,radialStick} from '@astra/engine/input'
 import {menuButton} from '../shared/character-control.mjs'
 import {utterance} from '../shared/utterance.js'
@@ -126,8 +127,9 @@ function fieldInfo(a,p){
   make('b',hud,'',a.name)
   make('span',hud,'',a.role==='retainer'&&!a.eligible?'织田家':'织田家 · '+a.rank)
   make('small',hud,'','永禄三年　'+date()+'日')
-  gear.hidden=p==='awake'
+  gear.hidden=p==='awake'||p==='volunteer'||p==='decree'||!!game.councilView?.active
   meters.vitals(a.hp,a.max,a.stamina,a.medicine)
+  if(game.councilView?.active)councilAgenda(field,game.councilView,make)
   if(p!=='free')return
   if(game.guide)taskStrip(game.guide)
   if(shown){
@@ -139,7 +141,8 @@ function fieldInfo(a,p){
 function display(){
   const s=game.area,a=game.player,p=s.phase
   const offer=game.context
-  const sig=[p,s.line,s.focus,a.id,game.place,offer?.id,game.guide?.title,date(),Math.floor(game.now/3600)].join('-')
+  const cv=game.councilView
+  const sig=[p,s.line,s.focus,a.id,game.place,offer?.id,game.guide?.title,date(),Math.floor(game.now/3600),s.revision].join('-')
   if(sig===previous)return
   if(field.dataset.mode!==p){
     keys.clear();shift.clear();press=null;anchor=null;mouse.clear();cursor=false
@@ -147,10 +150,13 @@ function display(){
   }
   previous=sig;field.dataset.mode=p;marker=null;shown=offer;updateKeycap=null
   field.replaceChildren();gear.hidden=true
-  if(['free','rest','sleep','awake'].includes(p)){
+  field.classList.toggle('council',!!cv?.active)
+  if(s.council?.active||p==='volunteer'||p==='decree'||['free','rest','sleep','awake'].includes(p)){
     fieldInfo(a,p)
     if(p==='free')checkpoint()
   }
+  if(p==='volunteer')return volunteerPaper(field,cv,make,send)
+  if(p==='decree')return decreeSheet(field,cv,make,send)
   if(['free','sleep'].includes(p))return
   const {speaker,words,choices}=s.text
   if(p!=='rest')utterance(make('div',field,''),speaker,words,make,false,!choices.length)
@@ -158,8 +164,8 @@ function display(){
   choices.forEach((choice,i)=>{
     const label=p==='rest'&&!i?choice+'　'+words:choice
     const item=make('button',parent,i===s.focus?'current':'',label)
-    item.onpointermove=()=>{if(i!==s.focus){s.focus=i;display()}}
-    item.onclick=e=>{e.stopPropagation();s.focus=i;send('ok')}
+    item.onpointermove=()=>{if(i!==s.focus)send('focus',i)}
+    item.onclick=e=>{e.stopPropagation();send('focus',i);send('ok')}
   })
 }
 const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
@@ -186,8 +192,10 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
 function send(action,id){
   if(!action||loading)return
   if(!game)return menu(action)
-  if(id&&id!==shown?.id)return
-  if(game.area.phase==='free'&&action==='ok'&&!shown)return
+  if(game.area.phase==='free'){
+    if(id&&id!==shown?.id)return
+    if(action==='ok'&&!shown)return
+  }
   game.act(action,id??shown?.id);display()
 }
 const binds={Enter:'ok',' ':'ok',Escape:'back',Backspace:'back',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'up',ArrowRight:'down',
@@ -198,6 +206,9 @@ addEventListener('keydown',event=>{
   if(event.repeat)return
   if(event.target.closest('.quest')&&event.key==='Enter')return
   keys.add(event.code)
+  if(game?.area.phase==='decree'&&event.code==='Space'){
+    event.preventDefault();send('list');return
+  }
   if(game?.area.phase==='free'&&!loading){
     if(event.code==='Escape'){
       cursor=true;anchor=null;mouse.clear();releaseMouse()
@@ -303,6 +314,7 @@ async function frame(t){
   if(device&&(button||device.axes.some(v=>Math.abs(v)>.25)))hint(device)
   const pad=device?.buttons.map(b=>b.pressed)??[]
   const free=game?.area.phase==='free'&&!loading
+  if(game?.area.phase==='decree'&&pad[2]&&!padKeys[2])send('list')
   if(free){
     const edge=i=>pad[i]&&!padKeys[i]
     const command=scene.control.command

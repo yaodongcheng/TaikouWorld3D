@@ -1,4 +1,4 @@
-import os,sys,time,websocket,urllib.request,base64,json,subprocess,tempfile,threading,queue
+import os,sys,time,math,websocket,urllib.request,base64,json,subprocess,tempfile,threading,queue
 from pathlib import Path
 root=Path.cwd()
 city='--kiyosu' in sys.argv
@@ -646,7 +646,128 @@ try:
  ready();shot('home',.85)
  tap('e');phase('tutorial');tap('ArrowDown');shot('tutorial',1.3);tap();shot('decline',1.2);tap()
  phase('free');shot('rest',1.1);tap();shot('choice',1.1);tap();shot('night',1.1);tap()
+ phase('visitor');shot('visitor',1.2);tap()
  phase('awake');shot('dawn',1.4);tap();shot('morning',1.3)
+ if '--council' in sys.argv:
+  # Continue the same uninterrupted first playthrough: awake at home, walk to
+  # the hall, sit in the first council, propose, take a real mission, leave.
+  assert ev("taikouInspect.current().location")=='自宅'
+  def look_yaw():
+   x,y,z,w=ev('taikouInspect.shot().rotation')
+   fx=-2*(x*z+w*y);north=1-2*(x*x+y*y)
+   return math.atan2(north,fx)
+  def axis_walk(axis,target,limit=35):
+   mark(['沿街步行',axis,target])
+   heldKey=None;begin=time.time();last=time.time()
+   while time.time()-begin<limit:
+    p=ev('taikouInspect.current().person')
+    cur=p[axis]
+    if abs(target-cur)<=.28:break
+    direction=1 if target>cur else -1
+    a=look_yaw()
+    keys={'w':(math.cos(a),math.sin(a)),'s':(-math.cos(a),-math.sin(a)),
+          'd':(math.sin(a),-math.cos(a)),'a':(-math.sin(a),math.cos(a))}
+    want=(direction,0) if axis=='x' else (0,direction)
+    chosen=max(keys,key=lambda k:keys[k][0]*want[0]+keys[k][1]*want[1])
+    if chosen!=heldKey:
+     if heldKey:c('Input.dispatchKeyEvent',type='keyUp',key=heldKey,code='Key'+heldKey.upper())
+     heldKey=chosen;mark('按住 '+chosen+' 走向 '+axis+' '+str(target))
+     c('Input.dispatchKeyEvent',type='keyDown',key=chosen,code='Key'+chosen.upper())
+    time.sleep(.09)
+    now=time.time()
+    if now-last>3:
+     last=now;shot('council-walk-'+axis+'-'+str(round(target)),.01)
+   if heldKey:c('Input.dispatchKeyEvent',type='keyUp',key=heldKey,code='Key'+heldKey.upper())
+   time.sleep(.2)
+   if time.time()-begin>=limit:raise Exception(['步行超时',axis,target,ev('taikouInspect.current().person')])
+  axis_walk('x',-.44)
+  axis_walk('y',31.35)
+  assert ev("taikouInspect.current().location")=='御殿'
+  wait_for("!!document.querySelector('.actions button')",12)
+  assert ev("document.querySelector('.actions button span').textContent")=='入席',state()
+  assert ev("document.querySelector('.actions strong').textContent")=='评定',state()
+  shot('council-entrance',.55)
+  tap('e');phase('dialogue');shot('council-greeting',.8)
+  assert ev("document.querySelector('.agenda')!==null")
+  assert '内政' in ev("document.querySelector('.agenda').innerText")
+  assert '大方针' in ev("document.querySelector('.agenda').innerText")
+  tap();phase('dialogue');shot('council-intro-offer',.7)
+  assert '重臣' in ev("document.querySelector('#field').innerText")
+  tap()
+  for _ in range(13):
+   if ev("Array.from(document.querySelectorAll('.answers button')).some(b=>b.textContent==='对方针进言')"):break
+   assert ev("taikouInspect.current().phase")=='dialogue'
+   tap();time.sleep(.14)
+  assert ev("Array.from(document.querySelectorAll('.answers button')).map(b=>b.textContent).join('|')")=='对方针进言|不发一语'
+  shot('council-ask',.7)
+  tap();phase('dialogue');shot('council-proposal',.65)
+  assert ev("Array.from(document.querySelectorAll('.answers button')).map(b=>b.textContent).join('|')")=='合战|计略|军备|关闭'
+  tap('ArrowDown');tap('ArrowDown')
+  assert ev("document.querySelector('.answers .current').textContent")=='军备'
+  shot('council-proposal-armament',.55)
+  tap();shot('council-proposal-made',.7)
+  for _ in range(12):
+   if ev("taikouInspect.current().phase")=='volunteer':break
+   assert ev("taikouInspect.current().phase")=='dialogue'
+   tap();time.sleep(.13)
+  assert ev("!!document.querySelector('.mission-paper')")
+  assert ev("document.querySelector('.agenda').innerText.includes('内政')")
+  assert ev("document.querySelector('.mission-row.current').dataset.mission")=='sell-rice'
+  assert ev("Array.from(document.querySelectorAll('.mission-row.unavailable')).length")==4
+  assert ev("document.querySelector('.paper-button.primary').textContent")=='自荐卖出兵粮'
+  shot('council-missions',.85)
+  for _ in range(4):tap('ArrowUp')
+  assert ev("document.querySelector('.mission-row.current').dataset.mission")=='develop-fields'
+  assert ev("document.querySelector('.paper-button.primary').disabled")
+  shot('council-missions-denied',.55)
+  tap();assert ev("taikouInspect.current().phase")=='volunteer'
+  assert '身份不足' in ev("document.querySelector('.mission-foot').innerText")
+  shot('council-missions-denied-feedback',.45)
+  for _ in range(4):tap('ArrowDown')
+  assert ev("document.querySelector('.mission-row.current').dataset.mission")=='sell-rice'
+  shot('council-missions-sell-rice',.45)
+  tap();phase('dialogue');shot('council-grant-speech',.7)
+  tap();phase('decree')
+  assert ev("!!document.querySelector('.decree-paper')")
+  shot('council-decree-hand',.85)
+  tap('Space');assert ev("document.querySelector('.decree-paper').classList.contains('plain')")
+  shot('council-decree-plain',.65)
+  tap('Space');assert not ev("document.querySelector('.decree-paper').classList.contains('plain')")
+  tap();phase('dialogue');shot('council-after-decree',.7)
+  for _ in range(8):
+   if ev("taikouInspect.current().phase")=='free':break
+   assert ev("taikouInspect.current().phase")=='dialogue'
+   tap();time.sleep(.15)
+  phase('free');shot('council-complete',1.2)
+  assert ev("document.querySelector('.quest')?.innerText.includes('卖出兵粮')")
+  assert ev("document.querySelector('#field').innerText.includes('余 60日')")
+  record=ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town")
+  assert record['council']['status']=='adjourned'
+  assert record['council']['assignments']['hideyoshi']['missionId']=='sell-rice'
+  assert record['council']['assignments']['hideyoshi']['resources']['rice']==3000
+  assert record['council']['assignments']['sassa']['missionId']=='restore-order'
+  assert record['council']['assignments']['shibata']['missionId']=='develop-mine'
+  assert record['people']['hideyoshi']['rice']==3000
+  assert record['people']['hideyoshi']['money']==20
+  assert record['council']['agenda']['policy']=='内政'
+  assert record['council']['proposals'][-1]['adopted'] is False
+  assert record['people']['shibata']['publicFunds']==3000
+  assert record['people']['sassa']['publicFunds']==3000
+  mark(['主命落卷',record['council']['assignments']])
+  c('Page.stopScreencast');time.sleep(.25)
+  (dst/'timing.json').write_text(json.dumps([start,time.time(),frames]))
+  (dst/'主命状态.json').write_text(json.dumps({'council':record['council'],'person':record['people']['hideyoshi']},ensure_ascii=False,indent=1),'utf8')
+  # Reload through the normal A02 bookmark and regain the same task and place.
+  c('Page.reload');wait_for("document.querySelector('#book')?.dataset.page==='A02'")
+  tap();wait_for('!!window.taikouInspect');ready()
+  shot('council-restored',1.1)
+  assert ev("taikouInspect.current().person.id")=='hideyoshi'
+  assert ev("taikouInspect.current().location")=='御殿'
+  assert ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town.council.status")=='adjourned'
+  assert ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town.council.assignments.hideyoshi.missionId")=='sell-rice'
+  assert not errors,errors
+  print('COUNCIL OK',flush=True)
+  sys.exit(0)
  mark(ev('taikouInspect.sound()'))
  c('Page.stopScreencast');time.sleep(.2)
  (dst/'timing.json').write_text(json.dumps([start,time.time(),frames]))

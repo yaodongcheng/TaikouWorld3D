@@ -54,7 +54,7 @@
     ["剑术道馆","duel","labs/elements/raid.js#function createRaid","实战读数、架势、锁定、冷却与数量","复用道馆控件，俯视切底栏，保留取消与重试"]
   ],
   "界面与3C入口": [
-    ["日轮之章","1 2 3 4 5 7 8 9 17 22","src/web/life","page.html style.css book.mjs main.mjs scene.mjs sleeves.mjs breeze.mjs field-control.mjs field-gear.mjs","首册 A01 至 C05。专项 07 Z11–14 开弓，近战复用 melee。E07 传召、问答，专项 05 J39/J40 指引、首册 E02/E05/E06/E22 右下交互、Z23 歇息。跟随使用 createViewRig，开卷、对话和自由行动分开验证"],
+    ["日轮之章","1 2 3 4 5 7 8 9 17 22","src/web/life","page.html style.css book.mjs main.mjs scene.mjs sleeves.mjs breeze.mjs field-control.mjs field-gear.mjs council-view.mjs","首册 A01 至 C05。专项 07 Z11–14 开弓，近战复用 melee。E07 传召、问答，专项 05 J39/J40 指引、首册 E02/E05/E06/E22 右下交互、Z23 歇息。F03 评定议程、F08 自荐主命与 F10 主命状用可复用和纸控件动态生成。跟随使用 createViewRig，开卷、对话、评定和自由行动分开验证"],
     ["清洲生涯","1 2 3 4 5 6 7 8 9 10 12 13 14 15 17 18 19 20 21 25","src/web/career","map.js style.css travel.css washi.css volume.js road-ink.js","书页、绘札、名册、对白、旅途控件。验证焦点、确认与返回"],
     ["清洲街道","11 22 26","src/web/career","field.css walk.js lane.js","常驻读数与对白。过场镜头只服务演出"],
     ["行旅原型","6 11 16 18 20 21 22 24 25","src/web/journey","map.js walk.js dojo.js journey.css","旧流程只供查阅，保留位置、存档和返回协议"],
@@ -473,12 +473,12 @@
       "关闭":"node tools/audit-input.mjs 验单、双手柄选取与一次确认。两视角、按住与松开、暂停和实体手柄分别复验"
     },
     {
-      "id":"life","能力":"日轮之章 · 清洲从开卷到自由行动与请教","目标":"life","依据":"docs/design/EVENTS-01.md","记录":"docs/design/SUNRISE-01.md",
-      "归属":["src/web/shared/field-actions.mjs","src/web/shared/bow-sight.mjs","src/web/life/field-gear.mjs","src/web/life/field-control.mjs","src/web/life/main.mjs","src/web/life/page.html","src/web/life/style.css","src/web/life/scene.mjs","src/web/life/sleeves.mjs","src/web/life/breeze.mjs","src/web/life/book.mjs","src/web/life/district.mjs","src/web/life/sunrise.mjs","src/web/life/experience.mjs","src/ai/household.mjs","src/web/towns/walk.mjs"],
-      "调用":["tools/life_preview.py","tools/historical_cast.py","tools/world-motion.mjs","tools/kiyosu_district.py","tools/animation-inspect.mjs","src/combat/character-audio.mjs","tools/character_audio.py","tools/build.py"],"回归":["tests/life.test.mjs","tests/life-sleeves.mjs","tests/life-browser.py"],"参照":"book field clock save kit",
+      "id":"life","能力":"日轮之章 · 清洲从开卷到首次评定与领命","目标":"life","依据":"docs/design/EVENTS-01.md","记录":"docs/design/SUNRISE-01.md",
+      "归属":["src/web/shared/field-actions.mjs","src/web/shared/bow-sight.mjs","src/web/life/field-gear.mjs","src/web/life/field-control.mjs","src/web/life/main.mjs","src/web/life/page.html","src/web/life/style.css","src/web/life/scene.mjs","src/web/life/sleeves.mjs","src/web/life/breeze.mjs","src/web/life/book.mjs","src/web/life/district.mjs","src/web/life/sunrise.mjs","src/web/life/experience.mjs","src/web/life/council-view.mjs","src/web/sim/council.mjs","src/ai/household.mjs","src/web/towns/walk.mjs"],
+      "调用":["tools/life_preview.py","tools/historical_cast.py","tools/world-motion.mjs","tools/kiyosu_district.py","tools/animation-inspect.mjs","src/combat/character-audio.mjs","tools/character_audio.py","tools/build.py"],"回归":["tests/life.test.mjs","tests/life-sleeves.mjs","tests/life-council.test.mjs","tests/council.test.mjs","tests/life-browser.py"],"参照":"book field clock save kit",
       "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
-      "证据":"日轮首段共用同局时钟、人物、清洲街区、近战动作与控件。空格跳跃、Shift 轻点闪避、按住疾跑转常跑、移动鼠标转镜、连击收势、持刀与临时举弓互斥仅限本机，无城内敌对结算",
-      "关闭":"从 A01 手动步行、交谈、请教与归宅，复验跳跃落地、短按和长按互斥、持刀举弓后恢复，另验任务收展、非宽屏装备、同局换人及跨日恢复"
+      "证据":"日轮首段共用同局时钟、人物、清洲街区、近战动作与控件。空格跳跃、Shift 轻点闪避、按住疾跑转常跑、移动鼠标转镜、连击收势、持刀与临时举弓互斥仅限本机，无城内敌对结算。2026-12-31 从 A01 到三月初一，玩家步行入殿并完成首次评定、进言被驳、自荐卖出兵粮与主命状，发下三千石记在本人和主命记录中；NPC 同期领命，A02 读档保留",
+      "关闭":"从 A01 手动步行、交谈、请教与归宅，复验跳跃落地、短按和长按互斥、持刀举弓后恢复，另验任务收展、非宽屏装备、同局换人及跨日恢复。首次评定还要复验跪坐、主持者及其他家臣视角、NPC 自主选事、出城米屋交易和复命结算；交易 UI 定稿前不进入后续"
     },
     {
       "id":"book","能力":"古书开卷、选人、绘札与手动存读","目标":"career","依据":"docs/design/VISUAL-LANGUAGE.md","记录":"docs/design/career.md",
