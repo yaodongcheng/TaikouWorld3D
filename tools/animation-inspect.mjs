@@ -5,6 +5,9 @@ import {resolve} from 'node:path'
 const name=process.argv[2]
 if(!/^[a-z0-9][a-z0-9_-]*$/i.test(name??''))throw Error('需要本机录像目录名')
 const dir=resolve('docs/.local',name)
+// Resolve the installed public entry once. Replay remains portable offline.
+const viewer=readFileSync(new URL(import.meta.resolve('@astra/engine/animation-inspector'))).toString('base64')
+const video=['sunrise.mp4','controls.mp4'].find(file=>existsSync(resolve(dir,file)))
 const data=JSON.parse(readFileSync(resolve(dir,'动画.json'),'utf8'))
 const entries=Object.entries(data)
 let sound=null
@@ -32,27 +35,27 @@ h1{font-size:23px;margin:0 auto 0 0}header,nav{display:flex;gap:10px;align-items
 button,select{font:inherit;background:#242c35;border:1px solid #45515c;color:inherit;padding:5px 10px;border-radius:5px;cursor:pointer}
 button:hover,select:hover{border-color:#eac38c}main{display:grid;grid-template-columns:1.55fr 1fr;gap:24px}img{width:100%;display:block}
 article{min-width:0}h2{color:#eac38c;font-size:16px;margin:14px 0 5px}aside h2:first-child{margin-top:0}
-section{display:grid;grid-template-columns:1fr 5em;gap:2px;border-bottom:1px solid #303740;padding:3px 9px}
-.active{color:#94f8db;background:#16453f;box-shadow:inset 3px 0 #94f8db}
-code,small{color:#aebfcb}code{font-size:12px;grid-column:1/-1;overflow-wrap:anywhere}
-b{text-align:right;font-size:13px}p{white-space:pre-wrap;margin:6px 0}a{color:#eac38c} @media(max-width:890px){main{display:block}}
+p{white-space:pre-wrap;margin:6px 0;overflow-wrap:anywhere}aside{min-width:0}a{color:#eac38c} @media(max-width:890px){main{display:block}}
 </style>
 <header><h1>清洲　/　角色动画检查</h1><nav><button id="back">上一采样</button><select id="frame" aria-label="操作采样"></select><button id="next">下一采样</button><select id="who" aria-label="人物"></select></nav></header>
-<main><article><img id="shot" alt="操作附近的实机画面"><small>画面在读取状态后截取，可能相差数帧。切换人物只查看当时的记录。　<a href="操作.json">输入记录</a>　<a href="sunrise.mp4">连续实机</a></small>
+<main><article><img id="shot" alt="操作附近的实机画面"><small>画面在读取状态后截取，可能相差数帧。切换人物只查看当时的记录。　<a href="操作.json">输入记录</a>　${video?'<a href="'+video+'">连续实机</a>':''}</small>
 <h2>当前姿势</h2><p id="status"></p><div id="audio" hidden><h2>动作音轨　·　采样附近的已播放事件</h2>
 <audio style="width:100%" id="mix" controls preload="metadata"></audio>
 <small>下方按所选人物过滤。播放器保留现场完整混音，时间从本次实录起算。</small><p id="markers"></p></div>
 <h2>主控最近的状态变化 · 新到旧</h2><p id="events"></p>
 <h2>现场动作绑定 · 编号 / 总帧数</h2><p id="clips"></p></article><aside id="rules"></aside></main>
-<script>
+<script type="module">
+import {createAnimationInspector} from 'data:text/javascript;base64,${viewer}'
 const data=${JSON.stringify(data).replaceAll('<','\\u003c')}
+const videoSource=${JSON.stringify(video??null)}
 const sound=${JSON.stringify(sound).replaceAll('<','\\u003c')}
 const get=id=>document.getElementById(id),frame=get('frame'),who=get('who')
 Object.keys(data).forEach((k,i)=>frame.add(new Option((i+1)+'　'+k,k)))
 if(sound){
  get('audio').hidden=false
- get('mix').src='sunrise.mp4'
+ if(videoSource)get('mix').src=videoSource
 }
+let graph,definition
 function change(){
  const k=frame.value,actors=data[k].actors,last=who.value
  if(sound)get('mix').currentTime=Math.max(0,sound.at[k]-1.5)
@@ -63,26 +66,19 @@ function change(){
  render()
 }
 function render(){
- const {actors,layers,events,clips}=data[frame.value],a=actors[who.value],r=get('rules')
+ const {actors,layers,events,clips}=data[frame.value],a=actors[who.value]
  if(sound){
    const t=sound.at[frame.value]
    const lines=sound.events.filter(e=>e.actor===who.value&&e.seconds>=t-1.5&&e.seconds<t+.6)
    get('markers').textContent=lines.map(e=>e.seconds.toFixed(2)+' 秒　'+e.clip+' / '+e.frame+' 帧　'+e.event).join('\\n')||'此段无已播放事件'
  }
- r.replaceChildren()
- for(const layer of ['base','weapon']){
-   const h=document.createElement('h2')
-   h.textContent=(layer==='base'?'基础层':'武器层')+'　'+a[layer]+'　'+Math.round(a[layer+'Weight']*100)+'%'
-   r.append(h)
-   for(const s of layers[layer]){
-     const e=document.createElement('section'),b=document.createElement('b'),c=document.createElement('code')
-     e.className=s.name===a[layer]?'active':''
-     e.textContent=s.label+'　'+s.name
-     b.textContent=Math.round(s.fade*1000)+' ms'
-     c.textContent=s.condition
-     e.append(b,c);r.append(e)
-   }
+ const signature=JSON.stringify(layers)
+ if(signature!==definition){
+   graph?.dispose()
+   graph=createAnimationInspector(get('rules'),layers,{labels:{base:'基础运动',weapon:'武器动作'}})
+   definition=signature
  }
+ graph.update(a.graph??Object.fromEntries(Object.keys(layers).map(key=>[key,{state:a[key],weight:a[key+'Weight']}])))
  const t=a.recovery
  get('status').textContent=[a.base,a.weapon,a.cut&&('第 '+a.sequence+' 刀　'+a.cut+' / '+a.sample),a.frame!=null&&('跳跃帧 '+a.frame.toFixed(1)),t&&('收势 '+t.id+'　原片帧 '+t.frame.toFixed(1)+'　已过 '+t.ticks+' 拍')].filter(Boolean).join('　·　')
  get('events').textContent=events.slice().reverse().map(e=>e.actor+'　'+(e.type==='strike'?'出招 '+e.id+' #'+e.sequence:e.type==='recovery'?'收势 '+(e.active?'开始':'结束'):((e.from??'初始')+' → '+e.to))).join('\\n')

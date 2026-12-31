@@ -69,6 +69,36 @@ try:
  def go():
   c('Page.navigate',url=(root/entry).as_uri())
   wait_for("document.querySelector('#book')?.dataset.page")
+ if '--graph' in sys.argv:
+  source=(root/'docs/.local'/sys.argv[sys.argv.index('--graph')+1]).resolve()
+  assert source.parent==dst.resolve().parent
+  capture=json.loads((source/'动画.json').read_text('utf8'))
+  c('Emulation.setDeviceMetricsOverride',width=1440,height=1020,deviceScaleFactor=1,mobile=False)
+  c('Page.navigate',url=(source/'animation.html').as_uri())
+  start=time.time()
+  wait_for("document.querySelector('.astra-graph .node[data-live=current]')&&document.querySelector('#shot').naturalWidth>0")
+  def graph_node():
+   return ev("document.querySelector('.astra-graph .node[data-live=current] .small').textContent")
+  def match(layer):
+   key,actor=ev("[document.getElementById('frame').value,document.getElementById('who').value]")
+   assert graph_node()==capture[key]['actors'][actor][layer]
+  match('base')
+  shot('base')
+  ev("document.querySelector('.astra-graph .tabs button:last-child').click()")
+  match('weapon')
+  ev("document.querySelector('.astra-graph .node').click()")
+  assert ev("document.querySelector('.astra-graph .detail').textContent.includes('bow/release')")
+  ev("document.querySelector('.astra-graph .node').click()")
+  ev("document.getElementById('frame').value='full';document.getElementById('frame').onchange()")
+  match('weapon')
+  shot('weapon')
+  ev("document.getElementById('who').value='shinobi';document.getElementById('who').onchange()")
+  match('weapon')
+  ev("document.getElementById('back').click()")
+  match('weapon')
+  assert not errors,errors
+  print('INSPECTOR OK',flush=True)
+  sys.exit(0)
  go()
  if '--audio' in sys.argv:
   # Capture only this game's live master output, leaving the original speaker

@@ -1,5 +1,18 @@
 # 第四阶段 01 · 日轮之章清洲首段
 
+## Astra 通用动画控制器
+
+[清洲试玩](../.local/anim35-final/life.html) · [从开卷开始的有声实录](../.local/anim35-final/sunrise.mp4) · [操作](../.local/anim35-final/操作.json) · [状态图与音轨](../.local/anim35-final/animation.html) · [握持和手部接触](../.local/anim35-contact/pair.jpg)
+
+主工程通过锁包使用 Astra 0.35.0。引擎提供按优先级选择状态、可中断的单次动作、片段采样、分区过渡、姿势与接触处理顺序、逐人逐轨通知和开发检查器。京之町 68 骨与清洲 56 骨使用同一控制器接口。运行时不读取引擎源码目录。与 0.34.1 锁包逐文件比较，除版本清单与说明外只改变了 animation、animation-inspector 和 timeline。
+
+- 清洲在固定步上评估 15 个基础状态、8 个武器状态。腿、骨盆、上身分别从上次显示姿势接续，武器慢过渡不再拖慢双腿。步相、刀招、瞄准条件、目标和声音映射归游戏。尾张个人战复用状态选择与收势，保留原战斗采样和判定。
+- 检查器读本次实录保存的图定义与逐人快照。选择人物、采样、基础或武器层，点击节点查看条件，可对照前态、过渡比例与音轨。共 36 处采样，截图与读数有取样时差。只读，不能拖节点改游戏。播放的是现场混音，最终录制统计播放 280 次、丢弃 22 次。跳跃、拔收刀、放箭等关键事件断言通过。听感待人工评阅。
+- 盲审指出取消举弓后弓梢随手腕翻进衣背和颈肩，见[旧帧](../.local/anim35-live/frames/01418.jpg)。收弓时沿用最后瞄准方向，弓柄随手移动，弦跟弓身。重录已复核[松开](../.local/anim35-final/frames/01466.jpg)、[交接](../.local/anim35-final/frames/01468.jpg)与[复拔刀](../.local/anim35-final/frames/01469.jpg)，该视角未再看到弓穿出颈肩。低姿收势接跑仍有滑动感，尚未证明脚底锁定。
+- Astra 301 项、京之町动作 54 项、清洲 47 项、道馆与尾张回归通过。疾跑时逐步对照拔刀、收刀、举弓与空手的八根腿脚骨骼及步相。京之町另有 20 组贴地检测未通过，用迁移前源码重跑得到相同结果。战斗整合审计仍有 12 项未关闭，C01、C02、C07 至 C10 旧凭证也须重验。本轮未发行。
+
+复验先构建 `npm run build -- --life --kiyosu` 与 `npm run build -- --life`，运行 `node --test tests/life.test.mjs tests/life-sleeves.mjs`。用新目录名运行 `python -B tests/life-browser.py 目录名 --kiyosu --controls --running-chain --960 --audio`，须包含两次连击。依据 timing.json 与音轨起点封装本次连续录像 sunrise.mp4，再执行 `node tools/animation-inspect.mjs 目录名` 和 `python -B tests/life-browser.py 检查目录名 --graph 目录名`。接触另跑 `python -B tests/life-browser.py 接触目录名 --kiyosu --contact`。实录、试验角色和音源仅供本机核对。
+
 ## 骨骼分层与接触
 
 [清洲实包](../.local/ik341-contact/life.html) · [首册至城门的连续无声实录](../.local/ik341-contact/contact.mp4) · [操作与目标误差](../.local/ik341-contact/操作.json) · [正面双手](../.local/ik341-contact/pair.jpg) · [超出臂长](../.local/ik341-contact/limit.jpg) · [说话人注视](../.local/ik341-contact/speaker.jpg)

@@ -2,9 +2,9 @@
 
 ## 共用角色动画
 
-[角色状态图](../src/combat/character-motion.mjs)按优先顺序选基础层、武器层。每次创建只给一个人用。图定义、动作编号和时间表共用，过渡、出招序号、步相、收势进度、姿势缓冲归实例。引擎使用锁包的 `animationGraph`、`samplePose`、`mixPose`、`compilePoseLayers`、`createContactIK` 和 `createPoseWriter`。不要在场景另写动作表。
+[角色状态图](../src/combat/character-motion.mjs)按优先顺序选基础层、武器层。每次创建只给一个人用。图定义、动作编号和时间表共用，过渡、出招序号、步相、收势进度、姿势缓冲归实例。使用锁包的 [Astra 通用动画控制器](design/SUNRISE-01.md#astra-通用动画控制器)。`compileAnimationController` 管状态与临时动作，`createPoseSampler` 采样，`compilePoseTransitions` 分区接续，`createPosePipeline` 组合分层、调整与接触，`createTrackCursor` 定位动作通知。不要在场景另写动作表。
 
-[骨骼分层与接触](design/SUNRISE-01.md#骨骼分层与接触)使用 Astra 0.34.1。共用层定义按骨架编译，逐角色实例化，按局部骨骼姿势混合。主图先给出当帧姿势，装备沿原挂点解算。空手时允许上身、左右臂、头颈叠加，再做手部世界接触，最后更新蒙皮。角色和场地决定目标，引擎只解算。不得把接触结果回写刀轨、角色朝向或世界位置。
+[骨骼分层与接触](design/SUNRISE-01.md#骨骼分层与接触)使用 Astra 0.35.0。共用层定义按骨架编译，逐角色实例化，按局部骨骼姿势混合。主图先给出当帧姿势，装备沿原挂点解算。空手时允许上身、左右臂、头颈叠加，再做手部世界接触，最后更新蒙皮。角色和场地决定目标，引擎只解算。不得把接触结果回写刀轨、角色朝向或世界位置。
 
 - 清洲的 `fieldControl.bind` 为接管者绑定固定时钟。居民和主角都由 [characterPose](../src/combat/character-pose.mjs) 取姿势，未接管时只根据实走距离决定站、走。进入和退出接管均隔离旧武器层。服饰、场景摆位、武器网格和箭的生命周期留在现场。
 - 尾张个人战的 `fieldFigures` 给 `fieldCombat` 传入 `battlePresentation`。每个参战槽在固定步进后读该人的判定姿势，在独立缓冲上接回收势。换座按人物移动原槽，`read`、`hold` 不推进动作。刀轨、接触、伤害、耐力、取消窗口仍由既有公共战斗代码负责。

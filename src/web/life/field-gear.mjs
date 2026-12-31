@@ -54,7 +54,7 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
   function attach(mesh,writer,view){
     const {pose,state,draw,support,armed,lowering}=view
     const {aim,sheathe,recoil}=state
-    if(bearer!==mesh){mesh.add(gear);bearer=mesh;shot=null;blocked=false}
+    if(bearer!==mesh){ranged.visible=false;mesh.add(gear);bearer=mesh;shot=null;blocked=false}
     gear.visible=true
     const grasp=gripSolver(writer,mesh.skeleton.boneMatrices)
     writer.write(mesh.skeleton.boneMatrices,0,pose)
@@ -83,6 +83,9 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
     }
     // Three skips a subtree only for literal false. Keep the two strings,
     // nocked arrow and bow on the same gate, independent of arrows in flight.
+    // On handoff to the sword, the wrist rolls inwards through the chest.
+    // Carry the last bow orientation with the grip until the weapon is stowed.
+    const carry=lowering&&ranged.visible
     ranged.visible=!!(aim||lowering)
     nock.visible=!!aim&&!recoil&&!state.motion.renocking&&state.arrows>0
     if(!ranged.visible)return
@@ -94,7 +97,10 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
     const side=axis.clone().cross(back).normalize()
     const normal=side.clone().cross(axis).normalize()
     bow.position.copy(grip)
-    bow.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(normal,side,axis))
+    if(carry){
+      axis.set(0,0,1).applyQuaternion(bow.quaternion)
+      normal.set(1,0,0).applyQuaternion(bow.quaternion)
+    }else bow.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(normal,side,axis))
     const notch=!nock.visible?grip.clone().addScaledVector(normal,.2):pull
     for(let i=0;i<2;i++){
       const tip=grip.clone().addScaledVector(axis,i?.92:-.92).addScaledVector(normal,.2)

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {strideSpeed} from './locomotion.mjs'
 import {characterMotion,characterClips,drawTicks,recoveryTicks,landTicks} from './character-motion.mjs'
-import {compilePoseLayers,createContactIK,mixPose,samplePose} from '@astra/engine/animation'
+import {compilePoseLayers,compilePoseTransitions,createPosePipeline,createPoseSampler,createContactIK,samplePose} from '@astra/engine/animation'
 
 // JP56: validate topology, not just the size of the palette. Masks follow the
 // tree, so the weapon sockets and all finger joints follow their own arm.
@@ -10,6 +10,9 @@ const jp56=[-1,0,1,1,2,3,4,5,1,8,9,10,9,9,12,13,14,15,16,17,18,19,6,7,
 const upper={branches:[8]}
 const bodyLayers=compilePoseLayers(jp56,{
   legs:{branches:[2,3]},pelvis:{bones:[0,1]},upper,aim:{branches:[8],bones:[0,1]}
+})
+const transitionPlan=compilePoseTransitions(jp56,{
+  legs:{branches:[2,3]},pelvis:{bones:[0,1]},upper
 })
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
 const up=vec(0,1,0)
@@ -72,15 +75,16 @@ export function battlePresentation(clips){
 // a weapon handoff or a gait clock. An NPC can be promoted in place.
 export function characterPose(clips,phase=0,ids=characterClips){
   const mixer=bodyLayers()
-  const pose=new Float32Array(392),layer=pose.slice(),from=pose.slice()
+  const pose=new Float32Array(392),layer=pose.slice()
+  const transitions=transitionPlan(),sampler=createPoseSampler(clips,56)
   const target=new T.Quaternion()
-  let previousBase,previousWeapon,controlled=false,travel=0
+  let controlled=false,travel=0
   let resident=characterMotion()
   function sample(dt,step,control,pitch=0){
     const active=control?.state()
     if(controlled!==!!active){
       controlled=!!active
-      previousBase=previousWeapon=null
+      transitions.reset()
       if(!controlled)resident=characterMotion()
     }
     const state=active??{motion:resident(dt,{moving:step>.0005})}
@@ -93,23 +97,20 @@ export function characterPose(clips,phase=0,ids=characterClips){
     let stride=null,support=cut||guard?1:0
     phase+=dt
     travel+=step
-    const change=base!==previousBase||weapon!==previousWeapon
-    if(change&&previousBase)from.set(pose)
-    const idle=clips[ids.idle],walk=clips[ids.walk]
+    const walk=clips[ids.walk]
     if(base.startsWith('combat/')||weapon==='blade/ready')pose.set(control.pose.pose)
     else if(gait==='ground/run'||gait==='ground/jog'){
       const id=gait==='ground/run'?ids.run:ids.jog,clip=clips[id]
       stride={id,frame:travel*60/strideSpeed(clip)}
-      samplePose(pose,clip.data,clip.n,stride.frame,true)
+      sampler.sample(pose,id,{frame:stride.frame,loop:true})
     }else if(gait==='ground/walk'){
       stride={id:ids.walk,frame:travel/1.55*walk.n}
-      samplePose(pose,walk.data,walk.n,stride.frame,true)
+      sampler.sample(pose,ids.walk,{frame:stride.frame,loop:true})
     }
-    else samplePose(pose,idle.data,idle.n,phase*30,true)
+    else sampler.sample(pose,ids.idle,{time:phase,fps:30,loop:true})
     if(recovery)support=finishCut(pose,layer,clips[recovery.id],recovery,mixer)
     if(frame!==null){
-      const clip=clips[ids.jump]
-      samplePose(layer,clip.data,clip.n,frame)
+      sampler.sample(layer,ids.jump,{frame})
       // Strip the source retreat. The controller already supplies the vertical
       // arc, leaving authored compression, leg tuck and hip height in the pose.
       layer[0]=layer[2]=0
@@ -126,7 +127,7 @@ export function characterPose(clips,phase=0,ids=characterClips){
     }
     if(draw||sheathe){
       const t=draw||drawTicks-sheathe
-      samplePose(layer,clips[ids.draw].data,clips[ids.draw].n,state.motion.item.frame)
+      sampler.sample(layer,ids.draw,{frame:state.motion.item.frame})
       // Hand the wrist back before the last draw tick. Otherwise the tip
       // snaps from the extended extraction pose to the ready guard.
       const drawWeight=Math.min(1,(drawTicks-t)/6)*T.MathUtils.smoothstep(t,0,12)
@@ -135,7 +136,7 @@ export function characterPose(clips,phase=0,ids=characterClips){
     if(weapon.startsWith('bow/')){
       const id=weapon==='bow/release'?ids.release:weapon==='bow/hold'?ids.hold:ids.bow
       const frame=id===ids.hold?phase*60:state.motion.item.frame
-      samplePose(layer,clips[id].data,clips[id].n,frame,id===ids.hold)
+      sampler.sample(layer,id,{frame,loop:id===ids.hold})
       // The clip turns the pelvis as well as the shoulders. Preserve both,
       // then apply camera pitch in the parent's local frame, not the bow arm.
       const spine=8*7+3
@@ -146,12 +147,14 @@ export function characterPose(clips,phase=0,ids=characterClips){
       target.fromArray(layer,spine).premultiply(tilt).toArray(layer,spine)
       mixer.step(pose,0,{aim:{pose:layer}})
     }
-    if(!previousBase)from.set(pose)
-    else{
-      const weight=recovery?1:base.startsWith('combat/')?baseWeight:Math.min(baseWeight,weaponWeight)
-      if(weight<1)mixPose(pose,from,pose,weight)
-    }
-    previousBase=base;previousWeapon=weapon
+    // Legs always follow locomotion. A bow can rotate the pelvis, but an
+    // arm-only transition must not restart the stride or its clock.
+    const body={state:base,weight:recovery?1:baseWeight}
+    const overrides=!recovery&&!base.startsWith('combat/')
+    const bow=weapon.startsWith('bow/')||state.motion.graph?.weapon.previous?.state.startsWith('bow/')
+    const item={state:weapon,weight:weaponWeight}
+    const arms=overrides&&(weapon!=='empty'||weaponWeight<1)?item:body
+    transitions.step(pose,{legs:body,pelvis:overrides&&bow?item:body,upper:arms})
     return {pose,state,controlled,lowering,armed,draw,support,stride:frame==null?stride:null}
   }
   return sample
@@ -187,29 +190,20 @@ function gazeDelta(pose,delta,{yaw,pitch,weight=1}){
 // Per person. Call after base sampling, never on the authoritative duel pose.
 // The scene supplies already filtered gaze and world-space hand contacts.
 export function characterOverlay(parents){
-  const gestures=gestureLayers(),look=lookLayer()
+  const look=lookLayer()
   const delta=new Float32Array(392)
   for(let i=6;i<392;i+=7)delta[i]=1
-  const hands=[]
-  for(const id of [18,19])hands.push(createContactIK(parents,id,{
-    // The sprint's moving shoulder needs up to 11.1 rad/s at 60 Hz.
-    offset:[.06,0,0],axis:[0,0,id===18?1:-1],maxTurnRate:12,extensionAxis:[1,0,0]
-  }))
+  const hand=tip=>({tip,offset:[.06,0,0],axis:[0,0,tip===18?1:-1],
+    maxTurnRate:12,extensionAxis:[1,0,0]})
+  const pipeline=createPosePipeline(parents,{layers:gestureLayers,contacts:{left:hand(18),right:hand(19)}})
   let active=false
   function reset(){
-    gestures.reset();look.reset()
-    for(const hand of hands)hand.reset()
+    pipeline.reset();look.reset()
     active=false
   }
   function apply(pose,dt,model,{layers,gaze,left,right}={}){
     if(!active&&!layers&&!gaze&&!left&&!right)return null
-    gestures.step(pose,dt,layers)
-    if(gaze){
-      gazeDelta(pose,delta,gaze)
-      look.step(pose,dt,{look:{pose:delta}})
-    }
-    const weights=gestures.weights()
-    const contacts=[left,right].map((request,i)=>{
+    const targets=[left,right].map((request,i)=>{
       // On a surface keep the fingers along its tangent, independent of
       // how the source run swings and twists the wrist.
       if(request?.normal&&!request.orientation){
@@ -226,10 +220,17 @@ export function characterOverlay(parents){
           .applyQuaternion(new T.Quaternion().fromArray(model.rotation)).add(vec(...model.position))
         request={...request,pole:pole.toArray()}
       }
-      return hands[i].step(pose,dt,request,model)
+      return request
     })
-    active=!!(contacts.some(Boolean)||Object.values(weights).some(Boolean))
-    return active||gaze?{weights,left:contacts[0],right:contacts[1],gaze}:null
+    const {weights,hits}=pipeline.step(pose,dt,{
+      inputs:layers,targets:{left:targets[0],right:targets[1]},model,
+      adjust:gaze?current=>{
+        gazeDelta(current,delta,gaze)
+        look.step(current,dt,{look:{pose:delta}})
+      }:null
+    })
+    active=!!(hits.left||hits.right||Object.values(weights).some(Boolean))
+    return active||gaze?{weights,left:hits.left,right:hits.right,gaze}:null
   }
   return {apply,reset,get active(){return active}}
 }

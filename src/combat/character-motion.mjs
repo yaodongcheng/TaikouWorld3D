@@ -1,4 +1,4 @@
-import {animationGraph} from '@astra/engine/animation'
+import {compileAnimationController} from '@astra/engine/animation'
 import {jumpTicks} from './swordplay.mjs'
 
 // Both layers observe the fixed combat clock. They never spend stamina, move
@@ -18,27 +18,18 @@ const labels={
   'bow/release':'放箭','bow/hold':'满弓','bow/draw':'拉弓','bow/raise':'举弓',
   'blade/draw':'拔刀','blade/ready':'持刀','blade/sheathe':'收刀',empty:'空手'
 }
-const layers={}
-
-function layer(key,initial,rules){
-  layers[key]=Object.freeze(rules.map(([name,when,fade])=>Object.freeze({
-    name,label:labels[name],fade,condition:when.toString().split('=>')[1]
-  })))
-  const states={},edges=[]
-  for(const [name,when,fade] of rules){
-    states[name]={duration:1,loop:true}
-    // The most specific eligible rule owns this layer, including on a self edge.
-    edges.push({from:'*',to:name,fade,when:(target,p)=>target===name&&p.state!==name})
-  }
-  const player=animationGraph({initial,states,edges})
-  return ()=>{
-    const graph=player()
-    return (dt,s)=>{
-      const [target]=rules.find(([,matches])=>matches(s))
-      graph.step(dt,target)
-      return graph
-    }
-  }
+// Clip names are JP56 bindings. Dynamic attacks and distance clocks stay in
+// the game; priority selection, actor clocks and transitions are shared.
+const bindings={
+  'ground/idle':'idle','ground/run':'run','ground/jog':'jog','ground/walk':'walk',
+  'blade/draw':'draw','blade/sheathe':'draw','blade/ready':'ready',
+  'bow/raise':'bow','bow/draw':'bow','bow/hold':'hold','bow/release':'release'
+}
+function layer(initial,rules){
+  return {initial,states:rules.map(([name,when,fade])=>({
+    name,when,fade,label:labels[name],condition:when.toString().split('=>')[1],
+    clip:characterClips[name.startsWith('jump/')?'jump':bindings[name]]??null
+  }))}
 }
 const ground=[
   ['ground/run',s=>s.sprint,.065],
@@ -46,7 +37,7 @@ const ground=[
   ['ground/walk',s=>s.moving,.11],
   ['ground/idle',()=>true,.13]
 ]
-const locomotion=layer('base','ground/idle',[
+const locomotion=layer('ground/idle',[
   ['combat/down',s=>s.down,0],
   ['combat/broken',s=>s.broken,0],
   ['combat/hurt',s=>s.hurt,0],
@@ -60,7 +51,7 @@ const locomotion=layer('base','ground/idle',[
   ['jump/land',s=>s.landing,0],
   ...ground
 ])
-const weapon=layer('weapon','empty',[
+const weapon=layer('empty',[
   ['bow/release',s=>s.aim&&s.recoil,.03],
   ['bow/hold',s=>s.aim&&s.charge>=1,.045],
   ['bow/draw',s=>s.aim&&s.held,.05],
@@ -71,7 +62,8 @@ const weapon=layer('weapon','empty',[
   ['empty',()=>true,.16]
 ])
 
-export const characterLayers=Object.freeze(layers)
+const controller=compileAnimationController({base:locomotion,weapon})
+export const characterLayers=controller.layers
 
 // P3661/150. Preload, toe-off and first contact on the same source timeline.
 // Skip the opening search gesture. The field controller owns all translation.
@@ -81,10 +73,10 @@ function jumpSample(s){
   return 113+23*(1-s.landing/landTicks)
 }
 export function characterMotion(emit){
-  const base=locomotion(),arms=weapon()
+  const player=controller()
   let aiming=false,redraw=0,tail=null,previous=null,serial=0
   return (dt,s)=>{
-    const b=base(dt,s),w=arms(dt,s)
+    const {base:b,weapon:w}=player.step(dt,s)
     const cut=b.state==='combat/attack'?s.cut:0
     const started=cut&&(!previous||cut!==previous.cut||s.frame<previous.sample)
     if(started)serial++
@@ -103,7 +95,7 @@ export function characterMotion(emit){
     else if(aiming)redraw=drawTicks
     else if(redraw&&w.weight>=.65)redraw=Math.max(0,redraw-dt*70)
     aiming=s.aim
-    const result={base:b.state,weapon:w.state,baseWeight:b.weight,weaponWeight:w.weight,redraw,
+    const result={graph:player.inspect(),base:b.state,weapon:w.state,baseWeight:b.weight,weaponWeight:w.weight,redraw,
       recovery:cut?null:tail,cut,sample:cut?s.frame:null,sequence:serial,
       renocking:w.state==='bow/raise'&&w.previous?.state==='bow/release',
       lowering:!!w.previous?.state.startsWith('bow/')&&!s.aim&&!s.cut&&!s.roll&&!s.jump&&

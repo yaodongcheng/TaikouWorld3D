@@ -72,8 +72,9 @@
   ],
   "公共调用": {
     "src/web/life/field-control.mjs":"melee@step characterMotion@bind",
-    "src/combat/character-motion.mjs":"animationGraph@layer",
-    "src/combat/character-pose.mjs":"characterMotion@battlePresentation characterMotion@characterPose compilePoseLayers createContactIK@characterGrip createContactIK@characterOverlay samplePose@sample mixPose@sample samplePose@finishCut",
+    "src/combat/character-motion.mjs":"compileAnimationController",
+    "src/combat/character-audio.mjs":"createTrackCursor@visit",
+    "src/combat/character-pose.mjs":"characterMotion@battlePresentation characterMotion@characterPose compilePoseLayers compilePoseTransitions createPoseSampler@characterPose createContactIK@characterGrip createPosePipeline@characterOverlay samplePose@finishCut",
     "src/web/life/main.mjs":"registerCues@startSound fieldActions@fieldInfo mountField travelRoutes@roads createGamepadReader utterance@display menuButton@frame radialStick@frame",
     "src/web/life/field-gear.mjs":"characterGrip@fieldGear",
     "src/web/life/sleeves.mjs":"createCloth@panel clothGrid@panel createCloth@hem clothGrid@hem",

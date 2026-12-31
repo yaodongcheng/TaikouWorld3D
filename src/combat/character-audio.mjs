@@ -1,4 +1,4 @@
-import {compileTrack} from '@astra/engine/timeline'
+import {compileTrack,createTrackCursor} from '@astra/engine/timeline'
 
 // These are presentation events, never combat commands. A contact is resolved
 // by the sweep, including block, guard break and deflection, not by an AV cue.
@@ -45,14 +45,8 @@ export function characterAudio(bank,play){
     if(!p){delete slots[lane];return}
     const {def,track}=p,n=def.n
     const source=reverse?n-1-frame:frame
-    const to=loop?source%n:Math.min(n-1,Math.max(0,source))
-    const last=slots[lane]
-    const enter=last?.p!==p||last.serial!==serial
-    const from=enter?(loop?to:Math.min(start,to)):last.to
-    const cycles=enter||!loop?0:absolute?Math.floor(source/n)-Math.floor(last.source/n):Number(to<from)
-    slots[lane]={p,serial,to,source}
-    if(cycles<0||cycles>2||(!cycles&&to<from))return
-    track.visit({from,to,cycles,entering:enter},e=>{
+    const cursor=slots[lane]??=createTrackCursor()
+    cursor.step(track,source,{duration:n,serial,start,loop,absolute},e=>{
       if(!allowed(e,tail?'tail':lane,moving))return
       if(lane==='upper'&&(reverse&&e.event==='WPN_NOUTOU'||!reverse&&e.event==='WPN_BATTOU'))return
       const [group,gain,priority,limit]=mix[e.kind]

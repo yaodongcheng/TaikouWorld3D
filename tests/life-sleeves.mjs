@@ -197,8 +197,17 @@ test('清洲实包手弓只在瞄准与收弓过渡可见，拔刀和普攻完�
   assert.equal(arrow.visible,false)
   for(let i=0;i<10;i++)tick()
   assert.equal(arrow.visible,true)
-  tick('lower')
-  for(let i=0;i<12;i++)tick()
+  const limb=bow.children.find(o=>o.geometry?.type==='BufferGeometry')
+  const orientation=limb.quaternion.clone(),origin=limb.position.clone()
+  let carried=0
+  for(let i=0;i<13;i++){
+    if(!tick(i===0?'lower':null))continue
+    assert.ok(orientation.angleTo(limb.quaternion)<.002)
+    assert.ok(origin.distanceTo(limb.position)>0)
+    assert.equal(arrow.visible,false)
+    carried++
+  }
+  assert.ok(carried>1&&carried<10)
   assert.ok(control.state().motion.redraw>0&&control.state().motion.redraw<29)
   for(let i=0;i<20;i++)assert.equal(tick(),false)
   assert.equal(control.state().motion.redraw,0)
@@ -234,6 +243,27 @@ test('清洲实包第四刀收势期间的刀尖轨迹连续，原地、步行�
     t.diagnostic(mode+' peak blade travel (cm/tick) '+Math.round(peak*100))
     assert.ok(peak<(mode==='run'?.34:.17),mode+' '+peak)
   }
+})
+
+test('清洲疾跑中拔刀、收刀和抬弓不会重置腿部过渡或冻结步相',async()=>{
+  const {characterPose}=await import('src/combat/character-pose.mjs')
+  const {characterMotion}=await import('src/combat/character-motion.mjs')
+  const {clips}=await equipped()
+  const sample=characterPose(clips),reference=characterPose(clips)
+  const armed=characterMotion(),bare=characterMotion()
+  const dt=1/60
+  let changed=false
+  for(let i=0;i<42;i++){
+    const ground={sprint:i>=1,moving:i>=1}
+    const action=i<2?{}:i<15?{draw:30-i}:i<25?{sheathe:30-i}:{aim:true,raise:.65}
+    const a=sample(dt,.08,{state:()=>({...action,motion:armed(dt,{...ground,...action})})})
+    const b=reference(dt,.08,{state:()=>({motion:bare(dt,ground)})})
+    assert.deepEqual(a.stride,b.stride)
+    for(const j of [2,3,4,5,6,7,22,23])
+      assert.deepEqual(a.pose.slice(j*7,j*7+7),b.pose.slice(j*7,j*7+7))
+    if(a.pose.slice(56,154).some((v,k)=>Math.abs(v-b.pose[56+k])>.01))changed=true
+  }
+  assert.ok(changed)
 })
 
 test('清洲 JP56 疾跑中转头、独立手臂、世界接触与中断不改基础步态',async t=>{
