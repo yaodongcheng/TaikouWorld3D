@@ -1,4 +1,15 @@
 import {nextCut} from './armory.mjs'
+// Shared by the dojo and town. Takeoff and landing use the same 60 Hz clock.
+// Jumping grants no dodge window. Each scene still resolves its own terrain.
+export const jumpTicks=36,jumpCost=10
+export function jumpLift(remaining){
+  const t=remaining/jumpTicks
+  return 3.24*t*(1-t)
+}
+export function jumpFrame(remaining){
+  return 10+Math.floor(8*(1-remaining/jumpTicks))
+}
+
 export function evadeDirection(yaw,facing){
   const quadrant=(Math.round((yaw-facing)/(Math.PI/2))%4+4)%4
   return {name:['roll','stepLeft','stepBack','stepRight'][quadrant],

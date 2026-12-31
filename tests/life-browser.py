@@ -170,6 +170,15 @@ try:
  ready();shot('gate')
  if '--controls' in sys.argv:
   assert city
+  # Read transient states at render cadence. A screenshot round trip can outlast a jump.
+  ev("""(()=>{window.samples=[]
+   function sample(){
+    const {lift,roll,cut,sprint}=taikouInspect.action()
+    window.samples.push([performance.now(),lift,roll,cut,sprint])
+    requestAnimationFrame(sample)
+   }
+   requestAnimationFrame(sample)
+  })()""")
   def action(label,delay=.05):
    time.sleep(delay)
    if errors:raise Exception(errors)
@@ -179,14 +188,14 @@ try:
    return info[-1]
   def press(k,down):
    mark([k,down])
-   c('Input.dispatchKeyEvent',type='keyDown' if down else 'keyUp',key={'Space':' ','ShiftLeft':'Shift'}.get(k,k),code='Key'+k.upper() if len(k)==1 else k)
+   c('Input.dispatchKeyEvent',type='keyDown' if down else 'keyUp',key={'Space':' ','ShiftLeft':'Shift','ShiftRight':'Shift','AltLeft':'Alt'}.get(k,k),code='Key'+k.upper() if len(k)==1 else k)
   def mouse(button,down,x=585,y=360):
    mark([button,down])
    c('Input.dispatchMouseEvent',type='mousePressed' if down else 'mouseReleased',x=x,y=y,button=button,buttons=(1 if button=='left' else 2) if down else 0,clickCount=1)
   def click(button='left'):
    mouse(button,True);mouse(button,False)
   # Aim across the messenger on the bridge, then lower the bow before speaking.
-  click('right')
+  press('AltLeft',True)
   wait_for('taikouInspect.action().raise===1')
   def point(x):
    mark(['mouse',x,360])
@@ -196,30 +205,63 @@ try:
   blocked=action('gatehold',.8)
   mouse('left',False,780)
   assert blocked['blocked'] and action('gatelet',.4)['arrows']==blocked['arrows']
-  point(585);time.sleep(.25);tap('Escape')
+  point(585);time.sleep(.25);press('AltLeft',False)
   talk(10,11)
   phase('free')
+  press('ShiftRight',True)
+  stationary=action('stationary',.35)
+  press('ShiftRight',False)
+  assert not stationary['sprint'] and not action('no-roll',.16)['roll']
   press('w',True);walkState=action('walk',1)
   press('ShiftLeft',True);fast=action('sprint',.9)
   assert fast['sprint'] and not walkState['sprint']
+  def jump(label):
+   startIndex=ev('samples.length')
+   tap('Space',.04);action(label,.1)
+   wait_for("samples.slice(%d).some(v=>v[1]>0)&&!taikouInspect.action().jump"%startIndex,6)
+   trace=ev('samples.slice(%d)'%startIndex)
+   mark([label+' 起跳到落地',trace])
+   assert max(row[1] for row in trace)>.5 and all(not row[2] for row in trace)
+  jump('running-jump')
+  wait_for('taikouInspect.action().sprint',5)
   wait_for('taikouInspect.current().person.y>=39',25)
   press('ShiftLeft',False);press('w',False);action('stop',.6)
+  jump('jump')
+  assert action('land',.68)['lift']==0
   click();action('draw',.14);sword=action('sword',.8)
   assert sword['armed'] and not sword['cut']
   click();action('cut',.22);click();action('chain',.36);time.sleep(1.2)
-  tap('f',.06);action('heavy',.23);time.sleep(1.35)
+  click('right');action('heavy',.19);time.sleep(1.35)
   press('q',True);assert action('guard',.55)['guard'];press('q',False);time.sleep(.2)
-  press('d',True);key('Space',.05);press('d',False);action('evade',.06)
+  press('d',True)
+  # Send both physical edges before waiting for acknowledgements. A capture
+  # round trip alone can exceed the 180 ms tap threshold on a loaded machine.
+  pending=set()
+  for event in ['keyDown','keyUp']:
+   i+=1;pending.add(i)
+   stamp=time.time()
+   sock.send(json.dumps(dict(id=i,method='Input.dispatchKeyEvent',params=dict(
+    type=event,key='Shift',code='ShiftLeft',timestamp=stamp))))
+   mark(['ShiftLeft',event=='keyDown'])
+   if event=='keyDown':time.sleep(.045)
+  while pending:
+   reply=q.get(timeout=20)
+   assert reply['id'] in pending and 'error' not in reply,reply
+   pending.remove(reply['id'])
+  press('d',False);action('evade',.04)
   action('ready',.85)
-  key('x',.03);action('sheathing',.18);assert not action('rest',.6)['armed']
-  click('right');assert action('aim',.7)['close']
+  assert ev("samples.some(v=>v[2]===1093)&&samples.some(v=>v[3]===2300)")
+  press('AltLeft',True);aiming=action('aim',.65)
+  assert aiming['close'] and not aiming['armed']
   mouse('left',True);full=action('full',.85);mouse('left',False)
   action('release',.08);after=action('after',.6)
   assert full['charge']==1 and after['arrows']==full['arrows']-1
   click('right');wide=action('wide',.7)
   assert wide['aim'] and not wide['close']
-  mouse('left',True);action('widefull',.8);key('Escape');mouse('left',False);cancel=action('cancel',.6)
-  assert not cancel['aim'] and cancel['arrows']==after['arrows']
+  mouse('left',True);action('widefull',.8);press('AltLeft',False);mouse('left',False);cancel=action('cancel',.6)
+  assert cancel['armed'] and not cancel['aim'] and not cancel['cut'] and cancel['arrows']==after['arrows']
+  click();action('resume-cut',.18);time.sleep(1.15)
+  key('x',.03);action('sheathing',.18);assert not action('rest',.6)['armed']
   press('w',True);press('ShiftLeft',True);action('run',.8);press('ShiftLeft',False);press('w',False)
   action('finish',.6)
   c('Page.stopScreencast');time.sleep(.25)

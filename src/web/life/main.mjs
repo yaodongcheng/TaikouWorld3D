@@ -1,6 +1,7 @@
 import {createAudioMixer} from '@astra/engine/audio'
 import {mountField} from 'dojo-field'
 import {bowSight} from '../shared/bow-sight.mjs'
+import {shiftGesture} from './field-control.mjs'
 import {fieldActions} from '../shared/field-actions.mjs'
 import {firstVolume} from './book.mjs'
 import {experience} from './experience.mjs'
@@ -47,7 +48,9 @@ function footsteps(){
   for(const a of Object.values(game.area.people)){
     const prev=distances.get(a.id)??{x:a.x,y:a.y,step:0}
     const d=Math.hypot(a.x-prev.x,a.y-prev.y)
-    const stride=a===listener&&scene.control.state()?.sprint?1.725:.775
+    const input=a===listener?scene.control.state():null
+    if(input?.jump||input?.roll){distances.set(a.id,{x:a.x,y:a.y,step:prev.step});continue}
+    const stride=input?.sprint?1.725:.775
     const step=prev.step+(d<.75?d/stride:0)
     if(Math.floor(step)>Math.floor(prev.step)&&
       (a.y>=7&&a.y<=13||a.y>27.3||a.x< -4.8&&Math.abs(a.y-2.8)<1.5))
@@ -61,6 +64,7 @@ const slot=data.kiyosu?'taikou-life-kiyosu-01':'taikou-life-01'
 let saved
 try{saved=JSON.parse(localStorage.getItem(slot))}catch{}
 let developer=false,game,scene,loading=false,last=0,previous='',lastSave=0
+const shift=shiftGesture()
 const keys=new Set(),sample=createGamepadReader()
 const prepare=Promise.all([townScene(canvas,data),roads(data.roads)])
 const date=()=>game.now>=86400?'三月初一':'二月三十'
@@ -112,7 +116,8 @@ function orient(){
   marker.classList.toggle('near',ready)
   if(marker.textContent!==text)marker.textContent=text
   marker.style.left=x+'%'
-  marker.style.top=y+'%'
+  const lift=scene.control.state()?.lift??0
+  marker.style.top=Math.max(12,y-(Math.abs(x-45)<13?lift*18:0))+'%'
   marker.style.setProperty('--angle',angle+'rad')
 }
 function fieldInfo(a,p){
@@ -137,7 +142,7 @@ function display(){
   const offer=game.context
   const sig=[p,s.line,s.focus,a.id,game.place,offer?.id,game.guide?.title,date(),Math.floor(game.now/3600)].join('-')
   if(sig===previous)return
-  if(field.dataset.mode!==p)keys.clear()
+  if(field.dataset.mode!==p){keys.clear();shift.clear();press=null}
   previous=sig;field.dataset.mode=p;marker=null;shown=offer;updateKeycap=null
   field.replaceChildren();gear.hidden=true
   if(['free','rest','sleep','awake'].includes(p)){
@@ -167,7 +172,7 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
   display()
   Object.defineProperty(window,'taikouInspect',{value:Object.freeze({
     wind:scene.breeze.set,windAt:(east,north,height)=>scene.breeze.wind([east,height,-north]),
-    action:()=>({...scene.control.state(),blocked:scene.gear.blocked}),current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;display()};return ok}
+    action:()=>({...scene.control.state(),blocked:scene.gear.blocked}),current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;keys.clear();shift.clear();press=null;display()};return ok}
   })})
 })
 function send(action,id){
@@ -183,16 +188,35 @@ addEventListener('keydown',event=>{
   if(event.target.matches('input,select')&&event.key!=='Escape')return
   hint(null)
   if(event.repeat)return
-  if(event.target.closest('.quest')&&['Enter',' '].includes(event.key))return
+  if(event.target.closest('.quest')&&event.key==='Enter')return
   keys.add(event.code)
   if(game?.area.phase==='free'&&!loading){
-    const action={Space:'evade',KeyX:'cancel',Escape:'cancel',KeyF:'heavy'}[event.code]
+    if(event.code==='ShiftLeft'||event.code==='ShiftRight'){
+      shift.down(event.timeStamp);return
+    }
+    if(event.code==='Tab'){event.preventDefault();return}
+    const action={Space:'jump',AltLeft:'aim',AltRight:'aim',KeyX:'cancel',Escape:'cancel',
+      KeyF:aimInput()?'zoom':'heavy'}[event.code]
     if(action){event.preventDefault();scene.control.command(action);return}
   }
   if(binds[event.key]){event.preventDefault();send(binds[event.key])}
 })
-addEventListener('keyup',e=>keys.delete(e.code))
-addEventListener('blur',()=>{keys.clear();scene?.control.command('cancel');press=null})
+function aimInput(){
+  return keys.has('AltLeft')||keys.has('AltRight')||padKeys[6]
+}
+addEventListener('keyup',e=>{
+  if(!keys.delete(e.code)||game?.area.phase!=='free'||loading)return
+  if((e.code==='ShiftLeft'||e.code==='ShiftRight')&&!keys.has('ShiftLeft')&&!keys.has('ShiftRight')){
+    if(shift.up(e.timeStamp)){
+      const dir=scene.move(keys.has('KeyD')-keys.has('KeyA'),keys.has('KeyW')-keys.has('KeyS'))
+      scene.control.command('evade',dir)
+    }
+  }
+  if((e.code==='AltLeft'||e.code==='AltRight')&&!aimInput()){
+    e.preventDefault();scene.control.command('lower')
+  }
+})
+addEventListener('blur',()=>{keys.clear();shift.clear();scene?.control.command('cancel');press=null})
 addEventListener('pagehide',checkpoint)
 addEventListener('contextmenu',e=>{e.preventDefault();if(game?.area.phase!=='free')send('back')})
 addEventListener('pointerdown',()=>hint(null),true)
@@ -201,13 +225,13 @@ let press=null
 canvas.onpointerdown=e=>{
   if(!game||loading)return
   if(e.button===2){
-    if(game.area.phase==='free')scene.control.command('aim')
+    if(game.area.phase==='free')scene.control.command(aimInput()?'zoom':'heavy')
     return
   }
   if(e.button!==0)return
   canvas.setPointerCapture(e.pointerId)
-  press={time:performance.now(),x:e.clientX,y:e.clientY,phase:game.area.phase,aim:scene.control.aiming}
-  if(press.aim)scene.control.command('down')
+  press={time:performance.now(),x:e.clientX,y:e.clientY,phase:game.area.phase,aim:game.area.phase==='free'&&!!aimInput()}
+  if(press.aim)scene.control.command('nock')
 }
 canvas.onpointermove=e=>{
   if(game?.area.phase!=='free')return
@@ -245,10 +269,11 @@ async function frame(t){
     const command=scene.control.command
     if(disconnected)command('cancel')
     if(edge(6))command('aim')
-    if(!pad[6]&&padKeys[6])command('lower')
-    if(edge(2)||edge(7))command('down')
+    if(!pad[6]&&padKeys[6]&&!keys.has('AltLeft')&&!keys.has('AltRight'))command('lower')
+    if(edge(0)&&!shown)command('jump')
+    if(edge(2)||edge(7))command(pad[6]?'nock':'down')
     if(!pad[2]&&!pad[7]&&(padKeys[2]||padKeys[7]))command('up')
-    if(edge(3))command('heavy')
+    if(edge(3))command(pad[6]?'zoom':'heavy')
     if(edge(1)&&!shown)command('evade')
   }
   if(button&&button!==held&&(!free||button==='Enter'))send(binds[button])
@@ -257,8 +282,8 @@ async function frame(t){
     const axes=device?.axes||[],[x,y]=radialStick(axes[0],axes[1]),[u,v]=radialStick(axes[2],axes[3])
     if(game.area.phase==='free')scene.look(u*dt*2.7,v*dt*2.3)
     const [dx,dy]=scene.move(x+keys.has('KeyD')-keys.has('KeyA'),-y+keys.has('KeyW')-keys.has('KeyS'))
-    game.tick(dt,dx,dy,{sprint:keys.has('ShiftLeft')||keys.has('ShiftRight')||pad[10],
-      guard:keys.has('KeyQ')||pad[4],heading:scene.heading,shoot:scene.gear.fire})
+    game.tick(dt,dx,dy,{sprint:shift.sprint(t)||pad[10],
+      guard:keys.has('KeyQ')||keys.has('Tab')||pad[4],heading:scene.heading,shoot:scene.gear.fire})
     footsteps()
     display()
     canvas.style.filter=game.area.phase==='sleep'?'brightness('+(.08+.92*Math.abs(1-game.now/43200))+')':game.now>=86400?'brightness(1.08)':''

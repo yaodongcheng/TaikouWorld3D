@@ -91,7 +91,8 @@ async function residents(scene,pack,groundAt,texture,breeze,gear){
       mixPose(pose,idle,stride,blend)
       if(controlled)gear.animate(mesh,pose,writer,control,dt,travel,phase,pitch)
       if(!controlled||!control.state())writer.write(rig.boneMatrices,0,pose)
-      mesh.position.set(a.x,groundAt(a)+floor(rig.boneMatrices),-a.y)
+      const lift=controlled?(control.state()?.lift??0):0
+      mesh.position.set(a.x,groundAt(a)+floor(rig.boneMatrices)+lift,-a.y)
       mesh.rotation.y=yaw
       mesh.rotation.x=speaking?.012*Math.sin(phase*5):0
       sleeves?.(dt,fresh||step>.65)
@@ -246,7 +247,7 @@ export async function townScene(canvas,{craft,ground,actors}){
       camera.position.set(a.x+.91,h+1.53,-a.y-2.15)
       camera.lookAt(a.x,h+1.28,-a.y);fov=39
     }else{
-      const view=rig.step(dt,[a.x,a.y,h])
+      const view=rig.step(dt,[a.x,a.y,h+.32*(control.state()?.lift??0)])
       view.eye[2]=Math.min(view.eye[2],h+2.48)
       const dir=[Math.cos(rig.yaw),Math.sin(rig.yaw)]
       const side=aiming?.48+.04*scope:.38

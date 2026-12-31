@@ -2,7 +2,7 @@ import {createCommandBuffer} from '@astra/engine/input'
 import {createSlots,followVelocity} from '@astra/engine/motion'
 import {createEventTrace} from '@astra/engine/simulation'
 import {drain,recover} from '../../src/combat/exchange.mjs'
-import {beginCut,queueCut,advanceCut,cutIntent} from '../../src/combat/swordplay.mjs'
+import {beginCut,queueCut,advanceCut,cutIntent,jumpCost,jumpTicks,jumpLift,jumpFrame} from '../../src/combat/swordplay.mjs'
 import {assignRival,partner,observe,rivals,coordinateAttackers} from '../../src/ai/training.mjs'
 import {locomotion} from '../../src/combat/locomotion.mjs'
 import {createViewRig} from '@astra/engine/controls'
@@ -185,8 +185,8 @@ export function createArena(w,deliver=()=>{},duel=null,rank=1){
     }
     orders.clear()
     if(type==='jump'){
-      if(!spend(10))return
-      p.action=null;jump=36;emit('jump',p);return
+      if(!spend(jumpCost))return
+      p.action=null;jump=jumpTicks;emit('jump',p);return
     }
     if(evade){
       if(!spend(18))return
@@ -352,9 +352,8 @@ export function createArena(w,deliver=()=>{},duel=null,rank=1){
     if(jump)jump--
     if(p.hp)playerTurn(input)
     // 36 simulation steps. Horizontal movement remains controllable, no invulnerability.
-    const t=jump/36
-    p.lift=3.24*t*(1-t)
-    if(jump&&!p.action)pose(p,'run',10+Math.floor(8*(1-t)))
+    p.lift=jumpLift(jump)
+    if(jump&&!p.action)pose(p,'run',jumpFrame(jump))
     if(camp){
       for(const a of w.visitors){a.pose++;a.yaw=towards(a.yaw,bearing(a,p),.09)}
       for(const a of camp)if(!a.taken&&distance(a,p)<.85)advance(p,bearing(a,p),.85-distance(a,p))

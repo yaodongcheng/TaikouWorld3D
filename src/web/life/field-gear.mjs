@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {jumpFrame} from '../../combat/swordplay.mjs'
 import {fieldWeapon} from '../sim/actors.mjs'
 import {createLimbIK,mixPose,samplePose} from '@astra/engine/animation'
 
@@ -28,6 +29,7 @@ function arrow(){
 // One equipment rig travels with control. Both weapons use the live pose sockets.
 export function fieldGear(scene,clips,ground,obstruction,parents){
   const solve=[18,19].map(bone=>createLimbIK(parents,bone))
+  const legs=[6,7].map(bone=>createLimbIK(parents,bone))
   let sockets
   // Preserve the authored striking wrist and the edge path. Correct only the
   // supporting hand, using the two wrist offsets in the ready pose.
@@ -73,6 +75,32 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
     const combat=control.pose
     if(roll||armed&&!draw&&!sheathe||guard||cut)pose.set(combat.pose)
     else if(sprint)samplePose(pose,clips[10].data,clips[10].n,travel/3.45*clips[10].n,true)
+    if(state.jump||state.landing&&!roll&&!cut){
+      const travelWeight=T.MathUtils.smoothstep(state.airSpeed,.35,2.65)
+      if(state.jump){
+        samplePose(layer,clips[10].data,clips[10].n,jumpFrame(state.jump))
+        if(armed)mixPose(layer,layer,pose,1,upper)
+        mixPose(pose,pose,layer,travelWeight)
+      }
+      // Bend the knees around the actual boot positions. The sole correction
+      // then lowers the hips on contact without pushing the boots through the street.
+      const tuck=state.jump?state.lift:Math.sin(Math.PI*state.landing/10)
+      writer.write(mesh.skeleton.boneMatrices,0,pose)
+      for(let i=0;i<2;i++){
+        const a=writer.matrices[6+i],k=writer.matrices[4+i]
+        const bend=state.jump?(.22-.1*travelWeight):.13
+        const goal=[a[12],a[13]+bend*tuck,a[14]-(state.jump?.09*tuck:0)]
+        const pole=[k[12]+(i?-.05:.05),k[13],k[14]+.4]
+        legs[i](pose,goal,pole,{weight:Math.min(1,tuck*3)})
+      }
+      if(state.jump&&!armed){
+        for(const i of [14,15]){
+          const offset=i*7+3
+          target.fromArray(pose,offset).premultiply(new T.Quaternion().setFromAxisAngle(
+            vec(0,0,1),(i===14?1:-1)*tuck*.65*(1-travelWeight))).toArray(pose,offset)
+        }
+      }
+    }
     if(draw||sheathe){
       const t=draw||29-sheathe
       samplePose(layer,clips[1006].data,clips[1006].n,Math.max(0,(t-3)*2))
