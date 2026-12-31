@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {jumpFrame} from '../../combat/swordplay.mjs'
 import {fieldWeapon} from '../sim/actors.mjs'
 import {createLimbIK,mixPose,samplePose} from '@astra/engine/animation'
 
@@ -29,7 +28,6 @@ function arrow(){
 // One equipment rig travels with control. Both weapons use the live pose sockets.
 export function fieldGear(scene,clips,ground,obstruction,parents){
   const solve=[18,19].map(bone=>createLimbIK(parents,bone))
-  const legs=[6,7].map(bone=>createLimbIK(parents,bone))
   let sockets
   // Preserve the authored striking wrist and the edge path. Correct only the
   // supporting hand, using the two wrist offsets in the ready pose.
@@ -63,7 +61,8 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
   gear.add(sword,bow,nock)
   sword.castShadow=bow.castShadow=true
   const hand=new T.Matrix4(),wrist=new T.Matrix4(),target=new T.Quaternion()
-  const layer=new Float32Array(392),last=layer.slice()
+  const layer=new Float32Array(392),last=layer.slice(),from=layer.slice()
+  let previousBase,previousWeapon
   let bearer,visible=false,blocked=false,shot=null
   const flights=[]
   function animate(mesh,pose,writer,control,dt,travel,phase,pitch){
@@ -71,43 +70,29 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
     if(!state){gear.visible=false;visible=false;return}
     if(bearer!==mesh){mesh.add(gear);bearer=mesh;visible=false}
     gear.visible=true
-    const {aim,armed,draw,sheathe,charge,raise,recoil,roll,sprint,guard,cut}=state
-    const combat=control.pose
-    if(roll||armed&&!draw&&!sheathe||guard||cut)pose.set(combat.pose)
-    else if(sprint)samplePose(pose,clips[10].data,clips[10].n,travel/3.45*clips[10].n,true)
-    if(state.jump||state.landing&&!roll&&!cut){
-      const travelWeight=T.MathUtils.smoothstep(state.airSpeed,.35,2.65)
-      if(state.jump){
-        samplePose(layer,clips[10].data,clips[10].n,jumpFrame(state.jump))
-        if(armed)mixPose(layer,layer,pose,1,upper)
-        mixPose(pose,pose,layer,travelWeight)
-      }
-      // Bend the knees around the actual boot positions. The sole correction
-      // then lowers the hips on contact without pushing the boots through the street.
-      const tuck=state.jump?state.lift:Math.sin(Math.PI*state.landing/10)
-      writer.write(mesh.skeleton.boneMatrices,0,pose)
-      for(let i=0;i<2;i++){
-        const a=writer.matrices[6+i],k=writer.matrices[4+i]
-        const bend=state.jump?(.22-.1*travelWeight):.13
-        const goal=[a[12],a[13]+bend*tuck,a[14]-(state.jump?.09*tuck:0)]
-        const pole=[k[12]+(i?-.05:.05),k[13],k[14]+.4]
-        legs[i](pose,goal,pole,{weight:Math.min(1,tuck*3)})
-      }
-      if(state.jump&&!armed){
-        for(const i of [14,15]){
-          const offset=i*7+3
-          target.fromArray(pose,offset).premultiply(new T.Quaternion().setFromAxisAngle(
-            vec(0,0,1),(i===14?1:-1)*tuck*.65*(1-travelWeight))).toArray(pose,offset)
-        }
-      }
+    const {aim,draw,sheathe,charge,raise,recoil,guard,cut}=state
+    const {base,weapon,frame,baseWeight,weaponWeight}=state.motion
+    const lowering=state.motion.lowering&&weaponWeight<.65
+    const armed=state.armed&&!lowering
+    if(base.startsWith('combat/')||weapon==='blade/ready')pose.set(control.pose.pose)
+    else if(base==='ground/run')samplePose(pose,clips[10].data,clips[10].n,travel/3.45*clips[10].n,true)
+    if(frame!==null){
+      const clip=clips[150]
+      samplePose(layer,clip.data,clip.n,frame)
+      // Strip the source retreat. The controller already supplies the vertical
+      // arc, leaving authored compression, leg tuck and hip height in the pose.
+      layer[0]=layer[2]=0
+      layer[1]-=state.lift
+      if(armed)mixPose(layer,layer,pose,1,upper)
+      pose.set(layer)
     }
-    if(draw||sheathe){
+    if(weapon==='blade/draw'||weapon==='blade/sheathe'){
       const t=draw||29-sheathe
       samplePose(layer,clips[1006].data,clips[1006].n,Math.max(0,(t-3)*2))
       mixPose(pose,pose,layer,Math.min(1,(29-t)/6),upper)
     }
-    if(aim){
-      const id=recoil?20002:charge>=1?20001:20000
+    if(weapon.startsWith('bow/')){
+      const id=weapon==='bow/release'?20002:weapon==='bow/hold'?20001:20000
       const frame=recoil?12-recoil:charge>=1?phase*60:raise*33+charge*6
       samplePose(layer,clips[id].data,clips[id].n,frame,id===20001)
       // The clip turns the pelvis as well as the shoulders. Preserve both,
@@ -120,7 +105,12 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
       target.fromArray(layer,spine).premultiply(tilt).toArray(layer,spine)
       mixPose(pose,pose,layer,1,aimMask)
     }
-    if(visible)mixPose(pose,last,pose,1-Math.exp(-dt*(cut||roll?58:27)))
+    if(visible){
+      if(base!==previousBase||weapon!==previousWeapon)from.set(last)
+      const weight=base.startsWith('combat/')?baseWeight:Math.min(baseWeight,weaponWeight)
+      if(weight<1)mixPose(pose,from,pose,weight)
+    }
+    previousBase=base;previousWeapon=weapon
     if(!sockets){
       writer.write(mesh.skeleton.boneMatrices,0,clips[2000].data.subarray(0,392))
       const inverse=wrist.fromArray(writer.matrices[21]).invert()
@@ -151,21 +141,21 @@ export function fieldGear(scene,clips,ground,obstruction,parents){
       if(draw||sheathe||cut||guard)writer.write(mesh.skeleton.boneMatrices,0,pose)
     }
     last.set(pose);visible=true
-    bow.visible=aim
+    bow.visible=aim||lowering
     nock.visible=aim&&!recoil&&state.arrows>0
     const grip=vec().setFromMatrixPosition(hand)
     const pull=vec().setFromMatrixPosition(wrist)
     const axis=vec(0,0,1).transformDirection(hand)
     const back=vec().subVectors(pull,grip).normalize()
-    if(recoil||!state.arrows)back.set(0,0,-1)
+    if(lowering||recoil||!state.arrows)back.set(0,0,-1)
     const side=axis.clone().cross(back).normalize()
     const normal=side.clone().cross(axis).normalize()
     bow.position.copy(grip)
     bow.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(normal,side,axis))
-    const notch=recoil||!state.arrows?grip.clone().addScaledVector(normal,.2):pull
+    const notch=lowering||recoil||!state.arrows?grip.clone().addScaledVector(normal,.2):pull
     for(let i=0;i<2;i++){
       const tip=grip.clone().addScaledVector(axis,i?.92:-.92).addScaledVector(normal,.2)
-      string[i](aim?tip:notch,notch)
+      string[i](bow.visible?tip:notch,notch)
     }
     if(nock.visible){
       nock.position.copy(notch)

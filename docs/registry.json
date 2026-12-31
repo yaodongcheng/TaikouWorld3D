@@ -54,7 +54,7 @@
     ["剑术道馆","duel","labs/elements/raid.js#function createRaid","实战读数、架势、锁定、冷却与数量","复用道馆控件，俯视切底栏，保留取消与重试"]
   ],
   "界面与3C入口": [
-    ["日轮之章","1 2 3 4 5 7 8 9 17 22","src/web/life","page.html style.css book.mjs main.mjs scene.mjs field-control.mjs field-gear.mjs","首册 A01 至 C05。专项 07 Z11–14 开弓，近战复用 melee。E07 传召、问答，专项 05 J39/J40 指引、首册 E02/E05/E06/E22 右下交互、Z23 歇息。跟随使用 createViewRig，开卷、对话和自由行动分开验证"],
+    ["日轮之章","1 2 3 4 5 7 8 9 17 22","src/web/life","page.html style.css book.mjs main.mjs scene.mjs field-control.mjs field-motion.mjs field-gear.mjs","首册 A01 至 C05。专项 07 Z11–14 开弓，近战复用 melee。E07 传召、问答，专项 05 J39/J40 指引、首册 E02/E05/E06/E22 右下交互、Z23 歇息。跟随使用 createViewRig，开卷、对话和自由行动分开验证"],
     ["清洲生涯","1 2 3 4 5 6 7 8 9 10 12 13 14 15 17 18 19 20 21 25","src/web/career","map.js style.css travel.css washi.css volume.js road-ink.js","书页、绘札、名册、对白、旅途控件。验证焦点、确认与返回"],
     ["清洲街道","11 22 26","src/web/career","field.css walk.js lane.js","常驻读数与对白。过场镜头只服务演出"],
     ["行旅原型","6 11 16 18 20 21 22 24 25","src/web/journey","map.js walk.js dojo.js journey.css","旧流程只供查阅，保留位置、存档和返回协议"],
@@ -72,11 +72,12 @@
   ],
   "公共调用": {
     "src/web/life/field-control.mjs":"melee@step",
+    "src/web/life/field-motion.mjs":"animationGraph@layer",
     "src/web/life/main.mjs":"fieldActions@fieldInfo mountField travelRoutes@roads createGamepadReader utterance@display menuButton@frame radialStick@frame",
     "src/web/life/field-gear.mjs":"createLimbIK samplePose@animate mixPose@animate",
     "src/web/life/sleeves.mjs":"createCloth@panel clothGrid@panel createCloth@hem clothGrid@hem",
     "src/web/life/breeze.mjs":"createWindField@townWind clothGrid@standard createCloth@standard",
-    "src/web/life/scene.mjs":"decodeSheet@residents createPoseWriter@create samplePose mixPose createViewRig@reset placeCharacterCamera@direct rig.step@direct rig.move rig.look",
+    "src/web/life/scene.mjs":"decodeSheet@residents createPoseWriter@create samplePose mixPose createViewRig@reset shoulderCamera@townScene placeCharacterCamera@direct rig.step@direct rig.move rig.look",
     "labs/elements/arena.js":"coordinateAttackers@enemies partner@step createSparring@createArena assignRival@createArena assignRival@cycleRival viewClearance@createArena fieldSight@createArena queueCut@order selectOpponent@castOrAttack createViewRig@createArena createCommandBuffer@createArena",
     "labs/elements/battle.js":"createGamepadReader createDojoMeters createDuel@begin createDuelEffects registerCues@audio dojoSound@begin placeCharacterCamera@view",
     "labs/elements/check-motion.mjs":"samplePose rootDelta",
@@ -435,7 +436,7 @@
       "id":"combat","能力":"东丘个人近战、NPC 防守、移动格挡、装备、受击、声音和特效","目标":"owari","依据":"src/combat/README.md","参照":"dojo feedback","记录":"docs/COMBAT-AUDIT.md#逐项登记",
       "归属":["src/web/shared/character-render.mjs","tools/actor_buffers.py","src/combat/melee.mjs","src/ai/encounter.mjs","src/combat/swordplay.mjs","src/combat/pose.mjs","src/combat/exchange.mjs","src/combat/armory.mjs","src/combat/locomotion.mjs","src/ai/tactics.mjs","src/combat/spatial.mjs","src/combat/blade.mjs","src/combat/weapon-mesh.mjs","src/combat/sound.mjs","src/combat/effects.mjs","tools/combat-audio.mjs"],
       "调用":["src/web/sim/personal.mjs","src/web/sim/interaction.mjs","src/web/sim/actors.mjs","src/web/sim/battle.mjs","src/web/sim/world.mjs"],
-      "回归":["tests/ai.test.mjs","tests/combat.test.mjs","tests/owari-dojo.test.mjs","tools/audit-combat.mjs"],
+      "回归":["tests/ai.test.mjs","tests/combat.test.mjs","tests/owari-dojo.test.mjs","tests/owari-people.mjs","tools/audit-combat.mjs"],
       "阶段":{"设计":"定稿","源码":"有","接入":"专项","资源":"专项","实机":"专项","玩家":"未验","发行":"未发"},
       "证据":"唯一逐项状态和关闭凭证取专项表，包内选段与全库分开",
       "关闭":"按专项表逐行复验，清零后仍需人审"
@@ -460,7 +461,7 @@
     },
     {
       "id":"life","能力":"日轮之章 · 清洲从开卷到自由行动与请教","目标":"life","依据":"docs/design/EVENTS-01.md","记录":"docs/design/SUNRISE-01.md",
-      "归属":["src/web/shared/field-actions.mjs","src/web/shared/bow-sight.mjs","src/web/life/field-gear.mjs","src/web/life/field-control.mjs","src/web/life/main.mjs","src/web/life/page.html","src/web/life/style.css","src/web/life/scene.mjs","src/web/life/sleeves.mjs","src/web/life/breeze.mjs","src/web/life/book.mjs","src/web/life/district.mjs","src/web/life/sunrise.mjs","src/web/life/experience.mjs","src/ai/household.mjs","src/web/towns/walk.mjs"],
+      "归属":["src/web/shared/field-actions.mjs","src/web/shared/bow-sight.mjs","src/web/life/field-gear.mjs","src/web/life/field-motion.mjs","src/web/life/field-control.mjs","src/web/life/main.mjs","src/web/life/page.html","src/web/life/style.css","src/web/life/scene.mjs","src/web/life/sleeves.mjs","src/web/life/breeze.mjs","src/web/life/book.mjs","src/web/life/district.mjs","src/web/life/sunrise.mjs","src/web/life/experience.mjs","src/ai/household.mjs","src/web/towns/walk.mjs"],
       "调用":["tools/life_preview.py","tools/world-motion.mjs","tools/kiyosu_district.py","tools/build.py"],"回归":["tests/life.test.mjs","tests/life-sleeves.mjs","tests/life-browser.py"],"参照":"book field clock save kit",
       "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
       "证据":"日轮首段共用同局时钟、人物、清洲街区、近战动作与控件。空格跳跃、Shift 轻点闪避和按住奔跑、持刀与临时举弓仅限本机，无城内敌对结算",

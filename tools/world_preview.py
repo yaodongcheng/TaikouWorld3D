@@ -219,8 +219,9 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
             slices = travel_paper(root).replace('url("../assets/career/washi.webp")','var(--sheet)')
             materials['fieldCSS'] = slices.replace('.career{',':host{') + (career/'field.css').read_text('utf8')
             imports.update({key: uri('text/javascript', value.encode()) for key,value in modules.items()})
-            from owari_cast import field_cast, map_company
+            from owari_cast import field_cast, map_company, historical_company
             materials['field'] = field_cast(root)
+            materials['field']['people'] = historical_company(materials['field'])
             materials['combatAudio'] = json.loads(subprocess.check_output(
                 ['node','../../tools/combat-audio.mjs'],cwd=root/'labs/elements'))
             company = json.dumps(map_company(materials['field']), separators=(',', ':'))

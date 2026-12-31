@@ -2,7 +2,7 @@ import * as T from 'three'
 import {createViewRig} from '@astra/engine/controls'
 import {createPoseWriter,samplePose,mixPose} from '@astra/engine/animation'
 import {decodeSheet as decode} from '../shared/character-render.mjs'
-import {placeCharacterCamera} from '../shared/character-control.mjs'
+import {placeCharacterCamera,shoulderCamera} from '../shared/character-control.mjs'
 import {districtWind} from './breeze.mjs'
 import {fitSleeves} from './sleeves.mjs'
 import {model} from '../sim/actors.mjs'
@@ -59,17 +59,19 @@ async function residents(scene,pack,groundAt,texture,breeze,gear){
   for(const clip of Object.values(clips))clip.data=decode(clip.data)
   const control=fieldControl(fieldCombat({...clips},parents))
   const skins={}
-  await Promise.all(['hero','oda','foot','0840','0806','0808','0810','0868'].map(async id=>{
-    const source=id==='hero'?traveller:pack[id]
+  await Promise.all(['hero','oda','foot','0840','0810','0868',...Object.keys(pack.people)].map(async id=>{
+    const source=id==='hero'?traveller:pack.people[id]??pack[id]
     skins[id]=await model(source,texture)
   }))
   function create(a){
-    const {geom,materials,floor}=skins[a.model]
+    // Rebind by person even for saves that still carry a generic costume id.
+    const skin=Object.hasOwn(pack.people,a.id)?a.id:a.model
+    const {geom,materials,floor}=skins[skin]
     const mesh=new T.SkinnedMesh(geom,materials),rig=new T.Skeleton(parents.map(()=>new T.Bone()))
     mesh.bind(rig,new T.Matrix4());mesh.bindMode=T.DetachedBindMode
     mesh.frustumCulled=false;mesh.receiveShadow=mesh.castShadow=true
     if(a.model==='0868')mesh.scale.setScalar(1/1.08)
-    const sleeves=fitSleeves(mesh,a.model,breeze.wind,true)
+    const sleeves=fitSleeves(mesh,skin,breeze.wind,true)
     let fresh=true
     scene.add(mesh)
     rig.update=()=>{if(rig.boneTexture)rig.boneTexture.needsUpdate=true}
@@ -182,7 +184,8 @@ export async function townScene(canvas,{craft,ground,actors}){
   }
   resize();addEventListener('resize',resize)
   const control=draw.control
-  let rig,mode,character,enteringHome=false,pitch=0,scope=0,speedZoom=0,shoulderShift=0
+  const shoulderView=shoulderCamera(obstruction)
+  let rig,mode,character,enteringHome=false,speedZoom=0,shoulderShift=0
   function reset(yaw,a,indoor){
     const shoulder=indoor?.12:.38,distance=indoor?2.15:3.45
     if(a){
@@ -195,6 +198,8 @@ export async function townScene(canvas,{craft,ground,actors}){
       }
       yaw=chosen
     }
+    shoulderView.reset()
+    speedZoom=shoulderShift=0
     rig=createViewRig({yaw,pitch:indoor?.21:.17,height:indoor?1.12:1.33,distance,shoulder,obstruction})
   }
   reset(Math.PI/2)
@@ -213,11 +218,8 @@ export async function townScene(canvas,{craft,ground,actors}){
       if(obstruction([a.x,a.y],[-Math.cos(rig.yaw),-Math.sin(rig.yaw)],2.15)<1.65)
         reset(Math.PI,a,true)
     }
-    if(mode!==which)rig.reset()
+    if(mode!==which){rig.reset();shoulderView.reset()}
     mode=which
-    const aiming=control.aiming
-    scope=T.MathUtils.damp(scope,aiming&&control.close?1:0,16,dt)
-    if(!aiming)pitch=0
     let fov=49
     if(which==='dialogue'&&game.frame>=30&&game.frame<=35){
       camera.position.set(-.05,h+1.93,-6.85)
@@ -250,12 +252,13 @@ export async function townScene(canvas,{craft,ground,actors}){
       const view=rig.step(dt,[a.x,a.y,h+.32*(control.state()?.lift??0)])
       view.eye[2]=Math.min(view.eye[2],h+2.48)
       const dir=[Math.cos(rig.yaw),Math.sin(rig.yaw)]
-      const side=aiming?.48+.04*scope:.38
+      shoulderView.step(dt,control.aiming,control.close)
+      const side=.48+.04*shoulderView.scope
       const point=k=>[a.x+k*dir[1],a.y-k*dir[0]]
       const room=(k,d)=>obstruction(point(k),[-dir[0],-dir[1]],d)
       // The shoulder can end up inside a pillar even when the actor is clear.
       // Find the nearest free sightline without rotating the movement axes.
-      const span=aiming?3.45-1.56*scope:2.25
+      const span=3.45-1.56*shoulderView.scope
       let offset=side
       if(room(side,span)<1.3){
         for(const k of [.17,-.18,-.48,.68,-.68]){
@@ -266,12 +269,8 @@ export async function townScene(canvas,{craft,ground,actors}){
       shoulderShift=T.MathUtils.damp(shoulderShift,offset-side,19,dt)
       const [x,y]=point(side+shoulderShift)
       const distance=room(side+shoulderShift,span)
-      if(aiming){
-        const height=h+1.52
-        view.eye=[x-dir[0]*distance,y-dir[1]*distance,height+distance*Math.tan(pitch)]
-        view.center=[x+dir[0],y+dir[1],height-Math.tan(pitch)]
-        fov-=10*scope
-      }else if(view.shortening>1.1){
+      if(view.shortening>1.1){
+        const [x,y]=point(.38+shoulderShift),distance=room(.38+shoulderShift,2.25)
         const t=Math.min(1,(view.shortening-1.1)/.65)
         const eye=[x-dir[0]*distance,y-dir[1]*distance,h+1.61+distance*.15]
         const center=[x+dir[0],y+dir[1],h+1.45]
@@ -279,7 +278,7 @@ export async function townScene(canvas,{craft,ground,actors}){
         view.center=view.center.map((v,i)=>T.MathUtils.lerp(v,center[i],t))
       }
       speedZoom=T.MathUtils.damp(speedZoom,control.state()?.sprint?5:0,9,dt)
-      fov+=speedZoom
+      fov=shoulderView.compose(view,[x,y,h+1.52],rig.yaw,distance,fov+speedZoom)
       placeCharacterCamera(camera,view)
     }
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
@@ -300,14 +299,16 @@ export async function townScene(canvas,{craft,ground,actors}){
   }
   function look(x,y){
     if(!control.aiming)return rig.look(x,y)
-    pitch=T.MathUtils.clamp(pitch+y*.48,-.6,.65)
+    shoulderView.look(y)
     rig.look(x*.48,0)
   }
   return {breeze,bearing,district,control,gear,move:(x,y)=>rig.move(x,y),look,zoom:k=>rig.zoom(k),
     get heading(){return Math.PI/2+rig.yaw},
+    get returning(){return shoulderView.weight>0&&!control.aiming},
+    shot:()=>({eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),fov:camera.fov,weight:shoulderView.weight}),
     async render(game,dt){
       breeze.step(dt)
-      draw(game,dt,pitch);direct(game,dt)
+      draw(game,dt,shoulderView.pitch);direct(game,dt)
       if(control.aiming)gear.path(game,camera)
       if(game.area.phase==='free')gear.update(dt)
       await cutaway.pages?.update(camera,canvas.height)

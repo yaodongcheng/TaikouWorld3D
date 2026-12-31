@@ -1,6 +1,7 @@
 import {fighter,melee} from '../../combat/melee.mjs'
 
 import {jumpCost,jumpTicks,jumpLift} from '../../combat/swordplay.mjs'
+import {fieldMotion,gatherTicks,landTicks} from './field-motion.mjs'
 import {drain} from '../../combat/exchange.mjs'
 
 // Measure the physical press, including when both edges arrive between frames.
@@ -22,7 +23,7 @@ export function shiftGesture(){
 // Control only the current participant. Residents in the opening are not enemies.
 // The field combat sampler owns cut windows, defence, evasion and stamina at 60 Hz.
 export function fieldControl(combat){
-  let owner,body,bout,carry=0,commands=[],draw=0,sheathe=0,armed=false,winded=false
+  let animate,motion,owner,body,bout,carry=0,commands=[],draw=0,sheathe=0,armed=false,winded=false
   let aim=false,close=false,held=false,charge=0,recoil=0,raise=0
   let airborne=0,landing=0,vx=0,vy=0,wantsBow=false,release=false
   const tick=1/60
@@ -38,6 +39,8 @@ export function fieldControl(combat){
     if(owner===a)return
     reset()
     owner=a
+    animate=fieldMotion()
+    motion=animate(0,{})
     a.arrows??=12
     body=Object.assign(fighter(a.id,1,a.x,a.y,a.hp),{dir:Math.PI-a.heading,stamina:a.stamina})
     bout={actors:[body]}
@@ -79,7 +82,7 @@ export function fieldControl(combat){
       if(recoil>0)recoil--
       if(p.stamina>24)winded=false
       if(landing)landing--
-      if(airborne&&!--airborne)landing=10
+      if(airborne&&!--airborne)landing=landTicks
       const {key,dir}=commands[0]??{}
       if(key&&!(draw&&['down','heavy'].includes(key))){
         commands.shift()
@@ -90,7 +93,7 @@ export function fieldControl(combat){
         else if(key==='jump'&&!airborne&&!p.cut&&!p.roll&&!draw&&!sheathe&&p.stamina>=jumpCost){
           lower()
           drain(p,jumpCost,jumpTicks)
-          airborne=jumpTicks;landing=0
+          airborne=jumpTicks+gatherTicks;landing=0
           const speed=p.sprinting?6.6:2.65
           if(dx||dy){
             vx=dx*speed;vy=dy*speed
@@ -137,13 +140,15 @@ export function fieldControl(combat){
       if(aim||block&&!p.cut)p.dir=Math.PI-heading
       a.heading=Math.PI-p.dir
       a.stamina=p.stamina
+      motion=animate(tick,{...snapshot(),moving:Math.hypot(p.dx,p.dy)>.00001})
     }
     a.moving=Math.hypot(a.x-startX,a.y-startY)>.0001
   }
-  function state(){
+  function state(){return body?{...snapshot(),motion}:null}
+  function snapshot(){
     if(!body)return null
     const p=body
-    return {armed:armed&&!aim,jump:airborne,lift:jumpLift(airborne),airSpeed:airborne?Math.hypot(vx,vy):0,landing,draw,sheathe,aim,close,held,raise,charge,recoil,roll:p.rollClip&&p.roll?p.rollClip:0,
+    return {armed:armed&&!aim,jump:airborne,lift:jumpLift(Math.min(airborne,jumpTicks)),airSpeed:airborne?Math.hypot(vx,vy):0,landing,draw,sheathe,aim,close,held,raise,charge,recoil,roll:p.rollClip&&p.roll?p.rollClip:0,
       cut:p.cut?.id??0,frame:p.cut?.frame,guard:p.block,sprint:p.sprinting,arrows:owner.arrows}
   }
   return {step,command,reset,bind,state,

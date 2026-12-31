@@ -303,22 +303,32 @@ test('Shift 两个边沿都按实际按键时间判定，长按与失焦不补�
 test('原地跳和助跑跳使用同一落点时钟。不能空中再跳、闪避、攻击或穿过墙体',()=>{
   const {p,press,advance,control}=field()
   press('jump')
-  assert.equal(advance(1).jump,36)
+  const start=advance(1)
+  assert.equal(start.jump,42)
+  assert.equal(start.motion.base,'jump/gather')
+  assert.equal(start.lift,0)
   assert.equal(p.stamina,90)
   press('jump');press('evade');press('down')
+  const toe=advance(6)
+  assert.equal(toe.jump,36)
+  assert.equal(toe.motion.frame,74)
   const top=advance(18)
   assert.ok(Math.abs(top.lift-.81)<1e-6&&control.busy&&!top.roll&&!top.armed)
-  assert.equal(advance(18).lift,0)
+  assert.equal(top.motion.base,'jump/fall')
+  const landed=advance(18)
+  assert.equal(landed.lift,0)
+  assert.equal(landed.motion.base,'jump/land')
+  assert.equal(landed.motion.frame,113)
   assert.equal(p.y,0)
   advance(30,{sprint:true},0,1)
   const y=p.y
   press('jump')
   advance(36)
   assert.ok(Math.abs(p.y-y-3.96)<1e-6)
-  assert.equal(advance(1).jump,0)
+  assert.equal(advance(7).jump,0)
   press('jump')
   const limit=p.y+.26
-  for(let i=0;i<38;i++)control.step(p,(a,x,y)=>{a.y=Math.min(limit,a.y+y)},1/60,0,1,{})
+  for(let i=0;i<44;i++)control.step(p,(a,x,y)=>{a.y=Math.min(limit,a.y+y)},1/60,0,1,{})
   assert.equal(p.y,limit)
   p.stamina=1
   control.reset();control.bind(p)
@@ -331,9 +341,11 @@ test('持刀举弓后松开瞄准恢复双手握刀，取消与失焦不误放�
   press('aim');press('nock')
   const bow=advance(45)
   assert.ok(bow.aim&&bow.held&&!bow.armed)
+  assert.equal(bow.motion.weapon,'bow/hold')
   press('lower');press('up')
   const blade=advance(4,{shoot:()=>assert.fail('取消后不得射箭')})
   assert.ok(blade.armed&&!blade.aim&&!blade.cut)
+  assert.equal(blade.motion.weapon,'blade/ready')
   assert.equal(p.arrows,count)
   press('down');assert.equal(advance(1).cut,2100)
   press('aim');advance(1);press('lower')
@@ -341,4 +353,48 @@ test('持刀举弓后松开瞄准恢复双手握刀，取消与失焦不误放�
   press('aim');advance(20);press('cancel');press('nock')
   assert.equal(advance(3).cut,0)
   assert.equal(p.arrows,count)
+})
+import {shoulderCamera} from '../src/web/shared/character-control.mjs'
+
+test('取消带俯仰的近景瞄准时镜臂、俯仰与视角一起回退，反向输入不跳帧',()=>{
+  const rig=shoulderCamera((p,dir,d)=>d)
+  const sample=(dt,aim,close=true)=>{
+    rig.step(dt,aim,close)
+    const view={eye:[-3.4,0,1.93],center:[0,0,1.33]}
+    const fov=rig.compose(view,[0,-.14,1.52],0,1.89,49)
+    return [...view.eye,Math.atan2(view.eye[2]-view.center[2],view.center[0]-view.eye[0]),fov]
+  }
+  const rest=sample(0,false)
+  rig.look(-.8)
+  const near=sample(.26,true)
+  assert.ok(Math.abs(near[3]+.384)<1e-6&&near[4]===39)
+  assert.deepEqual(sample(0,false),near)
+  const middle=sample(.16,false)
+  assert.equal(middle[4],44)
+  assert.deepEqual(sample(0,true),middle)
+  let prev=middle
+  for(let i=0;i<11;i++){
+    const current=sample(1/60,false)
+    assert.ok(Math.hypot(...current.slice(0,3).map((v,j)=>v-prev[j]))<.25)
+    assert.ok(Math.abs(current[3]-prev[3])<.052)
+    assert.ok(current[4]>=prev[4]&&current[4]-prev[4]<.81)
+    prev=current
+  }
+  assert.deepEqual(prev,rest)
+  assert.equal(rig.pitch,0)
+  sample(.25,true)
+  assert.equal(sample(.25,true,false)[4],49)
+  rig.reset()
+  assert.deepEqual(sample(0,false),rest)
+})
+test('肩后过渡按时长推进，镜臂受阻时不会穿越障碍',()=>{
+  for(const fps of [25,50,100]){
+    const rig=shoulderCamera(()=>.7)
+    for(let i=0;i<fps;i++)rig.step(1/fps,true,true)
+    for(let i=0;i<fps*.16;i++)rig.step(1/fps,false,false)
+    assert.ok(Math.abs(rig.weight-.5)<1e-6)
+    const view={eye:[-3,0,2],center:[0,0,1.3]}
+    rig.compose(view,[0,0,1.5],0,1.9,49)
+    assert.equal(view.eye[0],-.7)
+  }
 })

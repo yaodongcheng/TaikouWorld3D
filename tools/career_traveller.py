@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 
 
-def tokichiro(bind, *, articulated=False):
+def tokichiro(bind, *, articulated=False, field_pack=None):
     default = r'D:\BrainMaker\仁王资产解包分析\export\nioh2\tokichiro\tokichiro_default_skin.glb'
     raw = Path(os.getenv('TAIKOU_TOKICHIRO', default)).read_bytes()
     if hashlib.sha256(raw).hexdigest() != '32e8c10b6dac401d9dc5ec9bf2d86f48e67716a84e4c4c93e23d12c68894a2b3':
@@ -93,6 +93,9 @@ def tokichiro(bind, *, articulated=False):
         tris = tris[(tris[:,0]!=tris[:,1])&(tris[:,1]!=tris[:,2])&(tris[:,2]!=tris[:,0])]
         indices.append(tris+offset)
         offset += len(pick)
+        if field_pack:
+            vertices.append(np.column_stack((pos[pick],attrs['NORMAL'][pick],tex[pick],joint[pick],weights[pick])))
+            continue
         packed = np.empty((len(pick),22),dtype='u1')
         packed[:,:6] = np.rint(pos[pick]*12000).astype('<i2').view('u1')
         packed[:,6:9] = np.rint(attrs['NORMAL'][pick]*127).astype('i1').view('u1')
@@ -107,6 +110,10 @@ def tokichiro(bind, *, articulated=False):
     atlas.save(tex, 'WEBP', quality=87, method=4)
     enc = lambda a: base64.b64encode(a).decode('ascii')
     print('Career Tokichiro 1996:', offset, 'vertices,', sum(map(len,indices)), 'triangles')
+    if field_pack:
+        body = field_pack('a01_1996',np.vstack(vertices),{0:np.vstack(indices).ravel()},
+                          {0:'data:image/webp;base64,'+enc(tex.getvalue())})
+        return dict(body,alpha=.38)
     return dict(model='a01_1996',color='data:image/webp;base64,'+enc(tex.getvalue()),
                 mesh=dict(packed=enc(np.concatenate(vertices)),indices=enc(np.concatenate(indices).astype('<u2'))))
 

@@ -116,8 +116,11 @@ function orient(){
   marker.classList.toggle('near',ready)
   if(marker.textContent!==text)marker.textContent=text
   marker.style.left=x+'%'
-  const lift=scene.control.state()?.lift??0
-  marker.style.top=Math.max(12,y-(Math.abs(x-45)<13?lift*18:0))+'%'
+  // Never drag a distant landmark upwards with the traveller's jumping feet.
+  // Occlude it briefly if a jump crosses the label or the shoulder is returning.
+  const jump=scene.control.state()?.jump
+  marker.style.visibility=scene.returning||jump&&Math.abs(x-45)<13?'hidden':''
+  marker.style.top=Math.max(12,y)+'%'
   marker.style.setProperty('--angle',angle+'rad')
 }
 function fieldInfo(a,p){
@@ -171,7 +174,7 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
   last=performance.now();loading=false
   display()
   Object.defineProperty(window,'taikouInspect',{value:Object.freeze({
-    wind:scene.breeze.set,windAt:(east,north,height)=>scene.breeze.wind([east,height,-north]),
+    shot:scene.shot,wind:scene.breeze.set,windAt:(east,north,height)=>scene.breeze.wind([east,height,-north]),
     action:()=>({...scene.control.state(),blocked:scene.gear.blocked}),current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;keys.clear();shift.clear();press=null;display()};return ok}
   })})
 })

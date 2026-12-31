@@ -34,7 +34,10 @@ if(process.argv.includes('--field')){
 }
 if(process.argv.includes('--life')){
   // Selected at build time against the same local catalog and rig as the dojo.
-  for(const [group,pack,ids] of [['common',3661,[10]],['katana',3664,[1006]],['archery',3661,[20000,20001,20002]]]){
+  for(const [group,pack,ids] of [['common',3661,[10,150]],['katana',3664,[1006]],['archery',3661,[20000,20001,20002]]]){
+    // Astra general-1.1.4 A-6F947710B89470BD, jp56. Use the hash-locked
+    // equivalent of its first 137 samples, without the duplicated GLB end key.
+    if(group==='common')assert.ok(catalog.groups[group].some(([id,n,p])=>p===3661&&id===150&&n===137))
     const subset=index.select(lock,ids.map(n=>'dojo/'+pack+'/'+n))
     const raw=repo.get(subset.lock,'animation/dojo/'+group)
     let offset=0
@@ -45,6 +48,8 @@ if(process.argv.includes('--life')){
     }
     assert.equal(offset,raw.length)
     for(const id of ids)assert.ok(clips[id])
+    if(group==='common')assert.equal(sha256(Buffer.from(clips[150].data,'base64')),
+      '2cae7df870565e01354fe41cdc77bfa5c86fdf2d70d922994287e3795c1976bf')
   }
 }
 process.stdout.write(JSON.stringify(clips))

@@ -171,10 +171,11 @@ try:
  if '--controls' in sys.argv:
   assert city
   # Read transient states at render cadence. A screenshot round trip can outlast a jump.
-  ev("""(()=>{window.samples=[]
+  ev("""(()=>{window.samples=[];window.shots=[]
    function sample(){
-    const {lift,roll,cut,sprint}=taikouInspect.action()
-    window.samples.push([performance.now(),lift,roll,cut,sprint])
+    const {lift,roll,cut,sprint,motion}=taikouInspect.action()
+    window.samples.push([performance.now(),lift,roll,cut,sprint,motion?.base,motion?.frame])
+    window.shots.push([performance.now(),taikouInspect.shot()])
     requestAnimationFrame(sample)
    }
    requestAnimationFrame(sample)
@@ -217,11 +218,12 @@ try:
   assert fast['sprint'] and not walkState['sprint']
   def jump(label):
    startIndex=ev('samples.length')
-   tap('Space',.04);action(label,.1)
+   tap('Space',.04);action(label,.24)
    wait_for("samples.slice(%d).some(v=>v[1]>0)&&!taikouInspect.action().jump"%startIndex,6)
    trace=ev('samples.slice(%d)'%startIndex)
    mark([label+' 起跳到落地',trace])
    assert max(row[1] for row in trace)>.5 and all(not row[2] for row in trace)
+   assert any(row[5]=='jump/rise' for row in trace) and any(row[5]=='jump/fall' for row in trace)
   jump('running-jump')
   wait_for('taikouInspect.action().sprint',5)
   wait_for('taikouInspect.current().person.y>=39',25)
@@ -258,7 +260,18 @@ try:
   assert full['charge']==1 and after['arrows']==full['arrows']-1
   click('right');wide=action('wide',.7)
   assert wide['aim'] and not wide['close']
-  mouse('left',True);action('widefull',.8);press('AltLeft',False);mouse('left',False);cancel=action('cancel',.6)
+  mouse('left',True);action('widefull',.8)
+  click('right')
+  c('Input.dispatchMouseEvent',type='mouseMoved',x=585,y=245,buttons=1)
+  action('tilted',.55)
+  startIndex=ev('shots.length-1')
+  press('AltLeft',False);mouse('left',False)
+  wait_for('taikouInspect.shot().weight===0')
+  transition=ev('shots.slice(%d)'%startIndex)
+  mark(['松开 Alt',transition])
+  weights=[s['weight'] for t,s in transition]
+  assert weights[0]==1 and weights[-1]==0 and len(set(weights))>=5 and weights==sorted(weights,reverse=True),weights
+  cancel=action('cancel',.25)
   assert cancel['armed'] and not cancel['aim'] and not cancel['cut'] and cancel['arrows']==after['arrows']
   click();action('resume-cut',.18);time.sleep(1.15)
   key('x',.03);action('sheathing',.18);assert not action('rest',.6)['armed']
@@ -357,8 +370,16 @@ try:
  tap();shot('strategy',1.2)
  tap();shot('again',1.2)
  tap('Escape');shot('exit',1.1)
- turn();walk('w','y<=3.03')
+ turn();walk('w','y<=3.35')
  shot('street')
+ # Leave margin for input latency on the long approach. Line up with the
+ # east-facing doorway using movement inputs before crossing the threshold.
+ walk('d','x<=-3.3')
+ for _ in range(10):
+  north=ev('taikouInspect.current().person.y')
+  if abs(north-2.8)<.24:break
+  key('w' if north>2.8 else 's',.04)
+ assert abs(ev('taikouInspect.current().person.y')-2.8)<.32
  walk('d','x<=-7.15')
  ready();shot('home',.85)
  tap('e');phase('tutorial');tap('ArrowDown');shot('tutorial',1.3);tap();shot('decline',1.2);tap()

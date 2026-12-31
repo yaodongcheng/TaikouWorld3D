@@ -2,63 +2,21 @@
 from pathlib import Path
 import gzip, hashlib, json, os, re, subprocess
 import numpy as np
-from actor_buffers import mesh_accessors
 from career_traveller import tokichiro
 from career_art import travel_paper
-from owari_cast import field_cast, pack
+from owari_cast import field_cast, costume, historical_armour
 from sortie_preview import town_assets
 from visit_preview import dojo_field
 from world_preview import uri, write_preview
 
 
-def costume(number, parts):
-    base = Path(os.environ.get('TAIKOU_GENERAL', 'D:/Astra/ResourceLibrary/characters/jp-sengoku/packages/general-1.1.0/Models'))
-    folder = base / ('J1-a10_'+number) / '01'
-    bones = {'bone_'+str(n): i for i,n in enumerate([*range(1,25),*range(100,132)])}
-    verts, indices, textures, layers = [], {}, {}, {}
-    offset = 0
-    for part in parts:
-        g = json.loads((folder/f'a10_{number}_MODEL_{part}.gltf').read_bytes())
-        _, _, read = mesh_accessors(g, memoryview((folder/g['buffers'][0]['uri']).read_bytes()))
-        nodes = g['nodes']
-        parents = {child:i for i,n in enumerate(nodes) for child in n.get('children',[])}
-        def parent(i):
-            while nodes[i]['name'] not in bones and i in parents:
-                i = parents[i]
-            return bones.get(nodes[i]['name'], 0)
-        for n in nodes:
-            if 'skin' not in n or 'mesh' not in n:
-                continue
-            palette = np.array([parent(i) for i in g['skins'][n['skin']]['joints']])
-            for face in g['meshes'][n['mesh']]['primitives']:
-                if 'baseColorTexture' not in g['materials'][face['material']]['pbrMetallicRoughness']:
-                    continue
-                pos,norm,uv,joints,w = [read(face['attributes'][k]) for k in
-                                        ('POSITION','NORMAL','TEXCOORD_0','JOINTS_0','WEIGHTS_0')]
-                w = w.clip(0,1)
-                w[w.sum(1)==0,0] = 1
-                w /= w.sum(1)[:,None]
-                scale = .0108 if number=='0868' else .01
-                mapped = palette[np.where(w>0,joints,0)]
-                if number=='0868' and part==1 and face['material']==8:
-                    # The sleeve rig has a different finger rest pose. Keep each hand on its own wrist.
-                    mapped = np.where(mapped>=24, np.where(pos[:,0:1]>0,18,19),mapped)
-                verts.append(np.column_stack((pos*scale,norm,uv,mapped,w)))
-                tex = g['materials'][face['material']]['pbrMetallicRoughness']['baseColorTexture']['index']
-                path = folder/g['images'][g['textures'][tex]['source']]['uri']
-                layer = layers.setdefault(path,len(layers))
-                if layer not in textures:
-                    textures[layer] = uri('image/png',path.read_bytes())
-                indices.setdefault(layer,[]).append(read(face['indices']).ravel().astype('i4')+offset)
-                offset += len(pos)
-    return dict(pack(number,np.vstack(verts),{i:np.concatenate(v) for i,v in indices.items()},textures),alpha=.32)
-
-
-def residents(root):
+def residents(root, include_costumes=False):
     actors = field_cast(root)
     actors['clips'].update(json.loads(subprocess.check_output(['node','tools/world-motion.mjs','--life'],cwd=root)))
     actors['hero'] = tokichiro(actors['bind'], articulated=True)
-    for key in ['0806','0808','0810']:
+    actors['people'] = historical_armour(actors['foot'],('maeda_toshiie','shibata'))
+    # The compact cloth regression package retains both earlier sleeve rigs.
+    for key in (['0806','0808','0810'] if include_costumes else ['0810']):
         actors[key] = costume(key,[0,1,2,4,5,6])
     actors['0840'] = costume('0840',[1,2,3,5,6,7,8])
     actors['0868'] = costume('0868',[0,1])
@@ -135,7 +93,7 @@ def build_life(root,kiyosu=False):
     art['paper'] = uri('image/webp',(root/'assets/career/washi.webp').read_bytes())
     samples=root/'labs/elements/dojo-local/nioh'
     steps={k:[uri('audio/wav',(samples/f'WALK_{k}-{i}.wav').read_bytes()) for i in range(2)] for k in 'LR'}
-    payload = dict(kiyosu=kiyosu,steps=steps,art=art,craft=craft,ground=ground,roads=road_data(root),actors=residents(root))
+    payload = dict(kiyosu=kiyosu,steps=steps,art=art,craft=craft,ground=ground,roads=road_data(root),actors=residents(root, not kiyosu))
     text = json.loads((web/'career/text.json').read_bytes())
     payload['chapter'] = dict(text['2'],title=text['1']['newGame'],intro=text['3'])
     # Local, user-supplied DX-play-01 transcription. Never embed it in a release.

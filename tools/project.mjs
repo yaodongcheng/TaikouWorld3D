@@ -236,7 +236,7 @@ export const owners=new Map([
     ['registerCues','combat/sound.mjs'],['staffView','web/sim/corps.mjs'],['signals','web/sim/signals.mjs'],
     ['createDuel','combat/duel.mjs'],
     ...['bindInfantry','bakeInfantry'].map(fn=>[fn,'web/shared/character-render.mjs']),
-    ...['placeCharacterCamera','menuButton'].map(fn=>[fn,'web/shared/character-control.mjs'])
+    ...['placeCharacterCamera','shoulderCamera','menuButton'].map(fn=>[fn,'web/shared/character-control.mjs'])
   ])
 function checkOwnership(file,code){
   for(const [fn,owner] of owners){

@@ -5,7 +5,7 @@ from io import BytesIO
 from PIL import Image
 import json
 import os
-from actor_buffers import actor_buffers
+from actor_buffers import actor_buffers, mesh_accessors
 import subprocess
 from pathlib import Path
 
@@ -24,11 +24,134 @@ def read_local(path, digest):
     return data
 
 
-def rig_nobunaga(raw, reference):
-    # 1936 is a posed-for-binding gallery mesh, not an animated GLB. Its
-    # hands, shoulders and knees coincide with the infantry A pose at 94.5%.
-    gltf, view, array = actor_buffers(raw)
+def general_models():
+    library = Path(os.environ.get('ASTRA_LIBRARY','D:/Astra/ResourceLibrary'))
+    return Path(os.environ.get('TAIKOU_GENERAL',library/'characters/jp-sengoku/packages/general-1.1.0/Models'))
 
+
+def historical_company(field):
+    from career_traveller import tokichiro
+    people = historical_armour(field['foot'], ARMOUR)
+    # 0/1, 3/4 and 5/6 are alternative shoe, trouser and coat meshes.
+    # Combining both levels leaves overlapping faces on the skin.
+    folder = general_models()/'J1-a10_0858'/'01'
+    digest = hashlib.sha256()
+    for path in sorted(folder.rglob('*')):
+        if path.is_file():
+            digest.update(path.relative_to(folder).as_posix().encode())
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+    if digest.hexdigest()!='761245b7cb1870ae17a5e9400e9af9570a17f02e3d1fa891b1f124a0ffb1d3f1':
+        raise ValueError('Recheck the general-1.1.0 0858 outfit')
+    people['ieyasu'] = costume('0858',[1,2,4,6,7,8])
+    people['hideyoshi'] = tokichiro(field['bind'], articulated=True, field_pack=pack)
+    return people
+
+
+def costume(number, parts):
+    base = general_models()
+    folder = base / ('J1-a10_'+number) / '01'
+    bones = {'bone_'+str(n): i for i,n in enumerate([*range(1,25),*range(100,132)])}
+    verts, indices, textures, layers = [], {}, {}, {}
+    offset = 0
+    for part in parts:
+        g = json.loads((folder/f'a10_{number}_MODEL_{part}.gltf').read_bytes())
+        _, _, read = mesh_accessors(g, memoryview((folder/g['buffers'][0]['uri']).read_bytes()))
+        nodes = g['nodes']
+        parents = {child:i for i,n in enumerate(nodes) for child in n.get('children',[])}
+        def parent(i):
+            while nodes[i]['name'] not in bones and i in parents:
+                i = parents[i]
+            return bones.get(nodes[i]['name'], 0)
+        for n in nodes:
+            if 'skin' not in n or 'mesh' not in n:
+                continue
+            palette = np.array([parent(i) for i in g['skins'][n['skin']]['joints']])
+            for face in g['meshes'][n['mesh']]['primitives']:
+                if 'baseColorTexture' not in g['materials'][face['material']]['pbrMetallicRoughness']:
+                    continue
+                pos,norm,uv,joints,w = [read(face['attributes'][k]) for k in
+                                        ('POSITION','NORMAL','TEXCOORD_0','JOINTS_0','WEIGHTS_0')]
+                w = w.clip(0,1)
+                w[w.sum(1)==0,0] = 1
+                w /= w.sum(1)[:,None]
+                scale = .0108 if number=='0868' else .01
+                mapped = palette[np.where(w>0,joints,0)]
+                if number=='0868' and part==1 and face['material']==8:
+                    # The sleeve rig has a different finger rest pose. Keep each hand on its own wrist.
+                    mapped = np.where(mapped>=24, np.where(pos[:,0:1]>0,18,19),mapped)
+                verts.append(np.column_stack((pos*scale,norm,uv,mapped,w)))
+                tex = g['materials'][face['material']]['pbrMetallicRoughness']['baseColorTexture']['index']
+                path = folder/g['images'][g['textures'][tex]['source']]['uri']
+                layer = layers.setdefault(path,len(layers))
+                if layer not in textures:
+                    textures[layer] = 'data:image/png;base64,'+encoded(path.read_bytes())
+                indices.setdefault(layer,[]).append(read(face['indices']).ravel().astype('i4')+offset)
+                offset += len(pos)
+    return dict(pack(number,np.vstack(verts),{i:np.concatenate(v) for i,v in indices.items()},textures),alpha=.32)
+
+
+# Local general-1.1.0 gallery meshes in bind pose. Remove unplaced cloth
+# fragments, duplicate hair cards and corneal reflections. Keep the actual
+# face, iris, armour and headpiece. No identity inference from a costume.
+ARMOUR = {
+    'maeda_toshiie': (574, '39e6525619e5f19de421412522992e3769cc36f591148175871d81faf659fd1d',
+                      .952, {4,6,7,11,15,25,33,34,35}, {8,9,10,12,29,30,32,36,37}),
+    'shibata': (562, '36d9926fc68e94991c8c5a616eee0a433b7d0e75aee26455ab93b3eb36eccaaf',
+                .909, {3,4,13,14}, {0,1,2,10,11,12,15,16,17}),
+    'mitsuhide': (565, '33eeff71fe99c0600d650f7729148160c6ee6a718e2fa58429494428ac5c97ec',
+                  .945, {10,12,13,14,15,16,17,18,24,29,30}, {7,8,9,26,27,28,31,32,33,34}),
+    'yoshimoto': (577, 'eac8c660c3e48eea2030593dc850a171f53b760c633e57bbc9b0e3a5a8deebec',
+                  .904, {3,4,5,6,9,10,17,18}, {0,1,2,11,12,13,19,20})
+}
+
+
+def historical_armour(foot, people):
+    reference = np.frombuffer(base64.b64decode(foot['vertices']),'<f4').reshape(-1,16)
+    transfer = skin_transfer(reference)
+    actors = {}
+    for person in people:
+        number, digest, scale, skip, head = ARMOUR[person]
+        models = general_models()
+        name = 'J2-a01_%04d'%number
+        raw = read_local(models/name/'01'/('%d.glb'%number), digest)
+        gltf, view, array = actor_buffers(raw)
+        vertices,indices,textures,offset = [],{},{},0
+        for i,mesh in enumerate(gltf['meshes']):
+            if i in skip:
+                continue
+            for p in mesh['primitives']:
+                # Several materials share the same large source vertex buffer.
+                ids, faces = np.unique(array(p['indices']).ravel(),return_inverse=True)
+                attrs = p['attributes']
+                pos = array(attrs['POSITION'])[ids]*scale
+                joints, weights = transfer(pos)
+                if i in head:
+                    joints[:] = 11
+                    weights[:] = [1,0,0,0]
+                else:
+                    boots = pos[:,1]<.4
+                    ankle = np.where(pos[boots,0]>0,6,7)
+                    joints[boots,:2] = np.column_stack((ankle,ankle-2))
+                    t = np.clip((pos[boots,1]-.08)/.12,0,1)
+                    weights[boots] = np.column_stack((1-t,t,t*0,t*0))
+                vertices.append(np.column_stack((pos,array(attrs['NORMAL'])[ids],array(attrs['TEXCOORD_0'])[ids],joints,weights)))
+                k = p['material']
+                indices.setdefault(k,[]).append(faces.ravel().astype('i4')+offset)
+                offset += len(ids)
+                if k not in textures:
+                    slot = gltf['materials'][k]['pbrMetallicRoughness']['baseColorTexture']['index']
+                    img = gltf['images'][gltf['textures'][slot]['source']]
+                    # Limit embedded texture cost for dossiers with several actors.
+                    with Image.open(BytesIO(view(img['bufferView']))) as im:
+                        im.thumbnail((1536,1536))
+                        buf = BytesIO()
+                        im.save(buf,format='WEBP',quality=92)
+                    textures[k]='data:image/webp;base64,'+encoded(buf.getvalue())
+        actors[person] = dict(pack(name,np.vstack(vertices),{i:np.concatenate(v) for i,v in indices.items()},textures),alpha=.34)
+    return actors
+
+
+def skin_transfer(reference):
     tree = cKDTree(reference[:,:3])
     def transfer(pos):
         dist, idx = tree.query(pos, k=12)
@@ -41,7 +164,15 @@ def rig_nobunaga(raw, reference):
         weights = np.take_along_axis(sums,joints,axis=1)
         weights /= weights.sum(1,keepdims=True)
         return joints,weights
+    return transfer
 
+
+def rig_nobunaga(raw, reference):
+    # 1936 is a posed-for-binding gallery mesh, not an animated GLB. Its
+    # hands, shoulders and knees coincide with the infantry A pose at 94.5%.
+    gltf, view, array = actor_buffers(raw)
+
+    transfer = skin_transfer(reference)
     vertices,indices,offset = [],{},0
     for i,m in enumerate(gltf['meshes']):
         # Exclude the preview's loose local-space cloth pieces, eye glare

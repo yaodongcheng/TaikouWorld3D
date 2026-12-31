@@ -66,11 +66,10 @@ export async function fieldFigures(scene,pack,tex,line){
     return mat
   })
   for(const m of foot.materials.slice(6))m.color.setRGB(.82,1.25,1.95)
-  const fig=Array.from({length:6},(_,i)=>{
-    const {geom,materials,floor}=i?foot:oda
+  const build=({geom,materials,floor},i)=>{
     const root=new T.Group()
     scene.add(root)
-    const mesh=new T.SkinnedMesh(geom,i>2?opposing:materials)
+    const mesh=new T.SkinnedMesh(geom,i>2&&geom===foot.geom?opposing:materials)
     const rig=new T.Skeleton(pack.parents.map(()=>new T.Bone()))
     mesh.bind(rig,new T.Matrix4())
     mesh.bindMode=T.DetachedBindMode
@@ -81,16 +80,39 @@ export async function fieldFigures(scene,pack,tex,line){
     root.add(mesh,hand)
     const writer=createPoseWriter(pack.parents,bind)
     rig.update=()=>{if(rig.boneTexture)rig.boneTexture.needsUpdate=true}
+    return {
+      hide(){root.visible=false},
+      draw(a,display,camp){
+        root.visible=!!a
+        if(!a)return
+        root.position.set(display.x,0,-display.y)
+        root.rotation.y=display.yaw
+        writer.write(rig.boneMatrices,0,display.pose)
+        if(a.hp)root.position.y=floor(rig.boneMatrices)
+        hand.visible=!!a.hp&&(!camp||i===0)
+        hand.matrix.fromArray(writer.matrices[21])
+        hand.matrixWorldNeedsUpdate=true
+      },
+    }
+  }
+  const named=new Map([['nobunaga',oda],['oda',oda]])
+  for(const [id,body] of Object.entries(pack.people??{}))named.set(id,await model(body,tex))
+  // In the original campaign a unit's first soldier uses its leader's short id.
+  // Numbered members of that unit still use the rank-and-file skin.
+  if(named.has('ieyasu'))named.set('matsu',named.get('ieyasu'))
+  if(named.has('yoshimoto'))named.set('ima',named.get('yoshimoto'))
+  const fig=Array.from({length:6},(_,i)=>{
+    // Resolve the wearer on every roster handoff. Camp, reinforcements and
+    // returning from a save can reuse an existing slot with a different person.
+    const rigs=new Map()
+    let active=null
     return (a,display,camp)=>{
-      root.visible=!!a
-      if(!a)return
-      root.position.set(display.x,0,-display.y)
-      root.rotation.y=display.yaw
-      writer.write(rig.boneMatrices,0,display.pose)
-      if(a.hp)root.position.y=floor(rig.boneMatrices)
-      hand.visible=!!a.hp&&(!camp||i===0)
-      hand.matrix.fromArray(writer.matrices[21])
-      hand.matrixWorldNeedsUpdate=true
+      if(!a){active?.hide();active=null;return}
+      const skin=named.get(a.id)??foot
+      if(!rigs.has(skin))rigs.set(skin,build(skin,i))
+      const next=rigs.get(skin)
+      if(next!==active){active?.hide();active=next}
+      active.draw(a,display,camp)
     }
   })
   return {fig,combat}
