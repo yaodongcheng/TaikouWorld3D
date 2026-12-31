@@ -32,4 +32,19 @@ if(process.argv.includes('--field')){
   assert.equal(data.length,61*56*7*4)
   clips[5003]={n:61,data:data.toString('base64')}
 }
+if(process.argv.includes('--life')){
+  // Selected at build time against the same local catalog and rig as the dojo.
+  for(const [group,pack,ids] of [['common',3661,[10]],['katana',3664,[1006]],['archery',3661,[20000,20001,20002]]]){
+    const subset=index.select(lock,ids.map(n=>'dojo/'+pack+'/'+n))
+    const raw=repo.get(subset.lock,'animation/dojo/'+group)
+    let offset=0
+    for(const [id,n,p] of catalog.groups[group])if(p===pack&&ids.includes(id)){
+      const end=offset+n*56*7*4
+      clips[id]={n,data:raw.subarray(offset,end).toString('base64')}
+      offset=end
+    }
+    assert.equal(offset,raw.length)
+    for(const id of ids)assert.ok(clips[id])
+  }
+}
 process.stdout.write(JSON.stringify(clips))

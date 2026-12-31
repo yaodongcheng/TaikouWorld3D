@@ -1,14 +1,14 @@
 import * as T from 'three'
 import {fieldCombat} from '@combat/pose'
 import {createPoseWriter} from '@astra/engine/animation'
-import {weapon} from '@combat/weapon-mesh'
+import {weapon,siegeWeapon} from '@combat/weapon-mesh'
 
 import {decodeSheet as decode} from '@shared/character-render'
 function attribute(geometry,data,name,size,start){
   geometry.setAttribute(name,new T.InterleavedBufferAttribute(data,size,start))
 }
-function katana(){
-  const [vertices,indices]=weapon(0)
+export function fieldWeapon(bow=false){
+  const [vertices,indices]=bow?siegeWeapon(2):weapon(0)
   const g=new T.BufferGeometry(),data=new T.InterleavedBuffer(vertices,24)
   attribute(g,data,'position',3,0)
   attribute(g,data,'normal',3,3)
@@ -59,7 +59,7 @@ export async function fieldFigures(scene,pack,tex,line){
   const bind=decode(pack.bind)
   for(const clip of Object.values(pack.clips))clip.data=decode(clip.data)
   const combat=fieldCombat(pack.clips,pack.parents,line)
-  const sword=katana()
+  const sword=fieldWeapon()
   const opposing=foot.materials.map((m,i)=>{
     const mat=m.clone()
     if(i>=6)mat.color.setRGB(1.95,.75,.61)

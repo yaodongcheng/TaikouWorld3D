@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 
 
-def tokichiro(bind):
+def tokichiro(bind, *, articulated=False):
     default = r'D:\BrainMaker\仁王资产解包分析\export\nioh2\tokichiro\tokichiro_default_skin.glb'
     raw = Path(os.getenv('TAIKOU_TOKICHIRO', default)).read_bytes()
     if hashlib.sha256(raw).hexdigest() != '32e8c10b6dac401d9dc5ec9bf2d86f48e67716a84e4c4c93e23d12c68894a2b3':
@@ -27,8 +27,11 @@ def tokichiro(bind):
         raise ValueError('Traveller bind positions differ')
     parents = {c:i for i,n in enumerate(g['nodes']) for c in n.get('children', [])}
     joints = skin['joints']
+    limit = 56 if articulated else 24
+    if articulated and np.max(np.abs(rest[25:57]*scale-rig[24:56])) > .003:
+        raise ValueError('Traveller finger bind positions differ')
     def core(i):
-        while i > 24:
+        while i > limit:
             i = joints.index(parents[joints[i]])
         return max(0, i-1)
     remap = np.array([core(i) for i in range(len(joints))])
@@ -71,13 +74,19 @@ def tokichiro(bind):
             # Lower trouser panels have secondary cloth joints in the source.
             # Carry the cuffs with their own knee even on horseback.
             amount = np.clip((.91-pos[:,1])/.33,0,1)
+            if articulated:
+                # Ease the shared crotch seam into the pelvis as the knees spread.
+                amount *= np.clip((np.abs(pos[:,0])+.56-pos[:,1])/.12,0,1)
             rows = np.where(amount>0)[0]
+            if articulated:
+                joint[amount==0] = [1,0,0,0]
+                weights[amount==0] = [1,0,0,0]
             bend = np.clip((.62-pos[rows,1])/.23,0,1)
             hip = np.where(pos[rows,0]>0,2,3)
             joint[rows] = np.stack([hip,hip+2,np.ones(len(rows)),np.zeros(len(rows))],1)
             weights[rows] = np.stack([amount[rows]*(1-bend),amount[rows]*bend,1-amount[rows],np.zeros(len(rows))],1)
         # Reduce fine surface topology while retaining UV seams and skin regions.
-        grid = .004 if material in (10,11,15) else .013
+        grid = .004 if material in (10,11,15) or (articulated and np.any(joint>=24)) else .013
         cells = np.rint(np.column_stack([pos/grid,uv*50])).astype('i4')
         _,pick,inverse = np.unique(cells,axis=0,return_index=True,return_inverse=True)
         tris = inverse.reshape(-1)[array(prim['indices']).reshape(-1,3)]

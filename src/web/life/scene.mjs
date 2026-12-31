@@ -6,6 +6,9 @@ import {placeCharacterCamera} from '../shared/character-control.mjs'
 import {districtWind} from './breeze.mjs'
 import {fitSleeves} from './sleeves.mjs'
 import {model} from '../sim/actors.mjs'
+import {fieldCombat} from '../../combat/pose.mjs'
+import {fieldControl} from './field-control.mjs'
+import {fieldGear} from './field-gear.mjs'
 import {unpackTokichiro} from '../career/traveller.js'
 import {quarter} from '../sortie/quarter.mjs'
 import {floorHeight,houses} from '../towns/plan.mjs'
@@ -48,12 +51,13 @@ function furnish(scene,atlas){
   for(const dx of [-.59,.59])box(-7.14+dx,.16,1.66,.07,.32,.57,wood)
   for(let i=0;i<3;i++)box(-7.4+i*.03,.4+i*.047,1.65,.39,.044,.29,i===1?0xb39969:0x22354c)
 }
-async function residents(scene,pack,groundAt,texture,breeze){
+async function residents(scene,pack,groundAt,texture,breeze,gear){
   const {hero,clips,parents}=pack,bind=decode(pack.bind)
   const meshes=new Map()
   const traveller={rows:unpackTokichiro(hero.mesh),stride:24,alpha:.38,
     groups:[{map:hero.color,faces:Uint32Array.from(decode(hero.mesh.indices,Uint16Array))}]}
   for(const clip of Object.values(clips))clip.data=decode(clip.data)
+  const control=fieldControl(fieldCombat({...clips},parents))
   const skins={}
   await Promise.all(['hero','oda','foot','0840','0806','0808','0810','0868'].map(async id=>{
     const source=id==='hero'?traveller:pack[id]
@@ -72,7 +76,7 @@ async function residents(scene,pack,groundAt,texture,breeze){
     const writer=createPoseWriter(parents,bind)
     const idle=new Float32Array(56*7),stride=idle.slice(),pose=idle.slice()
     let phase=a.x*.23+12,blend=0,travel=0,x=a.x,y=a.y,yaw=a.heading
-    return (dt,visible,speaking)=>{
+    return (dt,visible,speaking,controlled,pitch)=>{
       mesh.visible=visible
       if(!visible){fresh=true;x=a.x;y=a.y;return}
       const step=Math.hypot(a.x-x,a.y-y)
@@ -85,7 +89,8 @@ async function residents(scene,pack,groundAt,texture,breeze){
       samplePose(idle,clips[0].data,clips[0].n,phase*30,true)
       samplePose(stride,clips[30].data,clips[30].n,travel/1.55*clips[30].n,true)
       mixPose(pose,idle,stride,blend)
-      writer.write(rig.boneMatrices,0,pose)
+      if(controlled)gear.animate(mesh,pose,writer,control,dt,travel,phase,pitch)
+      if(!controlled||!control.state())writer.write(rig.boneMatrices,0,pose)
       mesh.position.set(a.x,groundAt(a)+floor(rig.boneMatrices),-a.y)
       mesh.rotation.y=yaw
       mesh.rotation.x=speaking?.012*Math.sin(phase*5):0
@@ -93,13 +98,15 @@ async function residents(scene,pack,groundAt,texture,breeze){
       fresh=false
     }
   }
-  return (game,dt)=>{
+  function draw(game,dt,pitch){
     for(const a of Object.values(game.area.people)){
       if(!meshes.has(a.id))meshes.set(a.id,create(a))
       const dx=a.x-game.player.x,dy=a.y-game.player.y
-      meshes.get(a.id)(dt,dx*dx+dy*dy<(createDistrict?10000:365),a.role===game.area.text?.role&&game.area.phase==='dialogue')
+      meshes.get(a.id)(dt,dx*dx+dy*dy<(createDistrict?10000:365),a.role===game.area.text?.role&&game.area.phase==='dialogue',game.player===a,pitch)
     }
   }
+  draw.control=control
+  return draw
 }
 // Feed real skinned character silhouettes and the dwelling into the study's
 // personDepth pass. Query the bound attachment through WebGL, not Three internals.
@@ -149,7 +156,8 @@ export async function townScene(canvas,{craft,ground,actors}){
     const map=await loader.loadAsync(url);map.colorSpace=T.SRGBColorSpace;return map
   }
   const breeze=districtWind(scene)
-  const [draw,atlas,...materials]=await Promise.all([residents(scene,actors,groundAt,texture,breeze),...[craft,...ground].map(url=>loader.loadAsync(url))])
+  const gear=fieldGear(scene,actors.clips,groundAt,obstruction,actors.parents)
+  const [draw,atlas,...materials]=await Promise.all([residents(scene,actors,groundAt,texture,breeze,gear),...[craft,...ground].map(url=>loader.loadAsync(url))])
   const {gate,cutaway,water}=native?{cutaway:townscape(scene,atlas,'full',[dwelling])}:quarter(scene,atlas,materials,renderer,'instanced',breeze)
   if(gate){
     gate.visible=false
@@ -172,7 +180,8 @@ export async function townScene(canvas,{craft,ground,actors}){
     renderer.setSize(width,Math.round(width*9/16),false)
   }
   resize();addEventListener('resize',resize)
-  let rig,mode,character,enteringHome=false
+  const control=draw.control
+  let rig,mode,character,enteringHome=false,pitch=0,scope=0,speedZoom=0,shoulderShift=0
   function reset(yaw,a,indoor){
     const shoulder=indoor?.12:.38,distance=indoor?2.15:3.45
     if(a){
@@ -205,6 +214,9 @@ export async function townScene(canvas,{craft,ground,actors}){
     }
     if(mode!==which)rig.reset()
     mode=which
+    const aiming=control.aiming
+    scope=T.MathUtils.damp(scope,aiming&&control.close?1:0,16,dt)
+    if(!aiming)pitch=0
     let fov=49
     if(which==='dialogue'&&game.frame>=30&&game.frame<=35){
       camera.position.set(-.05,h+1.93,-6.85)
@@ -236,6 +248,37 @@ export async function townScene(canvas,{craft,ground,actors}){
     }else{
       const view=rig.step(dt,[a.x,a.y,h])
       view.eye[2]=Math.min(view.eye[2],h+2.48)
+      const dir=[Math.cos(rig.yaw),Math.sin(rig.yaw)]
+      const side=aiming?.48+.04*scope:.38
+      const point=k=>[a.x+k*dir[1],a.y-k*dir[0]]
+      const room=(k,d)=>obstruction(point(k),[-dir[0],-dir[1]],d)
+      // The shoulder can end up inside a pillar even when the actor is clear.
+      // Find the nearest free sightline without rotating the movement axes.
+      const span=aiming?3.45-1.56*scope:2.25
+      let offset=side
+      if(room(side,span)<1.3){
+        for(const k of [.17,-.18,-.48,.68,-.68]){
+          if(room(k,span)>room(offset,span)+.28)offset=k
+          if(room(offset,span)>1.5)break
+        }
+      }
+      shoulderShift=T.MathUtils.damp(shoulderShift,offset-side,19,dt)
+      const [x,y]=point(side+shoulderShift)
+      const distance=room(side+shoulderShift,span)
+      if(aiming){
+        const height=h+1.52
+        view.eye=[x-dir[0]*distance,y-dir[1]*distance,height+distance*Math.tan(pitch)]
+        view.center=[x+dir[0],y+dir[1],height-Math.tan(pitch)]
+        fov-=10*scope
+      }else if(view.shortening>1.1){
+        const t=Math.min(1,(view.shortening-1.1)/.65)
+        const eye=[x-dir[0]*distance,y-dir[1]*distance,h+1.61+distance*.15]
+        const center=[x+dir[0],y+dir[1],h+1.45]
+        view.eye=view.eye.map((v,i)=>T.MathUtils.lerp(v,eye[i],t))
+        view.center=view.center.map((v,i)=>T.MathUtils.lerp(v,center[i],t))
+      }
+      speedZoom=T.MathUtils.damp(speedZoom,control.state()?.sprint?5:0,9,dt)
+      fov+=speedZoom
       placeCharacterCamera(camera,view)
     }
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
@@ -254,10 +297,18 @@ export async function townScene(canvas,{craft,ground,actors}){
     const theta=Math.atan2(local.x,local.z)
     return {x:50+33*Math.sin(theta),y:50+25*Math.cos(theta),angle:-theta}
   }
-  return {breeze,bearing,district,move:(x,y)=>rig.move(x,y),look:(x,y)=>rig.look(x,y),zoom:k=>rig.zoom(k),
+  function look(x,y){
+    if(!control.aiming)return rig.look(x,y)
+    pitch=T.MathUtils.clamp(pitch+y*.48,-.6,.65)
+    rig.look(x*.48,0)
+  }
+  return {breeze,bearing,district,control,gear,move:(x,y)=>rig.move(x,y),look,zoom:k=>rig.zoom(k),
+    get heading(){return Math.PI/2+rig.yaw},
     async render(game,dt){
       breeze.step(dt)
-      draw(game,dt);direct(game,dt)
+      draw(game,dt,pitch);direct(game,dt)
+      if(control.aiming)gear.path(game,camera)
+      if(game.area.phase==='free')gear.update(dt)
       await cutaway.pages?.update(camera,canvas.height)
       water?.(dt,camera)
       if(native){

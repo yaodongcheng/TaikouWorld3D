@@ -56,8 +56,8 @@ def costume(number, parts):
 
 def residents(root):
     actors = field_cast(root)
-    actors['clips'] = json.loads(subprocess.check_output(['node','tools/world-motion.mjs'],cwd=root))
-    actors['hero'] = tokichiro(actors['bind'])
+    actors['clips'].update(json.loads(subprocess.check_output(['node','tools/world-motion.mjs','--life'],cwd=root)))
+    actors['hero'] = tokichiro(actors['bind'], articulated=True)
     for key in ['0806','0808','0810']:
         actors[key] = costume(key,[0,1,2,4,5,6])
     actors['0840'] = costume('0840',[1,2,3,5,6,7,8])

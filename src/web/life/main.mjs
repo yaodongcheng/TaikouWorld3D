@@ -1,5 +1,6 @@
 import {createAudioMixer} from '@astra/engine/audio'
 import {mountField} from 'dojo-field'
+import {bowSight} from '../shared/bow-sight.mjs'
 import {fieldActions} from '../shared/field-actions.mjs'
 import {firstVolume} from './book.mjs'
 import {experience} from './experience.mjs'
@@ -46,10 +47,11 @@ function footsteps(){
   for(const a of Object.values(game.area.people)){
     const prev=distances.get(a.id)??{x:a.x,y:a.y,step:0}
     const d=Math.hypot(a.x-prev.x,a.y-prev.y)
-    const step=prev.step+(d<.6?d:0)
-    if(Math.floor(step/.775)>Math.floor(prev.step/.775)&&
+    const stride=a===listener&&scene.control.state()?.sprint?1.725:.775
+    const step=prev.step+(d<.75?d/stride:0)
+    if(Math.floor(step)>Math.floor(prev.step)&&
       (a.y>=7&&a.y<=13||a.y>27.3||a.x< -4.8&&Math.abs(a.y-2.8)<1.5))
-      mixer.play(Math.floor(step/.775)%2?'L':'R',{position:[a.x,a.y,0],range:10,volume:.62})
+      mixer.play(Math.floor(step)%2?'L':'R',{position:[a.x,a.y,0],range:10,volume:.62})
     distances.set(a.id,{x:a.x,y:a.y,step})
   }
 }
@@ -73,6 +75,7 @@ function make(tag,parent,cls,words){
   parent.append(e);return e
 }
 const gear=$('#kit'),meters=mountField(gear,{katana:true,viewport:$('main')})
+const sight=bowSight(gear,field)
 const hudStyle=document.createElement('style')
 hudStyle.textContent='.field :is(.ability,.fieldnav,.fieldTips,.gripHelp,.stanceWheel,#camp){display:none}.field .vitals{top:118px;left:173px}'
 gear.shadowRoot.append(hudStyle)
@@ -156,14 +159,15 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
   if(loading)return
   loading=true
   const [view,map]=await prepare
-  scene=view;game=experience(map,bookmark,sunrise(map,data.dialogue),view.district)
+  scene=view;game=experience(map,bookmark,sunrise(map,data.dialogue),view.district,view.control)
+  view.control.bind(game.player)
   await scene.render(game,.04)
   book.hidden=true;field.hidden=false;keys.clear()
   last=performance.now();loading=false
   display()
   Object.defineProperty(window,'taikouInspect',{value:Object.freeze({
     wind:scene.breeze.set,windAt:(east,north,height)=>scene.breeze.wind([east,height,-north]),
-    current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;display()};return ok}
+    action:()=>({...scene.control.state(),blocked:scene.gear.blocked}),current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;display()};return ok}
   })})
 })
 function send(action,id){
@@ -181,36 +185,88 @@ addEventListener('keydown',event=>{
   if(event.repeat)return
   if(event.target.closest('.quest')&&['Enter',' '].includes(event.key))return
   keys.add(event.code)
+  if(game?.area.phase==='free'&&!loading){
+    const action={Space:'evade',KeyX:'cancel',Escape:'cancel',KeyF:'heavy'}[event.code]
+    if(action){event.preventDefault();scene.control.command(action);return}
+  }
   if(binds[event.key]){event.preventDefault();send(binds[event.key])}
 })
 addEventListener('keyup',e=>keys.delete(e.code))
-addEventListener('blur',()=>keys.clear())
+addEventListener('blur',()=>{keys.clear();scene?.control.command('cancel');press=null})
 addEventListener('pagehide',checkpoint)
-addEventListener('contextmenu',e=>{e.preventDefault();send('back')})
+addEventListener('contextmenu',e=>{e.preventDefault();if(game?.area.phase!=='free')send('back')})
 addEventListener('pointerdown',()=>hint(null),true)
 addEventListener('pointermove',e=>{if(e.movementX||e.movementY)hint(null)})
-let dragged=false
-canvas.onpointerdown=()=>dragged=false
-canvas.onclick=()=>{if(!dragged&&game&&game.area.phase!=='free'&&!game.area.text?.choices.length)send('ok')}
-canvas.onpointermove=e=>{if(e.buttons===1&&game?.area.phase==='free'){dragged=true;scene.look(e.movementX*.005,e.movementY*.004)}}
+let press=null
+canvas.onpointerdown=e=>{
+  if(!game||loading)return
+  if(e.button===2){
+    if(game.area.phase==='free')scene.control.command('aim')
+    return
+  }
+  if(e.button!==0)return
+  canvas.setPointerCapture(e.pointerId)
+  press={time:performance.now(),x:e.clientX,y:e.clientY,phase:game.area.phase,aim:scene.control.aiming}
+  if(press.aim)scene.control.command('down')
+}
+canvas.onpointermove=e=>{
+  if(game?.area.phase!=='free')return
+  if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>5)press.drag=true
+  if(scene.control.aiming||press?.drag||e.buttons===4)scene.look(e.movementX*.005,e.movementY*.004)
+}
+canvas.onpointerup=e=>{
+  if(e.button!==0||!press)return
+  const start=press
+  press=null
+  if(start.phase!==game.area.phase)return
+  if(start.aim)scene.control.command('up')
+  else if(!start.drag&&!start.sent){
+    if(start.phase==='free')scene.control.command('down')
+    else if(!game.area.text?.choices.length)send('ok')
+  }
+}
+canvas.onpointercancel=()=>{press=null;scene?.control.command('cancel')}
 canvas.onwheel=e=>{if(game?.area.phase==='free')scene.zoom(Math.exp(Math.sign(e.deltaY)*.08))}
-let held
+let held,padKeys=[]
 async function frame(t){
   const dt=Math.max(0,Math.min(.1,(t-last)/1000));last=t
   const {device,disconnected}=sample(),button=menuButton(device).key
   if(disconnected)hint(null)
   if(device&&(button||device.axes.some(v=>Math.abs(v)>.25)))hint(device)
-  if(button&&button!==held)send(binds[button])
-  held=button
+  const pad=device?.buttons.map(b=>b.pressed)??[]
+  const free=game?.area.phase==='free'&&!loading
+  if(free){
+    // Let a drag start before treating a held primary button as a single strike.
+    if(press&&!press.aim&&!press.drag&&!press.sent&&press.phase==='free'&&t-press.time>=95){
+      press.sent=true
+      scene.control.command('down')
+    }
+    const edge=i=>pad[i]&&!padKeys[i]
+    const command=scene.control.command
+    if(disconnected)command('cancel')
+    if(edge(6))command('aim')
+    if(!pad[6]&&padKeys[6])command('lower')
+    if(edge(2)||edge(7))command('down')
+    if(!pad[2]&&!pad[7]&&(padKeys[2]||padKeys[7]))command('up')
+    if(edge(3))command('heavy')
+    if(edge(1)&&!shown)command('evade')
+  }
+  if(button&&button!==held&&(!free||button==='Enter'))send(binds[button])
+  held=button;padKeys=pad
   if(game&&!loading){
     const axes=device?.axes||[],[x,y]=radialStick(axes[0],axes[1]),[u,v]=radialStick(axes[2],axes[3])
     if(game.area.phase==='free')scene.look(u*dt*2.7,v*dt*2.3)
     const [dx,dy]=scene.move(x+keys.has('KeyD')-keys.has('KeyA'),-y+keys.has('KeyW')-keys.has('KeyS'))
-    game.tick(dt,dx,dy);footsteps()
+    game.tick(dt,dx,dy,{sprint:keys.has('ShiftLeft')||keys.has('ShiftRight')||pad[10],
+      guard:keys.has('KeyQ')||pad[4],heading:scene.heading,shoot:scene.gear.fire})
+    footsteps()
     display()
     canvas.style.filter=game.area.phase==='sleep'?'brightness('+(.08+.92*Math.abs(1-game.now/43200))+')':game.now>=86400?'brightness(1.08)':''
     if(game.now-lastSave>=8)checkpoint()
     await scene.render(game,dt)
+    meters.stamina(game.player.stamina)
+    field.classList.toggle('aiming',scene.control.aiming)
+    sight(scene.control.state(),scene.gear.blocked)
     orient()
   }
   requestAnimationFrame(frame)

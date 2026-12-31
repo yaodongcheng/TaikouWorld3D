@@ -17,7 +17,7 @@ function move(a,b,step,district){
   const walk=district?.walk??walkStep
   walk(a,(target.x-a.x)*t,(target.y-a.y)*t)
 }
-export function experience(map,saved=null,episode=sunrise(map),district=null){
+export function experience(map,saved=null,episode=sunrise(map),district=null,control=null){
   const locationOf=district?.place??classicPlace,walk=district?.walk??walkStep
   const {sc,local,roles=cast,lines=openingLines,script={}}=episode
   const id=role=>roles[role][0]
@@ -45,6 +45,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null){
   }
   const note=event=>s.log.push({time:g.time,actor:g.control,event})
   const phase=(key,focus=0)=>{
+    if(key!=='free')control?.reset()
     s.phase=key;s.focus=focus
     g.pause('dialogue',!['free','sleep'].includes(key))
   }
@@ -164,7 +165,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null){
     }
   }
   function context(){
-    if(s.phase!=='free')return null
+    if(s.phase!=='free'||control?.busy)return null
     const a=me(),where=locationOf(a),cue=encounter()
     const offer=(action,target,subject=target?.name)=>({
       id:[a.id,s.line,target?.id??subject,action].join('/'),action,subject,target
@@ -231,7 +232,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null){
       case 'awake':return resume()
     }
   }
-  function tick(dt,dx=0,dy=0){
+  function tick(dt,dx=0,dy=0,input={}){
     if(g.paused)return
     const a=me(),p=s.phase
     if(p==='sleep'){
@@ -265,7 +266,8 @@ export function experience(map,saved=null,episode=sunrise(map),district=null){
     }
     const nearby=encounter()
     if(nearby?.ready)turn(person(nearby.role),a)
-    if(dx||dy){
+    if(control)control.step(a,walk,dt,dx,dy,input)
+    else if(dx||dy){
       a.heading=Math.atan2(dx,-dy);a.moving=true
       walk(a,dx*dt*2.65,dy*dt*2.65)
     }
@@ -274,6 +276,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null){
     if(s.phase!=='free'||!['lord','friend','guard','retainer'].includes(s.people[target]?.role))return false
     const result=g.act('接管',target,true)
     if(!result.ok)return false
+    control?.reset()
     if(target!==hero.id)release('retainer')
     note('接管');return true
   }

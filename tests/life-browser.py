@@ -121,6 +121,65 @@ try:
   assert all(x<=l<right<=r and y<=top<bottom<=b for l,top,right,bottom in meters),bounds
   shot('hud-%dx%d'%(w,h))
  ready();shot('gate')
+ if '--controls' in sys.argv:
+  assert city
+  def action(label,delay=.05):
+   time.sleep(delay)
+   if errors:raise Exception(errors)
+   info=ev("(()=>{let p=taikouInspect.current().person;return [p.x,p.y,p.stamina,taikouInspect.action()]})()")
+   mark([label,info]);print(label,flush=True)
+   (dst/(label+'.jpg')).write_bytes(base64.b64decode(c('Page.captureScreenshot',format='jpeg',quality=92)['data']))
+   return info[-1]
+  def press(k,down):
+   mark([k,down])
+   c('Input.dispatchKeyEvent',type='keyDown' if down else 'keyUp',key={'Space':' ','ShiftLeft':'Shift'}.get(k,k),code='Key'+k.upper() if len(k)==1 else k)
+  def mouse(button,down,x=585,y=360):
+   mark([button,down])
+   c('Input.dispatchMouseEvent',type='mousePressed' if down else 'mouseReleased',x=x,y=y,button=button,buttons=(1 if button=='left' else 2) if down else 0,clickCount=1)
+  def click(button='left'):
+   mouse(button,True);mouse(button,False)
+  # Aim across the messenger on the bridge, then lower the bow before speaking.
+  click('right')
+  wait_for('taikouInspect.action().raise===1')
+  def point(x):
+   mark(['mouse',x,360])
+   c('Input.dispatchMouseEvent',type='mouseMoved',x=x,y=360)
+  point(585);point(780)
+  mouse('left',True,780)
+  blocked=action('gatehold',.8)
+  mouse('left',False,780)
+  assert blocked['blocked'] and action('gatelet',.4)['arrows']==blocked['arrows']
+  point(585);time.sleep(.25);tap('Escape')
+  talk(10,11)
+  phase('free')
+  press('w',True);walkState=action('walk',1)
+  press('ShiftLeft',True);fast=action('sprint',.9)
+  assert fast['sprint'] and not walkState['sprint']
+  wait_for('taikouInspect.current().person.y>=39',25)
+  press('ShiftLeft',False);press('w',False);action('stop',.6)
+  click();action('draw',.14);sword=action('sword',.8)
+  assert sword['armed'] and not sword['cut']
+  click();action('cut',.22);click();action('chain',.36);time.sleep(1.2)
+  tap('f',.06);action('heavy',.23);time.sleep(1.35)
+  press('q',True);assert action('guard',.55)['guard'];press('q',False);time.sleep(.2)
+  press('d',True);key('Space',.05);press('d',False);action('evade',.06)
+  action('ready',.85)
+  key('x',.03);action('sheathing',.18);assert not action('rest',.6)['armed']
+  click('right');assert action('aim',.7)['close']
+  mouse('left',True);full=action('full',.85);mouse('left',False)
+  action('release',.08);after=action('after',.6)
+  assert full['charge']==1 and after['arrows']==full['arrows']-1
+  click('right');wide=action('wide',.7)
+  assert wide['aim'] and not wide['close']
+  mouse('left',True);action('widefull',.8);key('Escape');mouse('left',False);cancel=action('cancel',.6)
+  assert not cancel['aim'] and cancel['arrows']==after['arrows']
+  press('w',True);press('ShiftLeft',True);action('run',.8);press('ShiftLeft',False);press('w',False)
+  action('finish',.6)
+  c('Page.stopScreencast');time.sleep(.25)
+  (dst/'timing.json').write_text(json.dumps([start,time.time(),frames]))
+  assert not errors
+  print('CONTROLS OK',flush=True)
+  sys.exit(0)
  if '--actions' in sys.argv:
   def reload_gate():
    c('Page.reload')
