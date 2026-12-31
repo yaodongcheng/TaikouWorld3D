@@ -1,19 +1,23 @@
 import * as T from 'three'
 import {strideSpeed} from './locomotion.mjs'
 import {characterMotion,characterClips,drawTicks,recoveryTicks,landTicks} from './character-motion.mjs'
-import {createLimbIK,mixPose,samplePose} from '@astra/engine/animation'
+import {compilePoseLayers,createContactIK,mixPose,samplePose} from '@astra/engine/animation'
 
-const upper=Float32Array.from({length:56},(_,i)=>+(i>=8&&i!==22&&i!==23))
-const pelvis=Float32Array.from(upper,(_,i)=>+(i<2))
-const lower=Float32Array.from(upper,(x,i)=>1-x-pelvis[i])
-const aimMask=Float32Array.from(upper,(x,i)=>i<2?1:x)
+// JP56: validate topology, not just the size of the palette. Masks follow the
+// tree, so the weapon sockets and all finger joints follow their own arm.
+const jp56=[-1,0,1,1,2,3,4,5,1,8,9,10,9,9,12,13,14,15,16,17,18,19,6,7,
+  18,19,18,19,18,19,18,19,24,25,26,27,28,29,30,31,30,31,32,33,34,35,36,37,38,39,40,41,48,49,50,51]
+const upper={branches:[8]}
+const bodyLayers=compilePoseLayers(jp56,{
+  legs:{branches:[2,3]},pelvis:{bones:[0,1]},upper,aim:{branches:[8],bones:[0,1]}
+})
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
 const up=vec(0,1,0)
 
 // All fields share the jp56 ABI. A crowd skin needs only idle / walk, not
 // the player's bow or jump bank. Validate one decoded pack at load time.
 export function checkCharacterClips(clips,parents,profile='field',ids=characterClips){
-  if(parents.length!==56)throw Error('角色骨架需要 56 根骨骼')
+  if(parents.length!==56||jp56.some((p,i)=>p!==parents[i]))throw Error('角色骨架需要 JP56 父子关系')
   if(!['field','resident'].includes(profile))throw Error('未知动作配置 '+profile)
   const required=profile==='resident'?['idle','walk']:Object.keys(characterClips)
   for(const key of required){
@@ -25,7 +29,7 @@ export function checkCharacterClips(clips,parents,profile='field',ids=characterC
 
 // Display only. Never mutate the pose used by blade sweeps or copy its
 // displacement a second time. Both field and battle use this same exit.
-function finishCut(pose,layer,clip,recovery){
+function finishCut(pose,layer,clip,recovery,mixer){
   const {ticks}=recovery
   samplePose(layer,clip.data,clip.n,Math.min(clip.n-1,recovery.frame))
   // Root travel was stripped in fieldProfile. The feet take the weight
@@ -34,15 +38,18 @@ function finishCut(pose,layer,clip,recovery){
   // Keep the 14/22 tick contact windows. Transfer weight earlier on the move.
   const feet=Math.min(1,recovery.feet)
   const stride=recovery.moving?feet*(1.6-.6*feet):feet
-  mixPose(pose,pose,layer,1-T.MathUtils.smoothstep(stride,0,1),lower)
-  mixPose(pose,pose,layer,1-T.MathUtils.smoothstep(ticks,recoveryTicks.pelvisStart,recoveryTicks.pelvisEnd),pelvis)
-  mixPose(pose,pose,layer,support,upper)
+  mixer.step(pose,0,{
+    legs:{pose:layer,weight:1-T.MathUtils.smoothstep(stride,0,1)},
+    pelvis:{pose:layer,weight:1-T.MathUtils.smoothstep(ticks,recoveryTicks.pelvisStart,recoveryTicks.pelvisEnd)},
+    upper:{pose:layer,weight:support}
+  })
   return support
 }
 
 // A separate presenter per combat slot follows the fixed sample clock,
 // including off-screen updates. Hold / read never advance the graph.
 export function battlePresentation(clips){
+  const mixer=bodyLayers()
   const animate=characterMotion(),pose=new Float32Array(392),layer=pose.slice()
   return function present(actor,body,initial,camp,cut,frame){
     const moving=Math.hypot(actor.dx,actor.dy)>.00001
@@ -55,7 +62,7 @@ export function battlePresentation(clips){
     pose.set(body.duelPose)
     if(motion.recovery){
       const id=motion.recovery.id
-      finishCut(pose,layer,clips[id===5003?'iai':id],motion.recovery)
+      finishCut(pose,layer,clips[id===5003?'iai':id],motion.recovery,mixer)
     }
     return {pose,motion}
   }
@@ -64,6 +71,7 @@ export function battlePresentation(clips){
 // One pose history per wearer. Sharing mesh data does not share a blend,
 // a weapon handoff or a gait clock. An NPC can be promoted in place.
 export function characterPose(clips,phase=0,ids=characterClips){
+  const mixer=bodyLayers()
   const pose=new Float32Array(392),layer=pose.slice(),from=pose.slice()
   const target=new T.Quaternion()
   let previousBase,previousWeapon,controlled=false,travel=0
@@ -98,7 +106,7 @@ export function characterPose(clips,phase=0,ids=characterClips){
       samplePose(pose,walk.data,walk.n,stride.frame,true)
     }
     else samplePose(pose,idle.data,idle.n,phase*30,true)
-    if(recovery)support=finishCut(pose,layer,clips[recovery.id],recovery)
+    if(recovery)support=finishCut(pose,layer,clips[recovery.id],recovery,mixer)
     if(frame!==null){
       const clip=clips[ids.jump]
       samplePose(layer,clip.data,clip.n,frame)
@@ -106,14 +114,13 @@ export function characterPose(clips,phase=0,ids=characterClips){
       // arc, leaving authored compression, leg tuck and hip height in the pose.
       layer[0]=layer[2]=0
       layer[1]-=state.lift
-      if(armed)mixPose(layer,layer,pose,1,upper)
+      if(armed)mixer.step(layer,0,{upper:{pose}})
       // Keep the authored contact, then transfer weight to the live stride
       // while the controller is already carrying the body forward.
       if(state.motion.landingGait){
         const elapsed=landTicks-state.landing
         const feet=T.MathUtils.smoothstep(elapsed,0,gait==='ground/idle'?landTicks:6)
-        mixPose(layer,layer,pose,feet,lower)
-        mixPose(layer,layer,pose,T.MathUtils.smoothstep(elapsed,0,landTicks),aimMask)
+        mixer.step(layer,0,{legs:{pose,weight:feet},aim:{pose,weight:T.MathUtils.smoothstep(elapsed,0,landTicks)}})
       }
       pose.set(layer)
     }
@@ -123,7 +130,7 @@ export function characterPose(clips,phase=0,ids=characterClips){
       // Hand the wrist back before the last draw tick. Otherwise the tip
       // snaps from the extended extraction pose to the ready guard.
       const drawWeight=Math.min(1,(drawTicks-t)/6)*T.MathUtils.smoothstep(t,0,12)
-      mixPose(pose,pose,layer,drawWeight,upper)
+      mixer.step(pose,0,{upper:{pose:layer,weight:drawWeight}})
     }
     if(weapon.startsWith('bow/')){
       const id=weapon==='bow/release'?ids.release:weapon==='bow/hold'?ids.hold:ids.bow
@@ -137,7 +144,7 @@ export function characterPose(clips,phase=0,ids=characterClips){
       tilt.multiply(new T.Quaternion().setFromAxisAngle(up,-.1))
       tilt.multiply(parent).premultiply(parent.invert())
       target.fromArray(layer,spine).premultiply(tilt).toArray(layer,spine)
-      mixPose(pose,pose,layer,1,aimMask)
+      mixer.step(pose,0,{aim:{pose:layer}})
     }
     if(!previousBase)from.set(pose)
     else{
@@ -150,11 +157,90 @@ export function characterPose(clips,phase=0,ids=characterClips){
   return sample
 }
 
+const gestureLayers=compilePoseLayers(jp56,{
+  upper:{...upper,fadeIn:.16,fadeOut:.18},
+  left:{branches:[12],priority:1,fadeIn:.12,fadeOut:.16},
+  right:{branches:[13],priority:1,fadeIn:.12,fadeOut:.16}
+})
+const lookLayer=compilePoseLayers(jp56,{look:{bones:[10,11],mode:'additive'}})
+
+// JP56 faces +Z. A tracked rotation is in model axes, whereas an additive
+// clip is applied in joint-local axes. Split it across neck and head.
+function gazeDelta(pose,delta,{yaw,pitch,weight=1}){
+  const joint=new T.Quaternion(),world=new T.Quaternion()
+  for(const i of [0,1,8,9,10])world.multiply(joint.fromArray(pose,i*7+3))
+  const head=world.clone().multiply(joint.fromArray(pose,11*7+3))
+  // Local X follows the face. Compensate for the downcast idle and for
+  // head sway in the source clip, fading that correction with attention.
+  const face=vec(1,0,0).applyQuaternion(head)
+  const sourceYaw=Math.atan2(face.x,face.z),sourcePitch=Math.atan2(face.y,Math.hypot(face.x,face.z))
+  const turn=new T.Quaternion().setFromEuler(new T.Euler(
+    -T.MathUtils.clamp(pitch-sourcePitch*weight,-.55,.55),
+    T.MathUtils.clamp(yaw-sourceYaw*weight,-1,1),0,'YXZ'))
+  for(const i of [10,11]){
+    if(i===11)world.copy(head)
+    const part=new T.Quaternion().slerp(turn,i===10?.35:.65)
+    joint.copy(world).invert().multiply(part).multiply(world).toArray(delta,i*7+3)
+  }
+}
+
+// Per person. Call after base sampling, never on the authoritative duel pose.
+// The scene supplies already filtered gaze and world-space hand contacts.
+export function characterOverlay(parents){
+  const gestures=gestureLayers(),look=lookLayer()
+  const delta=new Float32Array(392)
+  for(let i=6;i<392;i+=7)delta[i]=1
+  const hands=[]
+  for(const id of [18,19])hands.push(createContactIK(parents,id,{
+    // The sprint's moving shoulder needs up to 11.1 rad/s at 60 Hz.
+    offset:[.06,0,0],axis:[0,0,id===18?1:-1],maxTurnRate:12,extensionAxis:[1,0,0]
+  }))
+  let active=false
+  function reset(){
+    gestures.reset();look.reset()
+    for(const hand of hands)hand.reset()
+    active=false
+  }
+  function apply(pose,dt,model,{layers,gaze,left,right}={}){
+    if(!active&&!layers&&!gaze&&!left&&!right)return null
+    gestures.step(pose,dt,layers)
+    if(gaze){
+      gazeDelta(pose,delta,gaze)
+      look.step(pose,dt,{look:{pose:delta}})
+    }
+    const weights=gestures.weights()
+    const contacts=[left,right].map((request,i)=>{
+      // On a surface keep the fingers along its tangent, independent of
+      // how the source run swings and twists the wrist.
+      if(request?.normal&&!request.orientation){
+        const z=vec(...request.normal).normalize().multiplyScalar(i?1:-1)
+        const along=vec(0,0,1).applyQuaternion(new T.Quaternion().fromArray(model.rotation))
+        if(Math.abs(along.dot(z))>.9)along.copy(up).applyQuaternion(new T.Quaternion().fromArray(model.rotation))
+        const y=vec().crossVectors(z,along).normalize()
+        const x=vec().crossVectors(y,z)
+        const orientation=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))
+        request={...request,normal:null,orientation:orientation.toArray()}
+      }
+      if(request&&!request.pole){
+        const pole=vec(i?-.58:.58,.88,-.18).multiplyScalar(model.scale)
+          .applyQuaternion(new T.Quaternion().fromArray(model.rotation)).add(vec(...model.position))
+        request={...request,pole:pole.toArray()}
+      }
+      return hands[i].step(pose,dt,request,model)
+    })
+    active=!!(contacts.some(Boolean)||Object.values(weights).some(Boolean))
+    return active||gaze?{weights,left:contacts[0],right:contacts[1],gaze}:null
+  }
+  return {apply,reset,get active(){return active}}
+}
+
 // The two wrists are calibrated once for this skeleton, independently of
 // the scene and the visible sword mesh.
 export function characterGrip(parents,clips,ids=characterClips){
   const target=new T.Quaternion(),wrist=new T.Matrix4(),hand=new T.Matrix4()
-  const solve=[18,19].map(bone=>createLimbIK(parents,bone))
+  // The item graph already supplies the contact envelope.
+  const solve=[]
+  for(const bone of [18,19])solve.push(createContactIK(parents,bone,{fadeIn:0,fadeOut:0}))
   let sockets
   // Preserve the authored striking wrist and the edge path. Correct only the
   // supporting hand, using the two wrist offsets in the ready pose.
@@ -162,12 +248,13 @@ export function characterGrip(parents,clips,ids=characterClips){
     const goal=blade.clone().multiply(sockets[side])
     const elbow=writer.matrices[16+side].slice(12,15)
     const orientation=new T.Quaternion().setFromRotationMatrix(goal).normalize().toArray()
-    solve[side](pose,vec().setFromMatrixPosition(goal).toArray(),elbow,{weight,orientation})
+    const contact=solve[side].step(pose,0,{point:vec().setFromMatrixPosition(goal).toArray(),pole:elbow,weight,orientation})
     const ready=clips[ids.ready].data
     for(let i=24+side;i<56;i+=2){
       const k=i*7+3
       new T.Quaternion().fromArray(pose,k).slerp(target.fromArray(ready,k),weight).toArray(pose,k)
     }
+    return contact
   }
   return function solveGrip(writer,bones){
     if(!sockets){

@@ -193,6 +193,58 @@ try:
   assert all(x<=l<right<=r and y<=top<bottom<=b for l,top,right,bottom in meters),bounds
   shot('hud-%dx%d'%(w,h))
  ready();shot('gate')
+ if '--contact' in sys.argv:
+  # Pose-only requests in world space. Keep the game input and simulation live.
+  ev("""(()=>{
+   const id=taikouInspect.current().person.id
+   window.actor=()=>taikouInspect.animation().actors[id]
+   window.reach=(x,y,z)=>{
+    const {origin:[a,b,c],yaw,scale}=actor()
+    const s=Math.sin(yaw),d=Math.cos(yaw)
+    const point=(u,v,w)=>[a+scale*(u*d+w*s),b+v*scale,c+scale*(w*d-u*s)]
+    if(x==='pair')return taikouInspect.previewPose(id,{
+      left:{point:point(.025,1.32,.39),normal:[d,0,-s]},
+      right:{point:point(-.025,1.32,.39),normal:[-d,0,s]},
+      lookAt:point(0,1.32,.39)})
+    return taikouInspect.previewPose(id,x==null?null:{
+      left:{point:point(x,y,z),normal:[-d,0,s]},lookAt:point(.9,1.55,.6)})
+   }
+  })()""")
+  assert ev('reach(.59,1.5,.22)')
+  wait_for("actor().overlay?.left?.weight===1")
+  shot('contact',.56)
+  hit=ev("actor().overlay")
+  mark(['左手接触并转头',hit])
+  assert hit['left']['reachable'] and hit['left']['error']<.0001 and hit['gaze']['yaw']>.3,hit
+  assert ev('reach(1.6,1.4,.22)')
+  wait_for("actor().overlay?.left?.error>.5")
+  shot('limit',.86)
+  far=ev("actor().overlay.left")
+  mark(['超出臂长',far])
+  assert not far['reachable']
+  assert ev("reach(null)")
+  wait_for("!actor().overlay")
+  shot('released')
+  turn()
+  assert ev("reach('pair')")
+  wait_for("actor().overlay?.right?.weight===1")
+  shot('pair',.8)
+  hands=ev('actor().overlay')
+  mark(['双掌分别接到身前左右两点',hands])
+  for side in ['left','right']:
+   assert hands[side]['reachable'] and hands[side]['error']<.001,hands
+  assert ev('reach(null)')
+  wait_for('!actor().overlay')
+  turn()
+  ready();tap('e');phase('dialogue')
+  wait_for("Object.values(taikouInspect.animation().actors).some(a=>!a.controlled&&a.overlay?.gaze)")
+  shot('speaker')
+  mark(['对话注视',ev('taikouInspect.animation().actors')])
+  c('Page.stopScreencast');time.sleep(.25)
+  (dst/'timing.json').write_text(json.dumps([start,time.time(),frames]))
+  assert not errors,errors
+  print('CONTACT OK',flush=True)
+  sys.exit(0)
  if '--controls' in sys.argv:
   assert city
   # Read transient states at render cadence. A screenshot round trip can outlast a jump.

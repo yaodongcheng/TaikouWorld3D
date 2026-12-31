@@ -1,5 +1,26 @@
 # 第四阶段 01 · 日轮之章清洲首段
 
+## 骨骼分层与接触
+
+[清洲实包](../.local/ik341-contact/life.html) · [首册至城门的连续无声实录](../.local/ik341-contact/contact.mp4) · [操作与目标误差](../.local/ik341-contact/操作.json) · [正面双手](../.local/ik341-contact/pair.jpg) · [超出臂长](../.local/ik341-contact/limit.jpg) · [说话人注视](../.local/ik341-contact/speaker.jpg)
+
+[清洲正常操作无声实录](../.local/ik341-controls/controls.mp4) · [输入与结果](../.local/ik341-controls/操作.json) · [34 处动作图采样](../.local/ik341-controls/animation.html)。两份为独立 Chrome 键鼠自动操作，从首册开始按采集时间连续编码。实包 SHA-256 前 12 位为 `13f590d7654e`。引擎 check、主工程核心 140 项、清洲 46 项、--controls、--contact 和尾张 test:owari:play 通过。尾张开关表现层的 16 次接触及六人终值一致。道馆在 0.34.0 联调时通过 test:combat，独立锁包仍为 0.19.0。全量 audit-combat --labs --career 返回 2，12/21 仍未关闭，C01、C02、C07–10 的旧包凭据需重验。未发布。
+
+首册沿用 A01、B01、B02、C01、C02、C01、C05，从人物详情到清洲传召。城门的单手、双手与极限目标经开发检查器临时指定，E 交谈后进入 DX-play-01 010 的忍者对白。没有给玩家新增交互、道具或任务。其他人物延续原有调度，开发目标不进入存档。
+
+### 调用与中断
+
+- Astra 动画模块的 `compilePoseLayers` 以父表和分组编译工厂。branches 选子树，bones 单独覆盖，priority 高的后混入。增量层使用局部平移差和旋转差，覆盖层接完整局部姿势。各角色独立维护权重，停传的层按 fadeOut 退出。清洲与尾张收势继续走原有步相曲线。
+- [JP56 配置](../../src/combat/character-pose.mjs)校验完整父表。腿为 2/3 子树、根与骨盆为 0/1、上身为 8 子树、双臂为 12/13 子树。头颈 10/11 分配 35% 和 65% 的增量。注视由锁包 focus 平滑，场景将 Y 向上的坐标换成跟踪器坐标。头部轴向按原片每帧补偿。未绑定眼球。
+- 现场每帧可用 `scene.render(game,dt,requests)` 传入按人物 ID 索引的 Map。值可含 `layers: {upper, left, right}`，每层为 `{pose,weight}`，以及世界坐标 `lookAt`、`left` 和 `right`。接触对象给 `point`，可选 `pole`、`offset`、`weight`、表面外法线 `normal` 或绝对旋转 `orientation`。位置为米，四元数 xyzw，统一缩放。省略请求时自然退出。武器、战斗、跳跃、接管、重现与大位移清空临时动作。装备的接触权重由原刀弓时钟决定。
+- `createContactIK` 复用双骨求解，按手掌偏移反推腕部，默认极限按骨长截断。reachable 表示几何可达，error 是当前混合后掌心点到目标的距离。接近时不能仅凭 reachable 判定抓住物体。接触层不处理找物、自动走近、全身平衡、手指包覆或碰撞。
+
+### 实包验证
+
+先分别构建 `npm run build -- --life`、`npm run build -- --life --kiyosu`。运行 `node --test tests/life.test.mjs tests/life-sleeves.mjs`，再用新目录名运行 `python -X utf8 -B tests/life-browser.py 目录名 --kiyosu --contact`。原操作回归将末项换成 `--controls`。本机画面只供研发。
+
+初审发现近远目标切换时手腕单帧跳约 50 像素，腕角下折，肩袖翘起。0.34.1 可限制三关节共同转速并在够不到时逐渐伸直手掌。5 弧度/秒的首次配置使疾跑中掌心误差达到 9.3 厘米。按表面切线确定手指方向、空手改用 12 弧度/秒后，跑动测试中接触稳定段最大误差低于 0.01 毫米。此为针对指定骨架和目标的数值结果。复审第 128–132 帧有连续伸展，腕角和肩袖改善，正面双手与说话人朝向通过观察。仍需验证实际物体表面、手指穿插和跑动中触物的多机位观感。桥栏与手在画面上重叠不能证明接触。
+
 ## 角色动作音轨
 
 [清洲本机入口](../.local/control-r6/life.html) · [从首册开始的有声实录](../.local/sound-r3/sunrise.mp4) · [逐人动作与播放帧](../.local/sound-r3/animation.html) · [操作](../.local/sound-r3/操作.json) · [混音器接受的事件](../.local/sound-r3/音轨.json)

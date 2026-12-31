@@ -51,7 +51,7 @@ def build_life(root,kiyosu=False):
         modules['kiyosu-district'] = 'export const createDistrict=null'
     engine = root/'node_modules/@astra/engine'
     exports = json.loads((engine/'package.json').read_bytes())['exports']
-    for key in ['animation','geometry','motion','input','timeline','audio','cloth','wind','fx']:
+    for key in ['animation','focus','geometry','motion','input','timeline','audio','cloth','wind','fx']:
         modules['@astra/engine/'+key] = (engine/exports['./'+key]).read_text('utf8')
 
     def link(file):

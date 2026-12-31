@@ -71,13 +71,14 @@ export const characterAPIs={
   wind:['createWindField'],
   cloth:['createCloth','clothGrid'],
   controls:['createViewRig'],
-  animation:['createPoseWriter','createLimbIK','samplePose','mixPose','rootDelta','animationGraph','animationLOD'],
+  animation:['createPoseWriter','createLimbIK','createContactIK','compilePoseLayers','samplePose','mixPose','rootDelta','animationGraph','animationLOD'],
+  focus:['createFocusTracker'],
   input:['createGamepadReader','createCommandBuffer','radialStick','triggerPressed']
 }
 export const gameAPIs={
-  wind:[],cloth:[],
+  wind:[],cloth:[],focus:[],
   controls:['placeCharacterCamera','fieldSight','viewClearance','rig.move','rig.look','rig.step'],
-  animation:['characterMotion','characterAudio','characterGrip','checkCharacterClips','battlePresentation','characterPose','bindInfantry','bakeInfantry','poseTexture','decodeSheet'],
+  animation:['characterMotion','characterAudio','characterGrip','characterOverlay','checkCharacterClips','battlePresentation','characterPose','bindInfantry','bakeInfantry','poseTexture','decodeSheet'],
   input:['menuButton','fieldActions','mountField','createStanceWheel','utterance']
 }
 export function experience(data,files,source=read){
@@ -130,7 +131,7 @@ export function printUI(index,q=''){
   return hits.length
 }
 export function print3C(data,query=''){
-  const labels={wind:'风场 遮风 阵风',cloth:'布料 袖子 衣装',controls:'相机 镜头 跟随 俯视 遮挡',animation:'角色 动画 动作 骨骼 姿势',input:'输入 角色控制 手柄 焦点'}
+  const labels={wind:'风场 遮风 阵风',cloth:'布料 袖子 衣装',controls:'相机 镜头 跟随 俯视 遮挡',animation:'角色 动画 动作 骨骼 姿势 IK',focus:'注视 头颈跟踪',input:'输入 角色控制 手柄 焦点'}
   for(const [area,apis] of Object.entries(characterAPIs)){
     const names=[...apis,...gameAPIs[area]]
     const heading=labels[area]+' · @astra/engine/'+area

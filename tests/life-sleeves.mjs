@@ -236,6 +236,57 @@ test('清洲实包第四刀收势期间的刀尖轨迹连续，原地、步行�
   }
 })
 
+test('清洲 JP56 疾跑中转头、独立手臂、世界接触与中断不改基础步态',async t=>{
+  const {characterOverlay,checkCharacterClips}=await import('src/combat/character-pose.mjs')
+  const {parents}=actors
+  const {clips}=await equipped()
+  const wrong=parents.slice();wrong[10]=8
+  assert.throws(()=>checkCharacterClips(clips,wrong),/JP56/)
+  const overlay=characterOverlay(parents),other=characterOverlay(parents)
+  const model={position:[3,1,-2],rotation:new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),.8).toArray(),scale:1/1.08}
+  const world=v=>v.multiplyScalar(model.scale).applyQuaternion(new T.Quaternion().fromArray(model.rotation))
+    .add(new T.Vector3(...model.position))
+  const run=clips[10],base=new Float32Array(392),bones=new Float32Array(56*16)
+  const ready=clips[2000].data.slice(0,392)
+  const matrix=i=>new T.Matrix4().fromArray(writer.matrices[i])
+  let worst=0
+  for(let i=0;i<run.n;i++){
+    samplePose(base,run.data,run.n,i)
+    const pose=base.slice()
+    writer.write(bones,0,base)
+    const point=world(new T.Vector3(.11,.03,.32).applyMatrix4(new T.Matrix4()
+      .makeTranslation(...writer.matrices[14].slice(12,15)))).toArray()
+    const normal=new T.Vector3(0,0,-1).applyQuaternion(new T.Quaternion().fromArray(model.rotation)).toArray()
+    const view=overlay.apply(pose,1/60,model,{layers:{right:{pose:ready}},
+      left:{point,normal},gaze:{yaw:.53,pitch:.1}})
+    assert.ok(view.left.reachable)
+    assert.deepEqual(pose.slice(0,70),base.slice(0,70))
+    assert.deepEqual(pose.slice(154,168),base.slice(154,168))
+    assert.notDeepEqual(pose.slice(70,84),base.slice(70,84))
+    if(i>9){
+      writer.write(bones,0,pose)
+      const palm=world(new T.Vector3(.06,0,0).applyMatrix4(matrix(18)))
+      worst=Math.max(worst,palm.distanceTo(new T.Vector3(...point)))
+      assert.equal(view.weights.right,1)
+      assert.ok(Math.abs(new T.Quaternion().fromArray(pose,19*7+3)
+        .dot(new T.Quaternion().fromArray(ready,19*7+3)))>.9999)
+    }
+    assert.equal(other.apply(base,1/60,model),null)
+  }
+  t.diagnostic('maximum world palm error (m) '+worst)
+  assert.ok(worst<1e-5)
+  const far=overlay.apply(base.slice(),1/60,model,{left:{point:[20,1,-2]}})
+  assert.ok(!far.left.reachable&&far.left.error>10)
+  const partial=overlay.apply(base.slice(),.04,model)
+  assert.ok(partial.left.weight>0&&partial.left.weight<1)
+  const released=base.slice()
+  assert.equal(overlay.apply(released,.3,model),null)
+  assert.deepEqual(released,base)
+  overlay.apply(base.slice(),.1,model,{right:{point:[3,1,-2]}})
+  overlay.reset()
+  assert.equal(overlay.apply(base,.01,model),null)
+})
+
 test('清洲同一角色从居民到主控再交回，步态缓存、装备和动作表按实例隔离',async()=>{
   const {characterPose,checkCharacterClips}=await import('src/combat/character-pose.mjs')
   const {control,clips,player}=await equipped()

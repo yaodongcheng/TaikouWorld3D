@@ -1,12 +1,13 @@
 import * as T from 'three'
 import {createViewRig} from '@astra/engine/controls'
 import {createPoseWriter} from '@astra/engine/animation'
+import {createFocusTracker} from '@astra/engine/focus'
 import {decodeSheet as decode} from '../shared/character-render.mjs'
 import {placeCharacterCamera,shoulderCamera} from '../shared/character-control.mjs'
 import {districtWind} from './breeze.mjs'
 import {fitSleeves} from './sleeves.mjs'
 import {model} from '../sim/actors.mjs'
-import {characterPose,checkCharacterClips} from '../../combat/character-pose.mjs'
+import {characterPose,characterOverlay,checkCharacterClips} from '../../combat/character-pose.mjs'
 import {characterAudio} from '../../combat/character-audio.mjs'
 import {characterLayers,characterClips} from '../../combat/character-motion.mjs'
 import {fieldCombat} from '../../combat/pose.mjs'
@@ -62,7 +63,7 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
     groups:[{map:hero.color,faces:Uint32Array.from(decode(hero.mesh.indices,Uint16Array))}]}
   for(const clip of Object.values(clips))clip.data=decode(clip.data)
   checkCharacterClips(clips,parents)
-  const events=[],states=new Map()
+  const events=[],states=new Map(),preview=new Map()
   const control=fieldControl(fieldCombat({...clips},parents),(id,event)=>{
     events.push({...event,actor:id})
     if(events.length>24)events.shift()
@@ -86,10 +87,12 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
     rig.update=()=>{if(rig.boneTexture)rig.boneTexture.needsUpdate=true}
     const writer=createPoseWriter(parents,bind)
     const animate=characterPose(clips,a.x*.23+12)
+    const overlay=characterOverlay(parents),focus=createFocusTracker({eyes:[0,0],head:[.83,.38]})
+    let lastOwner=null,tracking=false
     let phase=a.x*.23+12,x=a.x,y=a.y,yaw=a.heading
-    return (dt,visible,speaking,controlled,pitch)=>{
+    return (dt,visible,speaking,controlled,pitch,request,listener)=>{
       mesh.visible=visible
-      if(!visible){audio.reset(a);fresh=true;x=a.x;y=a.y;return}
+      if(!visible){audio.reset(a);preview.delete(a.id);fresh=true;x=a.x;y=a.y;return}
       const step=Math.hypot(a.x-x,a.y-y)
       x=a.x;y=a.y
       const delta=a.heading-yaw
@@ -102,22 +105,69 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
         if(controlled)gear.hide()
         writer.write(rig.boneMatrices,0,view.pose)
       }
-      states.set(a.id,{controlled:view.controlled,...view.state.motion})
       const lift=view.state.lift??0
       mesh.position.set(a.x,groundAt(a)+floor(rig.boneMatrices)+lift,-a.y)
       mesh.rotation.y=yaw
       mesh.rotation.x=speaking?.012*Math.sin(phase*5):0
+      const {base,weapon,recovery}=view.state.motion
+      const busy=weapon!=='empty'||!base.startsWith('ground/')||!!recovery||view.lowering
+      if(fresh||lastOwner!==controlled||busy||step>.75){
+        overlay.reset();focus.reset();tracking=false
+        preview.delete(a.id)
+      }
+      request??=preview.get(a.id)
+      lastOwner=controlled
+      let detail=null
+      if(!busy){
+        // Only a speaking NPC automatically looks at the listener. Explicit
+        // staging requests are transient, in Three's Y-up world coordinates.
+        const target=request?.lookAt??(speaking&&!controlled?
+          [listener.x,groundAt(listener)+1.57,-listener.y]:null)
+        let gaze
+        if(target||tracking){
+          const p=mesh.position
+          const dx=target?.[0]-p.x,dz=target?.[2]-p.z
+          const front=target&&(dx*Math.sin(yaw)+dz*Math.cos(yaw))>-.25*Math.hypot(dx,dz)
+          const follow=focus.step(dt,[p.z,p.x,p.y+1.57*mesh.scale.x],yaw,
+            front?[target[2],target[0],target[1]]:null,'head')
+          tracking=follow.weight>.001||Math.abs(follow.head.yaw)+Math.abs(follow.head.pitch)>.001
+          if(tracking)gaze={...follow.head,weight:follow.weight}
+        }
+        if(request||gaze||overlay.active){
+          detail=overlay.apply(view.pose,dt,{
+            position:mesh.position.toArray(),rotation:mesh.quaternion.toArray(),scale:mesh.scale.x
+          },{...request,gaze})
+          if(detail)writer.write(rig.boneMatrices,0,view.pose)
+        }
+      }
+      states.set(a.id,{controlled:view.controlled,...view.state.motion,overlay:detail,
+        origin:mesh.position.toArray(),yaw,scale:mesh.scale.x})
       sleeves?.(dt,fresh||step>.65)
       fresh=false
     }
   }
-  function draw(game,dt,pitch){
+  function draw(game,dt,pitch,requests){
     states.clear()
     for(const a of Object.values(game.area.people)){
       if(!meshes.has(a.id))meshes.set(a.id,create(a))
       const dx=a.x-game.player.x,dy=a.y-game.player.y
-      meshes.get(a.id)(dt,dx*dx+dy*dy<(createDistrict?10000:365),a.role===game.area.text?.role&&game.area.phase==='dialogue',game.player===a,pitch)
+      meshes.get(a.id)(dt,dx*dx+dy*dy<(createDistrict?10000:365),a.role===game.area.text?.role&&game.area.phase==='dialogue',
+        game.player===a,pitch,requests?.get(a.id),game.player)
     }
+    for(const id of preview.keys())if(!states.has(id))preview.delete(id)
+  }
+  // Existing local inspector only. No gameplay, input, camera or save writes.
+  draw.preview=(id,request)=>{
+    if(request==null)return preview.delete(id)
+    if(!states.has(id))return false
+    const vector=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)
+    const {lookAt,left,right}=request
+    if(lookAt&&!vector(lookAt))return false
+    for(const hand of [left,right])if(hand&&(!vector(hand.point)||
+      hand.normal&&(!vector(hand.normal)||!Math.hypot(...hand.normal))))return false
+    const hand=r=>r?{point:r.point,normal:r.normal}:null
+    preview.set(id,structuredClone({lookAt,left:hand(left),right:hand(right)}))
+    return true
   }
   draw.inspect=()=>structuredClone({layers:characterLayers,events,actors:Object.fromEntries(states),
     clips:Object.fromEntries(Object.entries(characterClips).map(([key,id])=>[key,{id,frames:clips[id].n}]))})
@@ -316,13 +366,13 @@ export async function townScene(canvas,{craft,ground,actors},play){
     shoulderView.look(y)
     rig.look(x*.48,0)
   }
-  return {breeze,bearing,district,control,gear,inspectAnimation:draw.inspect,move:(x,y)=>rig.move(x,y),look,zoom:k=>rig.zoom(k),
+  return {breeze,bearing,district,control,gear,inspectAnimation:draw.inspect,previewPose:draw.preview,move:(x,y)=>rig.move(x,y),look,zoom:k=>rig.zoom(k),
     get heading(){return Math.PI/2+rig.yaw},
     get returning(){return shoulderView.weight>0&&!control.aiming},
     shot:()=>({eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),fov:camera.fov,weight:shoulderView.weight}),
-    async render(game,dt){
+    async render(game,dt,requests){
       breeze.step(dt)
-      draw(game,dt,shoulderView.pitch);direct(game,dt)
+      draw(game,dt,shoulderView.pitch,requests);direct(game,dt)
       if(control.aiming)gear.path(game,camera)
       if(game.area.phase==='free')gear.update(dt)
       await cutaway.pages?.update(camera,canvas.height)

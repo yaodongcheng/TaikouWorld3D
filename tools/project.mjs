@@ -219,7 +219,7 @@ export const owners=new Map([
     ...['sweepBlade','sweepEdges','sweepSegment','sweepSphere'].map(fn=>[fn,'combat/blade.mjs']),
     ...['chargeStep','evadeDirection','queueCut'].map(fn=>[fn,'combat/swordplay.mjs']),
     ['characterMotion','combat/character-motion.mjs'],['characterAudio','combat/character-audio.mjs'],
-    ...['characterPose','characterGrip','checkCharacterClips','battlePresentation'].map(fn=>[fn,'combat/character-pose.mjs']),
+    ...['characterPose','characterGrip','characterOverlay','checkCharacterClips','battlePresentation'].map(fn=>[fn,'combat/character-pose.mjs']),
     ['createDuelEffects','combat/effects.mjs'],['deployRanks','web/sim/battle.mjs'],['commitWounds','web/sim/battle.mjs'],
     ['regrouping','ai/tactics.mjs'],['defenseIntent','ai/tactics.mjs'],
     ...['searchDue','selectOpponent','viewClearance','fieldSight'].map(fn=>[fn,'combat/spatial.mjs']),
