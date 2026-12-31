@@ -4,14 +4,14 @@ import {buildOwari1560} from '../sim/chronicle/scenarios.mjs'
 export const cast={
   retainer:['hideyoshi','木下藤吉郎','足轻组头','hero',-.44,9.45,'候命',[[0,10],[-3.7,3]]],
   lord:['nobunaga','织田信长','大名','oda',0,33.55,'在殿内处理政务',[[0,33.55]]],
-  friend:['maeda_toshiie','前田利家','家臣','0806',-1.45,18,'在门前迎候',[[1.5,14],[1.5,19]]],
+  friend:['maeda_toshiie','前田利家','家臣','0806',-1.85,32,'在门前迎候',[[1.5,14],[1.5,19]]],
   guard:['mori_shinsuke','毛利新介','近侍','foot',-1.72,16,'巡视城门',[[-1.72,16],[-1.72,22]]],
   courier:['shinobi','忍者','使者','0840',.52,14,'回城复命',[[2.4,25]]],
-  elder:['shibata','柴田胜家','家老','0808',1.8,19,'入城办事',[[3.5,24]]],
-  rival:['sassa','佐佐成政','家臣','0810',1.8,20.5,'跟随胜家',[[3.6,22]]],
+  elder:['shibata','柴田胜家','家老','0808',1.8,15,'入城办事',[[3.5,24]]],
+  rival:['sassa','佐佐成政','家臣','0810',1.8,16,'跟随胜家',[[3.6,22]]],
   neighbor:['nene','宁宁','町人','0868',1.2,4,'返回町内',[[2.3,1]]]
 }
-export function sunrise(map){
+export function sunrise(map,script={}){
   const sc=buildOwari1560({...map,sites:{}})
   // Share geography, rosters and authority only. No May orders, alarms or victory deadline.
   Object.assign(sc,{id:'sunrise',title:'日轮之章',version:'sunrise-1',dateLabel:'永禄三年 二月三十日',
@@ -41,35 +41,40 @@ export function sunrise(map){
       audience:p.side==='oda'&&!['lord','courier'].includes(role),
       facts:[],relations:{},money:role==='retainer'?20:null}
   }
-  return {sc,local}
+  const lines=openingLines.map(([role,text,tag,frame])=>[role,script[frame]??text,tag,frame])
+  return {sc,local,lines,script}
 }
 
 // A line describes testimony or a private thought. Authority and knowledge are applied on receipt.
 export const openingLines=[
-  ['courier','木下大人，主公在殿上等您。请即刻随我入城。','召见'],
-  ['retainer','这就来。有劳带路。'],
-  ['lord','藤吉郎，来了啊。'],
+  ['courier','木下大人，主公传您到殿上去！','召见'],
+  ['retainer','咦，主公找我……？这就去！'],
+  ['lord','猴子，你来啦？'],
   ['lord','从今日起，你就以足轻组头的身份替我办事。','任命'],
-  ['lord','评定时要到城里来。规矩不明白的地方，去问利家。','评定义务'],
+  ['lord','利家，评定的规矩，你就替这猴子讲讲吧。','评定义务'],
   ['friend','藤吉郎！听说主公正式任你做组头了，恭喜啊！','道贺'],
   ['','我生在尾张农家，和继父处不来，才离家闯荡。总算走到了今天。'],
   ['friend','做了组头，就得和大家一样进城参加评定。'],
   ['friend','评定的规矩，你都知道么？','评定问答'],
   ['retainer','还真说不上来。你给我讲讲吧。','详解'],
+  ['friend','家里的大事，定方针、分派主命、任免人事，都要在评定上议。','详解'],
   ['friend','逢单月，初一开评定，最迟初五得进城来。','详解'],
-  ['friend','从足轻组头往上，谁也不能无故缺席。误了日子，主公要问责的。','详解'],
-  ['friend','席上你也可以提意见。最后做什么、交给谁，由主公定夺。','详解'],
+  ['friend','从足轻组头往上，谁也不能无故缺席。','详解'],
+  ['friend','误了日子，主公那顿臭骂可少不了。','详解'],
+  ['friend','你也能赶在评定之前，向主公提提意见。','详解'],
+  ['friend','方针一变，主命也跟着变。你有什么拿手的，何不趁那时说说？','详解'],
+  ['friend','至于听不听你的嘛，就看主公的了。','详解'],
   ['friend','领了差事，须在下回评定之前办完，亲自回来复命。','详解'],
   ['friend','那交了差，余下的日子怎么安排，你知道吗？','余暇问答'],
   ['friend','复命后可以自己安排。记得下回按期来就是了。','余暇说明'],
-  ['friend','好。明日三月初一，辰时开评定。','日程'],
+  ['friend','嗬，我倒小瞧你了！这下可没什么好教你的啦。','日程'],
   ['elder','利家，你怎么还在这里同打杂的闲聊？','相遇'],
   ['friend','柴田大人，他已经是足轻组头了。'],
   ['friend','这是主公刚下的任命。'],
   ['rival','就凭这小子的出身，也能和咱们平起平坐？','质疑'],
   ['rival','主公究竟看中了他哪一点？'],
   ['elder','成政，够了。主公的决定，岂容你在这里议论。走吧。'],
-  ['','……出身这道坎，果然没那么好过。'],
+  ['retainer','……出身这道坎，果然没那么好过。'],
   ['friend','别把成政的话放在心上。拿出一件功劳给他们看。'],
   ['friend','明天的评定可别迟了。'],
   ['friend','我还有事，先走一步。'],
@@ -81,4 +86,4 @@ export const openingLines=[
   ['','得先做出点成绩来。'],
   ['retainer','这是个秘密。多谢你特意跑来，回头见！'],
   ['','我要立下功劳，娶宁宁为妻。总有一天，还要做一城之主。','立志']
-]
+].map(([role,text,tag],i)=>[role,text,tag,i===19?null:i===38?48:i<19?i+10:i+9])

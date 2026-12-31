@@ -22,10 +22,13 @@ export function mountField(host,options={}){
    stance=2000
  }
  function resize(){
-   fit()
-   const scale=Math.min(innerWidth/1920,innerHeight/1080)
-   main.style.width=innerWidth/scale+'px'
-   main.style.height=innerHeight/scale+'px'
+   const {width,height}=options.viewport?.getBoundingClientRect()??{width:innerWidth,height:innerHeight}
+   if(!width||!height)return
+   const scale=Math.min(width/1920,height/1080)
+   if(options.viewport)main.style.transform='translate(-50%,-50%) scale('+scale+')'
+   else fit()
+   main.style.width=width/scale+'px'
+   main.style.height=height/scale+'px'
  }
  function meter(i,value,max){
    const section=main.querySelectorAll('.vitals section')[i]
@@ -49,7 +52,8 @@ export function mountField(host,options={}){
  }
  render()
  resize()
- window.addEventListener('resize',resize)
+ if(options.viewport)new ResizeObserver(resize).observe(options.viewport)
+ else window.addEventListener('resize',resize)
  return {
    inputMap,
    view(overhead){sky=overhead;render()},

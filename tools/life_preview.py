@@ -4,6 +4,7 @@ import gzip, hashlib, json, os, re, subprocess
 import numpy as np
 from actor_buffers import mesh_accessors
 from career_traveller import tokichiro
+from career_art import travel_paper
 from owari_cast import field_cast, pack
 from sortie_preview import town_assets
 from visit_preview import dojo_field
@@ -129,9 +130,19 @@ def build_life(root):
     samples=root/'labs/elements/dojo-local/nioh'
     steps={k:[uri('audio/wav',(samples/f'WALK_{k}-{i}.wav').read_bytes()) for i in range(2)] for k in 'LR'}
     payload = dict(steps=steps,art=art,craft=craft,ground=ground,roads=road_data(root),actors=residents(root))
+    text = json.loads((web/'career/text.json').read_bytes())
+    payload['chapter'] = dict(text['2'],title=text['1']['newGame'],intro=text['3'])
+    # Local, user-supplied DX-play-01 transcription. Never embed it in a release.
+    script = root/'docs/.local/life-dialogue.json'
+    if script.exists():
+        payload['dialogue'] = json.loads(script.read_text('utf-8-sig'))
+        print('DX-play-01 local dialogue',len(payload['dialogue']))
+    else:
+        print('Local transcription absent, using adapted lines')
     imports = {k:uri('text/javascript',v.encode()) for k,v in modules.items()}
     html = (web/'life/page.html').read_text('utf8').replace('__ENTRY__',entry)
-    html = html.replace('__STYLE__',(web/'life/style.css').read_text('utf8'))
+    paper = travel_paper(root).replace('.career{','main{').replace('url("../assets/career/washi.webp")','var(--paper)')
+    html = html.replace('__STYLE__',paper+(web/'life/style.css').read_text('utf8'))
     html = html.replace('__MODULES__',json.dumps(dict(imports=imports)))
     html = html.replace('__DATA__',json.dumps(payload,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c'))
     write_preview(out/'life.html',html.encode())

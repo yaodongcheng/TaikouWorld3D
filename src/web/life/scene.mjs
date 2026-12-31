@@ -109,7 +109,7 @@ export async function townScene(canvas,{craft,ground,actors}){
     renderer.setSize(width,Math.round(width*9/16),false)
   }
   resize();addEventListener('resize',resize)
-  let rig,mode,character
+  let rig,mode,character,enteringHome=false
   function reset(yaw,a,indoor){
     const shoulder=indoor?.12:.38,distance=indoor?2.15:3.45
     if(a){
@@ -128,30 +128,42 @@ export async function townScene(canvas,{craft,ground,actors}){
   function direct(game,dt){
     const a=game.player,b=game.partner,s=game.area
     const h=groundAt(a),which=s.phase
-    const changed=mode!==which||character!==a.id
-    mode=which;character=a.id
+    if(character!==a.id){
+      character=a.id
+      reset(game.place==='自宅'?Math.PI:Math.atan2(-Math.cos(a.heading),Math.sin(a.heading)),a,game.place==='自宅'||game.place==='御殿')
+    }
+    // Keep movement camera-relative until the stick is released. A wall can compress
+    // the outdoor boom to a near-vertical view in this narrow room.
+    if(game.place!=='自宅')enteringHome=false
+    else if(!enteringHome&&!a.moving&&which==='free'){
+      enteringHome=true
+      if(obstruction([a.x,a.y],[-Math.cos(rig.yaw),-Math.sin(rig.yaw)],2.15)<1.65)
+        reset(Math.PI,a,true)
+    }
+    if(mode!==which)rig.reset()
+    mode=which
     let fov=49
-    if(which==='places'){
-      camera.position.set(7,16,1);camera.lookAt(-6.2,0,-17)
-    }else if(which==='dialogue'&&s.line>=17&&s.line<=22){
+    if(which==='dialogue'&&game.frame>=30&&game.frame<=35){
       camera.position.set(-.05,h+1.93,-6.85)
       camera.lookAt(.12,h+1.06,-10.82);fov=35
+    }else if(which==='dialogue'&&game.frame===14){
+      camera.position.set(1.31,h+1.85,-29.03)
+      camera.lookAt(-1.05,h+1.02,-32.39);fov=38
     }else if(which==='reminder'||which==='awake'){
       camera.position.set(-5.15,1.52,-2.21)
       camera.lookAt(-7.85,1.14,-3.03);fov=49
     }else if(b){
       const d=Math.hypot(b.x-a.x,b.y-a.y)||1
       const u=(b.x-a.x)/d,v=(b.y-a.y)/d
-      const gap=which==='enter'?1.75:1.21
-      const side=game.place==='自宅'?.56:.95
+      const gap=Math.max(1.05,Math.min(2.35,3.45-d))
+      const side=game.place==='自宅'?.56:1.06
       camera.position.set(a.x-u*gap+v*side,h+1.64,-a.y+v*gap+u*side)
-      camera.lookAt(b.x-v*.63,groundAt(b)+1.13,-b.y-u*.63)
-      fov=which==='enter'?50:39
+      camera.lookAt(b.x-v*.73,groundAt(b)+1.22,-b.y-u*.73)
+      fov=40
     }else if(which==='dialogue'){
       camera.position.set(a.x+.91,h+1.53,-a.y-2.15)
       camera.lookAt(a.x,h+1.28,-a.y);fov=39
     }else{
-      if(changed)reset(which==='walk'?Math.atan2(s.travel.to.y-a.y,s.travel.to.x-a.x):game.place==='自宅'?Math.PI:Math.atan2(-Math.cos(a.heading),Math.sin(a.heading)),a,game.place==='自宅'||game.place==='御殿')
       const view=rig.step(dt,[a.x,a.y,h])
       view.eye[2]=Math.min(view.eye[2],h+2.48)
       placeCharacterCamera(camera,view)
@@ -160,9 +172,19 @@ export async function townScene(canvas,{craft,ground,actors}){
     keyLight.position.copy(camera.position);keyLight.position.y+=1.6
     keyLight.target.position.set(a.x,h+1,-a.y)
     camera.updateMatrixWorld()
-    cutaway(a,camera.position,which==='places',game.place==='御殿')
+    cutaway(a,camera.position,false,game.place==='御殿')
   }
-  return {move:(x,y)=>rig.move(x,y),look:(x,y)=>rig.look(x,y),zoom:k=>rig.zoom(k),
+  function bearing(target){
+    const point=new T.Vector3(target.x,groundAt(target)+2.14,-target.y)
+    const local=point.clone().applyMatrix4(camera.matrixWorldInverse)
+    point.project(camera)
+    if(local.z<0&&Math.abs(point.x)<.79&&Math.abs(point.y)<.58)
+      return {x:50+50*point.x,y:50-50*point.y,angle:0}
+    // A point behind the camera must not mirror horizontally on projection.
+    const theta=Math.atan2(local.x,local.z)
+    return {x:50+33*Math.sin(theta),y:50+25*Math.cos(theta),angle:-theta}
+  }
+  return {bearing,move:(x,y)=>rig.move(x,y),look:(x,y)=>rig.look(x,y),zoom:k=>rig.zoom(k),
     async render(game,dt){
       draw(game,dt);direct(game,dt)
       await cutaway.pages.update(camera,canvas.height)

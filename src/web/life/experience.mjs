@@ -3,11 +3,11 @@ import {householdGoal} from '../../ai/household.mjs'
 import {walkStep,dist,waypoint} from '../towns/walk.mjs'
 import {sunrise,cast,openingLines} from './sunrise.mjs'
 
-const gate={x:-.44,y:9.45}, hall={x:-.46,y:31.35}, home={x:-7.6,y:2.8}
-const places={城:hall,自宅:home,城门:gate}
+const home={x:-7.6,y:2.8}
 const locationOf=a=>a.y>28.8?'御殿':a.x< -4.8&&Math.abs(a.y-2.8)<1.6?'自宅':a.y>16.56?'清洲城内':a.y<7?'清洲町':'清洲城门'
 const turn=(a,b)=>a.heading=Math.atan2(b.x-a.x,a.y-b.y)
-const targets={courier:[.55,11.3],friend:[.46,11.74],elder:[1.55,10.4],rival:[1.72,11.62],neighbor:[.54,11.22]}
+// Only NPCs use waypoints. A cue is never a movement command for the controlled actor.
+const stations={courier:[.81,11.3],friend:[.74,10.8],elder:[1.69,12.2],rival:[-1.48,12.5],neighbor:[1.2,5.2]}
 
 function move(a,b,step){
   const target=waypoint({gate:true},a,b),d=dist(a,target)
@@ -17,12 +17,18 @@ function move(a,b,step){
   walkStep(a,(target.x-a.x)*t,(target.y-a.y)*t)
 }
 export function experience(map,saved=null,episode=sunrise(map)){
-  const {sc,local,roles=cast,lines=openingLines}=episode
+  const {sc,local,roles=cast,lines=openingLines,script={}}=episode
   const id=role=>roles[role][0]
   const g=chronicle(sc,map,{control:id('retainer'),mode:'career'},saved?.world)
-  const s=saved?.town??{people:local,phase:'enter',line:0,answers:{},elapsed:0,focus:0,log:[],appointment:sc.opportunities.find(x=>x.id==='spring-council').window[0]}
+  const s=saved?.town??{people:local,phase:'free',line:0,answers:{},elapsed:0,focus:0,log:[],appointment:sc.opportunities.find(x=>x.id==='spring-council').window[0]}
   const person=role=>s.people[id(role)],me=()=>s.people[g.control]
   const hero=person('retainer')
+  if(!s.manual){
+    // Previous browser checkpoints were written only after the last gate conversation.
+    if(saved&&s.phase==='free'&&s.line===35)s.line=lines.length
+    s.manual=true
+  }
+  const frame=()=>lines[s.line]?.[3]
   if(!saved){
     const state=g.state()
     for(const a of Object.values(s.people)){
@@ -37,32 +43,48 @@ export function experience(map,saved=null,episode=sunrise(map)){
   const note=event=>s.log.push({time:g.time,actor:g.control,event})
   const phase=(key,focus=0)=>{
     s.phase=key;s.focus=focus
-    g.pause('dialogue',!['free','walk','enter','leaving','sleep'].includes(key))
+    g.pause('dialogue',!['free','sleep'].includes(key))
   }
   const show=(role,words,choices=[],key='dialogue')=>{
     s.text={speaker:role?person(role).name:'',role,words,choices}
     phase(key)
   }
-  function enter(role,goal,next){
-    s.arrival={role,goal,next}
-    phase('enter')
+  function sendTo(role,goal=stations[role]){
+    const a=person(role)
+    a.onStage=true
+    a.approach={x:goal[0],y:goal[1]}
   }
-  function release(role){person(role).onStage=false}
+  function release(role){
+    const a=person(role)
+    a.onStage=false
+    delete a.approach
+  }
+  function resume(){
+    s.partner=null
+    delete s.text
+    phase('free')
+  }
   function beginLine(){
     let [role,words,tag]=lines[s.line]
-    if(tag==='详解'&&s.answers['评定问答']==='知道'||tag==='余暇说明'&&s.answers['余暇问答']==='知道'){
-      s.line++;return beginLine()
+    while(tag==='详解'&&s.answers['评定问答']==='知道'||tag==='余暇说明'&&s.answers['余暇问答']==='知道'){
+      s.line++
+      ;[role,words,tag]=lines[s.line]
     }
+    if(frame()===29&&s.answers['余暇问答']==='不知道')words='记住了吧？明日便是三月初一，可别忘了来啊。'
     if(role&&role!=='retainer')s.partner=role
-    if(!role&&tag==='立志'){s.partner=null;hero.heading=Math.PI}
+    if(tag==='立志')s.partner=null
     if(s.partner){
       turn(hero,person(s.partner))
       turn(person(s.partner),hero)
     }
     if(role&&person(role)!==hero)meet(hero,person(role))
-    if(s.line>=17&&s.line<=22){
+    if(frame()===14){
+      turn(person('lord'),person('friend'));turn(person('friend'),person('lord'))
+      know(person('friend'),'奉命讲解评定')
+    }
+    if(frame()>=30&&frame()<=35){
       const elder=person('elder'),friend=person('friend'),rival=person('rival')
-      turn(friend,elder);turn(elder,s.line===22?rival:friend);turn(rival,s.line===22?elder:hero)
+      turn(friend,elder);turn(elder,frame()===35?rival:friend);turn(rival,frame()===35?elder:hero)
     }
     if(tag==='任命'){
       know(hero,'主君当面确认足轻组头')
@@ -80,12 +102,13 @@ export function experience(map,saved=null,episode=sunrise(map)){
     if(tag==='召见')know(hero,'主君召见')
     if(tag==='评定义务'){
       hero.eligible=true
+      know(hero,'利家奉命讲解评定')
       know(person('lord'),'三月初一辰时评定')
     }
     if(tag==='道贺')know(person('friend'),'组头任命')
     if(role==='neighbor'){
       know(person(role),'组头任命')
-      if(s.line===31)know(person(role),hero.name+'在走神')
+      if(frame()===44)know(person(role),hero.name+'在走神')
     }
     show(role,role?words:'（'+words+'）',tag?.endsWith('问答')?['不知道','知道']:[])
   }
@@ -93,60 +116,80 @@ export function experience(map,saved=null,episode=sunrise(map)){
     const tag=lines[s.line][2]
     if(tag?.endsWith('问答'))s.answers[tag]=choice
     s.line++
-    switch(s.line){
-      case 2: release('courier');return travel('城','audience')
-      case 5: release('lord');return travel('城门','welcome')
-      case 17:return enter('elder',targets.elder,'line')
-      case 23:release('elder');release('rival');s.partner='friend';s.departure=['elder','rival'];return phase('leaving')
-      case 27:release('friend');return enter('neighbor',targets.neighbor,'line')
-      case 34:release('neighbor');s.partner=null;hero.heading=Math.PI;return enter('neighbor',[1.6,6],'line')
-      case lines.length:
-        release('retainer');s.partner=null;note('第一次自由行动');return phase('free')
+    switch(frame()){
+      case 12:release('courier');return resume()
+      case 15:release('lord');sendTo('friend');return resume()
+      case 30:sendTo('elder');sendTo('rival');return resume()
+      case 36:release('elder');release('rival');return resume()
+      case 40:release('friend');sendTo('neighbor');sendTo('courier',[-5.45,3.37]);return resume()
+      case 48:release('neighbor');s.partner=null;break
+      case undefined:
+        release('retainer');note('第一次自由行动');return resume()
     }
     beginLine()
   }
-  function travel(name,next='visit'){
-    s.travel={name,to:places[name],next}
-    s.partner=null
-    phase('walk')
+  function encounter(){
+    if(me()!==hero)return
+    // Enter each exchange by proximity and explicit input. No subsequent encounter is disclosed early.
+    const cue={
+      10:['courier','传话','听取来意','城门前的使者正朝你走来。','与忍者交谈'],
+      12:['lord','传召','入殿拜见信长','越过木桥，穿过城门，直行至御殿。','拜见信长'],
+      15:['friend','主命','到城门找利家','主公吩咐利家为你讲解评定。沿原路回到桥头。','与利家交谈'],
+      30:['elder','交谈','听听来人说什么','两名武士走向了利家。','上前听听'],
+      36:['friend','交谈','和利家说几句','利家还在桥头。','与利家交谈'],
+      40:['neighbor','交谈','到桥头见宁宁','宁宁从町里走到了木桥南头。','与宁宁交谈']
+    }[frame()]
+    if(!cue)return
+    const [role,kind,title,detail,action]=cue,target=person(role)
+    if(role==='friend'&&target.approach)return {role,kind,title,detail,action,target:{...target.approach,name:'清洲城门'},ready:false}
+    const ready=!target.approach&&(role!=='elder'||!person('rival').approach)&&dist(hero,target)<3.1
+    return {role,kind,title,detail,action,target,ready}
   }
-  function arrive(next){
-    if(next==='audience'||next==='line')return beginLine()
-    if(next==='welcome')return enter('friend',targets.friend,'line')
-    s.travel=null
-    const a=me(),where=locationOf(a)
-    note('到达'+where)
-    if(where==='御殿'&&a.audience)return interact()
-    if(where==='自宅'&&!a.visited&&a===hero){
-      const messenger=person('courier')
-      Object.assign(messenger,{x:-5.32,y:2.86,onStage:true})
-      s.partner='courier'
-      turn(a,messenger);turn(messenger,a)
-      return show('courier','要我把在家休息的办法说一遍吗？',['听','不听'],'tutorial')
+  function guide(){
+    const cue=encounter()
+    if(cue){
+      if(cue.role==='courier'||cue.role==='elder'||cue.role==='neighbor'){
+        if(dist(hero,cue.target)>7)return
+      }
+      return cue
     }
-    phase('free')
+    if(me()===hero&&s.line===lines.length&&hero.facts.includes('三月初一辰时评定')){
+      if(g.time>=s.appointment)return {kind:'日程',title:'今日进城评定',detail:'出门往北过木桥，穿过城门，直行至御殿。'}
+      if(locationOf(hero)!=='自宅')return {kind:'日程',title:'走访或回家歇息',detail:'明日辰时评定。可入殿请教主公，也可从桥南往西回家。'}
+    }
+  }
+  function context(){
+    const a=me(),where=locationOf(a),cue=encounter()
+    if(cue?.ready)return cue.action
+    if(where==='御殿'&&a.audience&&dist(a,person('lord'))<3.8&&!cue)return '向主君请教'
+    if(where==='自宅'&&a===hero&&!cue&&dist(hero,home)<2.25){
+      if(!a.visited)return person('courier').approach?'':'与忍者交谈'
+      if(a.eligible&&g.time<s.appointment&&a.facts.includes('三月初一辰时评定'))return '歇息'
+    }
+    return ''
   }
   function interact(){
-    const a=me(),where=locationOf(a)
-    if(where==='御殿'&&a.audience&&dist(a,person('lord'))<3.8){
+    if(!context())return
+    const a=me(),cue=encounter()
+    if(cue?.ready){
+      s.partner=cue.role
+      note('交谈 · '+person(cue.role).name)
+      return beginLine()
+    }
+    if(locationOf(a)==='御殿'){
       s.partner='lord';turn(a,person('lord'));turn(person('lord'),a)
-      return show('lord','有什么事？',['请教战略','告辞'],'topic')
+      return show('lord',script[50]??'有什么事？',['请教战略','告辞'],'topic')
     }
-    if(where==='自宅'&&a===hero){
-      const choices=a.eligible&&g.time<s.appointment&&a.facts.includes('三月初一辰时评定')?['休息到评定']:[]
-      if(choices.length)return show('','三月初一　辰时',choices.concat('返回'),'rest')
+    if(!a.visited){
+      const messenger=person('courier')
+      s.partner='courier';turn(a,messenger);turn(messenger,a)
+      return show('courier',script[55]??'要我把在家休息的办法说一遍吗？',['听','不听'],'tutorial')
     }
-    openPlaces()
-  }
-  function openPlaces(){
-    const a=me()
-    const choices=Object.keys(places).filter(k=>dist(a,places[k])>.5&&(k!=='城'||a.audience||a===person('lord'))&&(k!=='自宅'||a===hero))
-    show('','',choices.concat('返回'),'places')
+    show('','三月初一　辰时',['休息到评定','返回'],'rest')
   }
   function act(key){
     const p=s.phase
     if(p==='free'){
-      if(key==='places')openPlaces()
       if(key==='ok')interact()
       return
     }
@@ -156,27 +199,27 @@ export function experience(map,saved=null,episode=sunrise(map)){
       s.focus=(s.focus+list.length+(key==='up'?-1:1))%list.length;return
     }
     if(key==='back'){
-      if(['places','topic','rest'].includes(p)){s.partner=null;phase('free')}
+      if(['topic','rest'].includes(p))resume()
       return
     }
     if(key!=='ok')return
     const choice=list[s.focus]
     if(choice)note(choice)
-    if(choice==='返回'||choice==='告辞'){s.partner=null;return phase('free')}
+    if(choice==='返回'||choice==='告辞')return resume()
     switch(p){
       case 'dialogue':return forward(choice)
-      case 'places':return travel(choice)
       case 'topic':
         know(me(),'主君方针是守备尾张')
-        return show('lord','当下先守住尾张。各处城砦都不能松懈。',[],'answer')
+        return show('lord',script[52]??'当下先守住尾张。各处城砦都不能松懈。',[],'answer')
       case 'answer':return interact()
       case 'tutorial':
         hero.visited=true
-        return show('courier',choice==='听'?'回家后可以安心休息。记着评定的日子，别睡过了头。':'那我只提醒一句，明日起五日内记得进城评定。我先告辞了。',[],'dismiss')
-      case 'dismiss':release('courier');s.partner=null;return phase('free')
-      case 'rest':return show('','（明日起五日内得去评定。今晚早些歇下，明早辰时起身。）',[],'reminder')
+        return choice==='听'?show('courier','回家后可以安心休息。记着评定的日子，别睡过了头。',[],'dismiss'):
+          show('retainer',script[57]??'有劳了。这里我还熟，你去吧。',[],'dismiss')
+      case 'dismiss':release('courier');return resume()
+      case 'rest':return show('retainer',script[60]??'明日得去评定，今晚早些歇下吧。',[],'reminder')
       case 'reminder':return phase('sleep')
-      case 'awake':return phase('free')
+      case 'awake':return resume()
     }
   }
   function tick(dt,dx=0,dy=0){
@@ -187,38 +230,30 @@ export function experience(map,saved=null,episode=sunrise(map)){
       g.advance(chunk)
       if(g.time===s.appointment){
         const resident=person('neighbor');resident.x=2.2;resident.y=-8
-        note('在家醒来');show('','（辰时了。今天是评定的日子，该从家里动身了。）',[],'awake')
+        note('在家醒来');show('retainer',script[63]??'辰时了。今天是评定的日子，该从家里动身了。',[],'awake')
       }
       return
     }
-    s.elapsed+=dt*(p==='walk'?45:1)
+    s.elapsed+=dt
     if(s.elapsed>=1){const n=Math.floor(s.elapsed);g.advance(n);s.elapsed-=n}
     for(const other of Object.values(s.people)){
       other.moving=false
-      if(other===a||other.onStage||p==='enter'&&s.arrival.role===other.role)continue
+      if(other===a)continue
+      if(other.approach){
+        move(other,other.approach,dt*2.65)
+        other.moving=true
+        if(dist(other,other.approach)<.09){delete other.approach;turn(other,hero)}
+        continue
+      }
       const dest=householdGoal(other,g.time)
       if(!dest)continue
       const goal={x:dest[0],y:dest[1]}
       if(dist(other,goal)>.08){move(other,goal,dt*1.5);other.moving=true}
       else if(other===person('lord'))other.heading=0
     }
-    if(p==='leaving'){
-      if(s.departure.every(r=>person(r).y>16.8))beginLine()
-    }else if(p==='enter'){
-      const {role,goal,next}=s.arrival,actor=person(role),b={x:goal[0],y:goal[1]}
-      s.partner=actor.onStage?role:null;turn(a,actor)
-      if(role==='elder'){
-        const rival=person('rival')
-        move(rival,{x:-1.43,y:Math.max(11.23,actor.y+.33)},dt*3.1);rival.moving=true
-      }
-      move(actor,b,dt*2.8);actor.moving=true
-      if(dist(actor,b)<.09){if(role==='elder')turn(person('rival'),hero);arrive(next)}
-    }else if(p==='walk'){
-      const {to,next}=s.travel
-      if((dx||dy)&&next==='visit'){s.travel=null;return phase('free')}
-      move(a,to,dt*3.5);a.moving=true
-      if(dist(a,to)<.12)arrive(next)
-    }else if(dx||dy){
+    const nearby=encounter()
+    if(nearby?.ready)turn(person(nearby.role),a)
+    if(dx||dy){
       a.heading=Math.atan2(dx,-dy);a.moving=true
       walkStep(a,dx*dt*2.65,dy*dt*2.65)
     }
@@ -227,16 +262,12 @@ export function experience(map,saved=null,episode=sunrise(map)){
     if(s.phase!=='free'||!['lord','friend','guard','retainer'].includes(s.people[target]?.role))return false
     const result=g.act('接管',target,true)
     if(!result.ok)return false
+    if(target!==hero.id)release('retainer')
     note('接管');return true
   }
-  if(!saved)enter('courier',targets.courier,'line')
+  if(!saved)sendTo('courier')
   return {act,tick,switchTo,save:()=>({town:structuredClone(s),world:g.save()}),
     snapshot:()=>({time:g.time,epoch:g.epoch,person:structuredClone(me()),location:locationOf(me()),phase:s.phase}),
-    get context(){
-      const a=me()
-      if(locationOf(a)==='自宅'&&a===hero&&a.eligible&&g.time<s.appointment)return '歇息'
-      if(locationOf(a)==='御殿'&&a.audience&&dist(a,person('lord'))<3.8)return '向主君请教'
-      return ''
-    },get player(){return me()},get now(){return g.time},get place(){return locationOf(me())},
+    get frame(){return frame()},get guide(){return guide()},get context(){return context()},get player(){return me()},get now(){return g.time},get place(){return locationOf(me())},
     get partner(){return s.partner?person(s.partner):null},get area(){return s}}
 }

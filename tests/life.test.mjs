@@ -8,32 +8,70 @@ import survey from './world-grid.cjs'
 
 function settle(game){
   for(let i=0;i<600;i++){
-    if(!['walk','enter','sleep','leaving'].includes(game.area.phase))return
+    if(game.area.phase!=='sleep'&&!Object.values(game.area.people).some(p=>p.approach))return
     game.tick(.05)
   }
-  assert.fail('未抵达 '+game.area.phase)
+  assert.fail('未抵达 '+game.area.phase+JSON.stringify(Object.values(game.area.people).filter(p=>p.approach)))
 }
 function play(game,...buttons){
   for(const b of buttons){game.act(b);settle(game)}
 }
-function first(game,answers=[0,1]){
+function walk(game,x,y){
+  for(let i=0;i<400;i++){
+    const dx=x-game.player.x,dy=y-game.player.y,d=Math.hypot(dx,dy)
+    if(d<.13)return
+    game.tick(.05,dx/d,dy/d)
+  }
+  assert.fail('步行受阻 '+JSON.stringify(game.snapshot()))
+}
+function summon(game){
   settle(game)
+  assert.equal(game.area.phase,'free')
+  play(game,'ok')
   assert.equal(game.partner.name,'忍者')
   const t=game.now
   game.tick(1)
   assert.equal(game.now,t)
   assert.equal(game.switchTo('nobunaga'),false)
   play(game,'ok','ok')
+  assert.equal(game.guide.role,'lord')
+  const {x,y}=game.player
+  play(game,'places','ok')
+  for(let i=0;i<180;i++)game.tick(.05)
+  assert.deepEqual([game.player.x,game.player.y],[x,y])
+  assert.equal(game.area.phase,'free')
+  assert.ok(game.now>t)
+}
+function audience(game){
+  summon(game)
+  walk(game,-.44,31.35)
   assert.equal(game.place,'御殿')
   assert.equal(game.player.rank,'足轻组头')
-  play(game,'ok','ok','ok')
-  assert.equal(game.partner.name,'前田利家')
-  for(let i=0;i<40&&game.area.phase!=='free';i++){
-    if(game.area.text.choices.length&&answers.shift())game.act('down')
-    play(game,'ok')
-  }
+  play(game,'ok','ok','ok','ok')
   assert.equal(game.area.phase,'free')
-  assert.equal(game.place,'清洲城门')
+  assert.equal(game.place,'御殿')
+  assert.equal(game.guide.role,'friend')
+  walk(game,-.44,9.52)
+  play(game,'ok')
+  assert.equal(game.partner.name,'前田利家')
+}
+function first(game,answers=[0,1]){
+  audience(game)
+  for(const role of ['friend','elder','friend','neighbor']){
+    if(role==='elder')walk(game,-.44,10.57)
+    if(role==='neighbor')walk(game,-.44,6.8)
+    if(game.area.phase==='free'){
+      assert.equal(game.guide.role,role)
+      assert.ok(game.context)
+      play(game,'ok')
+    }
+    for(let i=0;i<22&&game.area.phase==='dialogue';i++){
+      if(game.area.text.choices.length&&answers.shift())game.act('down')
+      play(game,'ok')
+    }
+    assert.equal(game.area.phase,'free')
+  }
+  assert.equal(game.place,'清洲町')
   assert.equal(game.player.relations.sassa,'对手')
   assert.equal(game.player.rank,'足轻组头')
   assert.equal(game.area.log.filter(x=>x.event==='第一次自由行动').length,1)
@@ -42,15 +80,16 @@ test('开局传召、问答、请教、退出、回家拒绝讲解、在宅醒�
   const game=experience(survey)
   first(game)
   assert.deepEqual(game.area.answers,{评定问答:'不知道',余暇问答:'知道'})
-  play(game,'places','ok','ok')
+  walk(game,-.44,31.35)
+  play(game,'ok','ok')
   assert.ok(game.player.facts.includes('主君方针是守备尾张'))
   play(game,'ok')
   assert.equal(game.area.text.choices[game.area.focus],'请教战略')
   play(game,'back')
   assert.equal(game.place,'御殿')
-  play(game,'places','down','ok')
-  assert.equal(game.place,'清洲城门')
-  play(game,'places','down','ok','down','ok','ok','ok')
+  walk(game,-.44,2.8)
+  walk(game,-7.25,2.8)
+  play(game,'ok','down','ok','ok','ok')
   assert.equal(game.area.phase,'rest')
   play(game,'ok','ok','ok')
   assert.equal(game.now,86400)
@@ -65,12 +104,14 @@ test('切人只转移控制，原角色恢复行动，切回保留心声和关�
   assert.deepEqual(game.area.answers,{评定问答:'知道',余暇问答:'不知道'})
   const then=game.snapshot()
   assert.equal(game.switchTo('nene'),false)
+  const people=structuredClone(game.area.people)
   for(const id of ['nobunaga','maeda_toshiie','mori_shinsuke']){
     assert.ok(game.switchTo(id))
     assert.equal(game.now,then.time)
     assert.equal(game.snapshot().person.facts.includes('想向宁宁提亲'),false)
     if(id==='nobunaga')assert.ok(game.player.facts.some(f=>f.includes('已任命')))
-    assert.equal(game.place,id==='nobunaga'?'御殿':'清洲城内')
+    assert.deepEqual(game.player,people[id])
+    assert.ok(id==='nobunaga'?game.place==='御殿':['清洲城门','清洲城内'].includes(game.place))
   }
   for(let i=0;i<40;i++)game.tick(.05)
   assert.ok(game.switchTo('hideyoshi'))
@@ -81,8 +122,8 @@ test('切人只转移控制，原角色恢复行动，切回保留心声和关�
 })
 test('对白中存读保留焦点、时间和未提交选择',()=>{
   const game=experience(survey)
-  settle(game)
-  play(game,...Array(8).fill('ok'),'down')
+  audience(game)
+  play(game,'ok','ok','ok','down')
   const restored=experience(survey,game.save())
   assert.equal(restored.area.focus,1)
   assert.deepEqual(restored.area.answers,{})
@@ -91,12 +132,27 @@ test('对白中存读保留焦点、时间和未提交选择',()=>{
   assert.equal(restored.now,game.now)
   assert.equal(sunrise(survey).sc.endAt,null)
 })
+test('途中存读、反向行走和主控交换不替玩家赴约或泄露传召',()=>{
+  const game=experience(survey)
+  summon(game)
+  walk(game,-.44,5)
+  const saved=game.save(),restored=experience(survey,saved)
+  assert.equal(restored.guide.title,game.guide.title)
+  assert.equal(restored.context,'')
+  assert.ok(restored.switchTo('mori_shinsuke'))
+  assert.equal(restored.guide,undefined)
+  assert.equal(restored.context,'')
+  assert.ok(restored.switchTo('hideyoshi'))
+  assert.equal(restored.guide.role,'lord')
+  assert.equal(restored.player.y,game.player.y)
+})
 test('道路图只承认实际同名导出',async()=>{
   const {analyze}=await import('../tools/reuse.mjs')
   const file='src/web/world/travel.js'
   assert.ok(analyze(file,'function travelRoutes(){};module.exports={travelRoutes}').exports.has('travelRoutes'))
   assert.ok(!analyze(file,'function travelRoutes(){};module.exports={alias:travelRoutes}').exports.has('travelRoutes'))
 })
+
 test('日轮不附带五月作战任务，町人不入军籍',()=>{
   const {sc,local}=sunrise(survey)
   assert.equal(sc.muster,false)

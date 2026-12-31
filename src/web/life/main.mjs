@@ -2,6 +2,7 @@ import {createAudioMixer} from '@astra/engine/audio'
 import {mountField} from 'dojo-field'
 import {firstVolume} from './book.mjs'
 import {experience} from './experience.mjs'
+import {sunrise} from './sunrise.mjs'
 import {townScene} from './scene.mjs'
 import {createGamepadReader,radialStick} from '@astra/engine/input'
 import {menuButton} from '../shared/character-control.mjs'
@@ -70,67 +71,85 @@ function make(tag,parent,cls,words){
   if(words)e.textContent=words
   parent.append(e);return e
 }
-const gear=$('#kit'),meters=mountField(gear,{katana:true})
+const gear=$('#kit'),meters=mountField(gear,{katana:true,viewport:$('main')})
 const hudStyle=document.createElement('style')
 hudStyle.textContent='.field :is(.ability,.fieldnav,.fieldTips,.gripHelp,.stanceWheel,#camp){display:none}.field .vitals{top:118px;left:173px}'
 gear.shadowRoot.append(hudStyle)
+// 专项 05 r15 J39 / J40. Disclosure changes only the presentation.
+let expanded=false,marker
+function taskStrip(q){
+  const panel=make('aside',field,'quest')
+  panel.ariaLabel='当前任务'
+  const toggle=make('button',panel,'')
+  make('span',toggle,'ribbon',q.kind)
+  make('b',toggle,'',q.title)
+  const detail=make('div',panel,'detail',q.detail)
+  detail.id='taskDetail'
+  toggle.setAttribute('aria-controls',detail.id)
+  function fold(){
+    toggle.setAttribute('aria-expanded',String(expanded))
+    detail.hidden=!expanded
+  }
+  toggle.onclick=()=>{expanded=!expanded;fold()}
+  fold()
+  if(q.target)marker=make('div',field,'bearing')
+}
+function orient(){
+  if(!marker)return
+  const {target,ready,role}=game.guide
+  const {x,y,angle}=scene.bearing(target)
+  const steps=Math.ceil(Math.hypot(target.x-game.player.x,target.y-game.player.y)/.775)
+  const name=role==='elder'&&!ready?'武士':target.name
+  const text=ready?name:name+'　'+steps+' 步'
+  marker.classList.toggle('near',ready)
+  if(marker.textContent!==text)marker.textContent=text
+  marker.style.left=x+'%'
+  marker.style.top=y+'%'
+  marker.style.setProperty('--angle',angle+'rad')
+}
 function fieldInfo(a,p){
   const hud=make('div',field,'hud')
   const hour=Math.floor(game.now/3600)+8
   make('div',hud,'dial','子丑寅卯辰巳午未申酉戌亥'[Math.floor((hour+1)/2)%12]+'时')
   make('b',hud,'',a.name)
-  make('span',hud,'','织田家 · '+a.rank)
+  make('span',hud,'',a.role==='retainer'&&!a.eligible?'织田家':'织田家 · '+a.rank)
   make('small',hud,'','永禄三年　'+date()+'日')
   gear.hidden=p==='awake'
   meters.vitals(a.hp,a.max,a.stamina,a.medicine)
-  if(p==='free'){
-    const actions=make('div',field,'actions')
-    const button=(label,action)=>{
-      const el=make('button',actions,'',label)
-      el.onclick=()=>send(action)
-    }
-    if(game.context)button(game.context,'ok')
-    button('选择去处','places')
-    make('small',actions,'',game.place)
+  if(p!=='free')return
+  if(game.guide)taskStrip(game.guide)
+  if(game.context){
+    const button=make('button',make('div',field,'actions'),'',game.context)
+    button.onclick=()=>send('ok')
   }
 }
 function display(){
   const s=game.area,a=game.player,p=s.phase
-  const sig=[p,s.line,s.focus,a.id,game.place,game.context,date(),Math.floor(game.now/3600)].join('-')
+  const sig=[p,s.line,s.focus,a.id,game.place,game.context,game.guide?.title,date(),Math.floor(game.now/3600)].join('-')
   if(sig===previous)return
-  previous=sig;keys.clear();field.dataset.mode=p
+  if(field.dataset.mode!==p)keys.clear()
+  previous=sig;field.dataset.mode=p;marker=null
   field.replaceChildren();gear.hidden=true
-  if(['free','walk','rest','sleep','awake'].includes(p)){
+  if(['free','rest','sleep','awake'].includes(p)){
     fieldInfo(a,p)
     if(p==='free')checkpoint()
   }
-  if(['enter','free','walk','sleep'].includes(p))return
+  if(['free','sleep'].includes(p))return
   const {speaker,words,choices}=s.text
-  let parent
-  if(p==='places'){
-    parent=make('div',field,'places')
-    make('h2',parent,'','清洲城')
-    make('p',parent,'','尾张　／　织田家')
-    make('p',parent,'',game.place)
-    const known=Object.values(s.people).filter(b=>b!==a&&
-      a.relations[b.id])
-    make('div',field,'company','城中人物　　　'+known.map(b=>b.name).join('　'))
-  }else{
-    if(p!=='rest')utterance(make('div',field,''),speaker,words,make,false,!choices.length)
-    parent=make('div',field,'answers')
-  }
+  if(p!=='rest')utterance(make('div',field,''),speaker,words,make,false,!choices.length)
+  const parent=make('div',field,'answers')
   choices.forEach((choice,i)=>{
-    const label=p==='rest'&&!i?choice+'　'+words:p==='places'&&choice==='城'?'城　向主君请教':choice
+    const label=p==='rest'&&!i?choice+'　'+words:choice
     const item=make('button',parent,i===s.focus?'current':'',label)
     item.onpointermove=()=>{if(i!==s.focus){s.focus=i;display()}}
     item.onclick=e=>{e.stopPropagation();s.focus=i;send('ok')}
   })
 }
-const menu=firstVolume(book,saved,async bookmark=>{
+const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
   if(loading)return
   loading=true
   const [view,map]=await prepare
-  scene=view;game=experience(map,bookmark)
+  scene=view;game=experience(map,bookmark,sunrise(map,data.dialogue))
   await scene.render(game,.04)
   book.hidden=true;field.hidden=false;keys.clear()
   last=performance.now();loading=false
@@ -145,10 +164,11 @@ function send(action){
   game.act(action);display()
 }
 const binds={Enter:'ok',' ':'ok',Escape:'back',Backspace:'back',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'up',ArrowRight:'down',
-  e:'ok',E:'ok',m:'places',M:'places',Tab:'list'}
+  e:'ok',E:'ok',Tab:'list'}
 addEventListener('keydown',event=>{
   if(event.target.matches('input,select')&&event.key!=='Escape')return
   if(event.repeat)return
+  if(event.target.closest('.quest')&&['Enter',' '].includes(event.key))return
   keys.add(event.code)
   if(binds[event.key]){event.preventDefault();send(binds[event.key])}
 })
@@ -164,7 +184,7 @@ canvas.onwheel=e=>{if(game?.area.phase==='free')scene.zoom(Math.exp(Math.sign(e.
 let held
 async function frame(t){
   const dt=Math.max(0,Math.min(.1,(t-last)/1000));last=t
-  const {device}=sample(),button=device?.buttons[3]?.pressed?'m':menuButton(device).key
+  const {device}=sample(),button=menuButton(device).key
   if(button&&button!==held)send(binds[button])
   held=button
   if(game&&!loading){
@@ -176,6 +196,7 @@ async function frame(t){
     canvas.style.filter=game.area.phase==='sleep'?'brightness('+(.08+.92*Math.abs(1-game.now/43200))+')':game.now>=86400?'brightness(1.08)':''
     if(game.now-lastSave>=8)checkpoint()
     await scene.render(game,dt)
+    orient()
   }
   requestAnimationFrame(frame)
 }

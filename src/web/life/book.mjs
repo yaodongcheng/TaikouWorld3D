@@ -1,6 +1,6 @@
 // Normalised 1920×1080 sheet coordinates of the first volume. The book only returns an intent.
 import {cast} from './sunrise.mjs'
-export function firstVolume(book,bookmark,begin){
+export function firstVolume(book,bookmark,chapter,begin){
   const root=book.querySelector('#leaves'),initial=bookmark?'A02':'A01'
   let page=initial,from='C01',selected=0,rows=[],filters=[]
   const roster=Object.values(cast).filter(row=>!['使者','町人'].includes(row[2]))
@@ -51,6 +51,47 @@ export function firstVolume(book,bookmark,begin){
     hit('重置',1495,258,196,85,()=>{selected=0;render('C02')})
     refresh()
   }
+  let decision,buttons
+  function chapterLeaf(){
+    const intro=page==='B02'
+    if(intro)plate(page,675,0,1245,1080)
+    const leaf=region('div',0,0,678,1080,'leaf')
+    const heading=document.createElement('h1')
+    heading.textContent=chapter.title
+    leaf.append(heading)
+    function control(name,x,y,w,h,run,cls='folioButton'){
+      const el=hit(name,x,y,w,h,run)
+      el.className=cls;el.textContent=name
+      return el
+    }
+    if(!intro){
+      for(const [i,[year,name,key]] of [[chapter.year,chapter.chapter,'B01'],['1582 年','转变之章','B03']].entries()){
+        const b=control(year+'　'+name,66,231+i*110,552,86,
+          ()=>page===key?forward():render(key),'chapterRow')
+        b.setAttribute('aria-current',String(page===key))
+        b.replaceChildren()
+        for(const text of [year,name]){
+          const label=document.createElement('span');label.textContent=text;b.append(label)
+        }
+      }
+      control('返回',211,945,257,77,back)
+      return
+    }
+    const era=document.createElement('h2'),text=document.createElement('p')
+    era.textContent=chapter.year+'　'+chapter.chapter
+    text.textContent=chapter.intro
+    leaf.append(era,text)
+    buttons=[control('返回',80,945,250,77,back),control('决定',369,945,250,77,forward)]
+    function select(b){
+      decision=b
+      for(const el of buttons)el.classList.toggle('current',el===b)
+    }
+    for(const b of buttons){
+      b.onpointerenter=()=>select(b)
+      b.onfocus=()=>select(b)
+    }
+    select(buttons[1])
+  }
   function forward(){
     if(page==='C05')return begin(null,cast.retainer[0])
     if(page==='A02')return begin(bookmark)
@@ -76,13 +117,8 @@ export function firstVolume(book,bookmark,begin){
         sign.style.cssText+=';writing-mode:vertical-rl;transform:rotate(5deg);font:1.7cqw KaiTi;text-align:center;padding:1cqw'
         sign.textContent=bookmark.label
       }
-    }else if(page==='B01'||page==='B03'){
-      hit('日轮之章',28,200,545,128,()=>page==='B01'?forward():render('B01'))
-      hit('转变之章',28,330,545,125,()=>render('B03'))
-      hit('返回',140,914,340,155,back)
-    }else if(page==='B02'){
-      plate(page,666,0,1254,1080);plate(page,0,0,666,1080)
-      hit('返回',32,915,268,155,back);hit('决定',305,915,285,155,forward)
+    }else if(page.startsWith('B')){
+      chapterLeaf()
     }else{
       if(page==='C01'){
         plate(page,0,0,1920,709);plate(page,0,709,1920,371)
@@ -103,10 +139,11 @@ export function firstVolume(book,bookmark,begin){
   render(initial)
   return key=>{
     if(key==='back')back()
-    if(key==='ok')forward()
+    if(key==='ok')return page==='B02'?decision.click():forward()
     if(key==='list'&&page==='C01')render('C02')
     if(key==='up'||key==='down'){
-      if(page==='C02'){selected+=key==='up'?-1:1;refresh()}
+      if(page==='B02')buttons[decision===buttons[0]?1:0].focus()
+      else if(page==='C02'){selected+=key==='up'?-1:1;refresh()}
       else if(['B01','B03'].includes(page))render(page==='B01'?'B03':'B01')
       else if(['A02','A03'].includes(page))render(page==='A02'?'A03':'A02')
     }
