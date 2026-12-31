@@ -1,10 +1,5 @@
 import {Matrix4,Quaternion,Vector3} from 'three'
-import {mixPose,samplePose as sampleClip} from '@astra/engine/animation'
-
-function samplePose(out,data,count,frame,loop){
-  sampleClip(out,data,count,frame,loop)
-  if(Number.isInteger(frame))mixPose(out,out,out,0)
-}
+import {samplePose} from '@astra/engine/animation'
 
 const vec=()=>new Vector3()
 const one=new Vector3(1,1,1)
@@ -203,7 +198,7 @@ export function createKamaRig(parents,pack){
       accumulate(next,clip.weapon,j*231)
       for(let k=0;k<33;k++)interpolate(local[k],next[k],frame%1)
     }else{
-      samplePose(weapon,clip.weapon,clip.n,frame,loop)
+      samplePose(weapon,clip.weapon,clip.n,frame,loop,true)
       accumulate(local,weapon,0)
     }
     for(let i=0;i<33;i++){
@@ -284,6 +279,6 @@ export function createKamaRig(parents,pack){
 }
 
 export function previewKama(rig,pose,clip,frame){
-  samplePose(rig.pose,clip.data,clip.n,frame,clip.row[5]==='待机'||clip.row[5]==='移动')
+  samplePose(rig.pose,clip.data,clip.n,frame,clip.row[5]==='待机'||clip.row[5]==='移动',true)
   return rig.sample(rig.pose,clip,frame)
 }

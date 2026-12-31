@@ -624,6 +624,14 @@ try:
  assert not errors
  print("DONE",flush=True)
 finally:
- proc.terminate()
- proc.wait(timeout=10)
+ # Ask this isolated browser to close its own renderers and audio session first.
+ if proc.poll() is None:
+  try:
+   if 'sock' in locals():
+    sock.send(json.dumps({'id':-2,'method':'Browser.close'}))
+   else:proc.terminate()
+   proc.wait(timeout=10)
+  except (subprocess.TimeoutExpired,OSError,websocket.WebSocketException):
+   if proc.poll() is None:proc.terminate()
+   proc.wait(timeout=15)
  prof.cleanup()

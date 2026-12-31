@@ -1,6 +1,6 @@
 // Offline preview. The dojo actor and cavalry keep their own rigs and poses.
 import {decodeSheet} from '@shared/character-render'
-import {createPoseWriter,samplePose,createLimbIK} from '@astra/engine/animation'
+import {createPoseWriter,samplePose,samplePoseRows,createPosePipeline} from '@astra/engine/animation'
 
 async function mapCast(gl,needPortrait){
   const pack=__LOCALCAST__
@@ -40,10 +40,15 @@ async function mapCast(gl,needPortrait){
     sheets(pack.materials,768,12)
   ])
   const writer=createPoseWriter(pack.parents,decode(pack.bind))
-  const wrists=[18,19].map(id=>createLimbIK(pack.parents,id))
-  const ankles=[6,7].map(id=>createLimbIK(pack.parents,id))
+  const rider=createPosePipeline(pack.parents,{limbs:{left:18,right:19,leftFoot:6,rightFoot:7}})
+  const targets={}
+  for(const side of [1,-1]){
+    const hand=side>0?'left':'right'
+    targets[hand]={point:[side*.132,1.139,.375],pole:[side*.62,.75,-.13]}
+    targets[hand+'Foot']={point:[side*.452,.267,.17],pole:[side*.86,.63,1.04]}
+  }
   const pose=new Float32Array(392),bones=new Float32Array(58*16)
-  const palette=decode(horse.palette)
+  const palette=decode(horse.palette),horseRows={}
   for(const c of Object.values(clips)){
     c.data=decode(c.data)
     // Journey owns all planar travel. Retain hips, vertical bob and joints.
@@ -186,18 +191,13 @@ async function mapCast(gl,needPortrait){
     samplePose(pose,clip.data,clip.n,frame,true)
     if(riding){
       // Keep the knees outboard of the saddle and the hands above the withers.
-      for(let i=0;i<2;i++){
-        const side=i?-1:1
-        wrists[i](pose,[side*.132,1.139,.375],[side*.62,.75,-.13])
-        ankles[i](pose,[side*.452,.267,.17],[side*.86,.63,1.04])
-      }
+      rider.step(pose,0,{targets})
     }
     writer.write(bones,0,pose)
     let lift=0
     if(riding){
-      const f=moving?actor.phase*14/(2*Math.PI)%14:0
-      const i=moving?24+Math.floor(f):0,j=moving?24+(Math.floor(f)+1)%14:1
-      const t=f%1
+      const {row:i,next:j,weight:t}=samplePoseRows(horseRows,
+        moving?{first:24,n:14}:{first:0,n:24},moving?actor.phase*14/(2*Math.PI):0,{loop:true})
       lift=horse.height[i]*(1-t)+horse.height[j]*t-.746
       for(let k=0;k<bones.length;k++)horseBones[k]=palette[i*bones.length+k]*(1-t)+palette[j*bones.length+k]*t
     }

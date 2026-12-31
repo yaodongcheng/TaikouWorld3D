@@ -12,10 +12,10 @@ for(const sign of [-1,1]){
 }
 crankKit.flush()
 const bonePosition=i=>new V().setFromMatrixPosition(bones[i])
-const grips=[18,19].map(i=>createLimbIK(D.parents,i))
+const grips=createPosePipeline(D.parents,{limbs:{0:18,1:19}})
 let gripError=0
 function bakeWinch(row,angle){
- const pose=clips.bow.data.slice(0,392)
+ const pose=clips.bow.data.slice(0,392),targets=[]
  const z=.411-gripRadius*Math.sin(angle),y=1.24+gripRadius*Math.cos(angle)
  // Lean from the waist as the handle moves away. The feet stay planted.
  const lean=new T.Quaternion().setFromAxisAngle(xyz(1,0,0),.16-.10*Math.sin(angle))
@@ -25,13 +25,14 @@ function bakeWinch(row,angle){
  pelvis.invert().multiply(lean).multiply(new T.Quaternion().setFromRotationMatrix(bones[8])).normalize().toArray(pose,spine)
  evaluatePose(pose,row)
  for(let i=0;i<2;i++){
-  const s=i?-1:1,wrist=18+i
+  const s=i?-1:1
   const gripOffset=s>0?xyz(-.017,-.052,.075):xyz(.025,-.06,.081)
   const goal=xyz(s*.15,y,z).sub(gripOffset)
-  grips[i](pose,goal.toArray(),[s*.53,.66,-.16])
-  evaluatePose(pose,row)
-  gripError=Math.max(gripError,bonePosition(wrist).distanceTo(goal))
+  targets.push({point:goal.toArray(),pole:[s*.53,.66,-.16]})
  }
+ grips.step(pose,0,{targets})
+ evaluatePose(pose,row)
+ for(let i=0;i<2;i++)gripError=Math.max(gripError,bonePosition(18+i).distanceTo(new V().fromArray(targets[i].point)))
 }
 for(let i=0;i<crankFrames;i++)bakeWinch(crankStart+i,tau*i/crankFrames)
 crowdTex.needsUpdate=true

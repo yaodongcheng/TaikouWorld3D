@@ -7,7 +7,7 @@ import {applyDamage,defenseResult,guardFacing,recordExchange,consumeStrike,landP
 import {commitWounds} from '../src/web/sim/battle.mjs'
 import {stepFront} from '../src/web/sim/personal.mjs'
 import {selectOpponent,fieldSight,viewClearance,searchDue} from '../src/combat/spatial.mjs'
-import {animationGraph} from '@astra/engine/animation'
+import {animationGraph,compileAnimationController,samplePoseRows} from '@astra/engine/animation'
 import {weapon,armyWeapon,siegeWeapon} from '../src/combat/weapon-mesh.mjs'
 import {createHash} from 'node:crypto'
 import {createEventTrace} from '@astra/engine/simulation'
@@ -47,6 +47,45 @@ test('hit stop preserves action and one queued evade while campaign seconds adva
   assert.equal(p.stamina,82);assert.equal(p.rollClip,1091)
   assert.equal(f.deferred,undefined)
 })
+test('阵前真实动作表按实例重入，连续同令与显示换档不重开命中',()=>{
+  const src=read('labs/front/army.js')
+  const factory=new Function('compileAnimationController','clips',
+    src.slice(src.indexOf('const hitFrames='),src.indexOf('let roster=[]'))+';return spawnAnim')(
+    compileAnimationController,{idle:{n:60},cut:{n:60},hurt:{n:30}})
+  const marks=[],a=factory(e=>marks.push([a.instance,e.key])),b=factory()
+  for(let tick=0;tick<91;tick++){
+    a.step(1/30,{want:tick<60?'cut':tick===60?'hurt':'idle'})
+    for(const stride of [1,4,1])samplePoseRows({},{first:0,n:60},a.time*60,{stride})
+  }
+  assert.deepEqual(marks,[[2,'cut'],[3,'cut']])
+  assert.equal(a.state,'move/idle')
+  assert.equal(b.time,0)
+})
+
+test('烬关实装动作时钟随积雪减速，静止弓与限时动作分离',()=>{
+  const src=read('labs/emberfall/company.js')
+  const program=src.slice(src.indexOf('const companyRows='),src.indexOf('for(const side of [-1,1])post'))+
+    src.slice(src.indexOf('function frameFor('),src.indexOf('function startAssault('))
+  const {a,advance,play,frameFor}=new Function('compileAnimationController','samplePoseRows',`
+    const troops=[],clips={ready:{first:0,n:24},run:{first:24,n:36},bow:{first:60,n:90}}
+    let time=0
+    const between=()=>0,pi=Math.PI,strideRow=(a,c)=>c.first
+    ${program}
+    return {a:post(0,0,0,'run'),advance(a,dt){time+=dt;syncMotion(a)},play,frameFor}
+  `)(compileAnimationController,samplePoseRows)
+  advance(a,.25);a.since+=.125;advance(a,.25)
+  assert.equal(frameFor(a),22.5)
+  play(a,'bow');advance(a,.25)
+  assert.equal(frameFor(a),0)
+  play(a,'bow',3);a.drawing=true;advance(a,.25)
+  assert.equal(frameFor(a),15)
+  const instance=a.anim.instance
+  play(a,'bow',3)
+  assert.equal(a.anim.instance,instance+1)
+  assert.equal(a.last,75)
+  assert.equal(frameFor(a),0)
+})
+
 test('soldier keeps the committed target and one hit while crossing search tiers',()=>{
   const source=read('labs/front/army.js'),events=[]
   const {engage,queueStrike}=new Function('consumeStrike','events',`

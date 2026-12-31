@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {animationLOD,createLimbIK} from 'ANIM_URL'
+import {animationLOD,createPosePipeline,compileAnimationController,samplePoseRows} from 'ANIM_URL'
 const D=ASSETS_JSON
 const $=id=>document.getElementById(id), V=T.Vector3, M=T.Matrix4, pi=Math.PI
 const renderer=new T.WebGLRenderer({antialias:true,canvas:$('world'),powerPreference:'high-performance'})

@@ -148,6 +148,7 @@ function updateEvent(dt){
   if(a.age>a.life)particles.splice(i,1)
  }
  advanceBattle(dt)
+ for(const a of troops)syncMotion(a)
  while(trails.length&&time-trails[0].born>1.34)trails.shift()
 }
 function effects(){

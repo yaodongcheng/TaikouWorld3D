@@ -1,9 +1,9 @@
 // Reuse the combat atlas. Only the player's two hands need solving on a casting frame.
-const solveHands=[18,19].map(i=>createLimbIK(D.parents,i))
-function ninjaPose(a,world){
-  const clip=clips[a.clip],index=Math.floor(a.pose%clip.n)
+const solveHands=createPosePipeline(D.parents,{limbs:{0:18,1:19}})
+function ninjaPose(a,world,row){
+  const clip=clips[a.clip],index=row-clip.first
   const shot=world.magic.values().next().value
-  if(!shot||!a.hp||(shot.started&&!shot.def.payload.dash))return clip.first+index
+  if(!shot||!a.hp||(shot.started&&!shot.def.payload.dash))return row
   const pose=clip.data.slice(index*392,(index+1)*392)
   castingHands(pose,shot)
   evaluatePose(pose,crankStart)
@@ -11,13 +11,15 @@ function ninjaPose(a,world){
   return crankStart
 }
 function castingHands(pose,shot){
+  const targets=[]
   const f=Math.min(1,shot.age*6),reach=shot.def.payload.dash?Math.min(1,Math.max(0,(shot.age-.21)*3)):0
   for(let j=0;j<2;j++){
     const sign=j?-1:1
     const goal=j?[-.058-.095*reach,1.35-.24*reach,.31+.32*reach]:
       [.058+.28*reach,1.37-.29*reach,.32-.42*reach]
-    solveHands[j](pose,goal,[sign*.86,.84,-.15],{weight:f})
+    targets.push({point:goal,pole:[sign*.86,.84,-.15],weight:f})
   }
+  solveHands.step(pose,0,{targets})
 }
 const dojoSkills=['katon','shadow','spiral','chidori']
 const dojoHints=['火遁  ·  远程爆燃，留下焦土','两道分身夹击，随后化烟','掌中凝聚旋流，突进并击退','雷电突进，麻痹敌人，击水导电']

@@ -12,6 +12,15 @@ function payload(marker){
   return JSON.parse(bytes.toString('utf8',k+marker.length,bytes.indexOf('</script>',k)))
 }
 const {imports}=payload('type="importmap">')
+const installedURLs=new Map(['animation','timeline'].map(key=>[key,new URL(import.meta.resolve('@astra/engine/'+key))]))
+test('清洲实包的动画与通知实现必须来自当前锁包',()=>{
+  for(const key of ['animation','timeline']){
+    const entry='@astra/engine/'+key
+    const installed=readFileSync(installedURLs.get(key),'utf8')
+    const packed=Buffer.from(imports[entry].split('base64,')[1],'base64').toString('utf8')
+    assert.equal(packed.replaceAll('\r\n','\n')===installed.replaceAll('\r\n','\n'),true,entry)
+  }
+})
 const {actors}=payload('id="data">')
 registerHooks({resolve(id,ctx,next){
   return Object.hasOwn(imports,id)?{url:imports[id],shortCircuit:true}:next(id,ctx)

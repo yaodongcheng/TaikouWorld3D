@@ -1,4 +1,4 @@
-# 引火 · Astra 0.19.0 元素试验场
+# 引火 · Astra 0.36.0 元素试验场
 
 个人战斗规则与主游戏共用，见[战斗模块](../../src/combat/README.md)。本目录保留陪练、场景、素材和输入。以前记录中的 duel.js、armory.js、kama.js、locomotion.js 已迁到 src/combat，扩展名改为 .mjs。
 
@@ -166,7 +166,7 @@ npm run check
 python -B verify.py --shots
 ~~~
 
-从 labs/inputs.json 对照 emberfall 的 cast.json 和 mats.json，缺输入时先从已保存的本机来源恢复该试验的输入。build.mjs 复用邻目录的 surface.js、cast.js 源码、三维人物、三组已有地砖及木石材质，通过 ../three.mjs 内嵌独立锁定的 Three.js r188，校验资产哈希、独立安装路径、锁定版本及包完整性。候选单文件无网络依赖，仅供本机研究。源码依赖相邻试验的姿态布局和着色器变量，更新后需重新做浏览器回归。《引火》单独锁定 Astra 0.19.0、three.quarks 和 quarks.core 0.18.0，其他场景继续独立锁包。
+从 labs/inputs.json 对照 emberfall 的 cast.json 和 mats.json，缺输入时先从已保存的本机来源恢复该试验的输入。build.mjs 复用邻目录的 surface.js、cast.js 源码、三维人物、三组已有地砖及木石材质，通过 ../three.mjs 内嵌独立锁定的 Three.js r188，校验资产哈希、独立安装路径、锁定版本及包完整性。候选单文件无网络依赖，仅供本机研究。源码依赖相邻试验的姿态布局和着色器变量，更新后需重新做浏览器回归。《引火》单独锁定 Astra 0.36.0、three.quarks 和 quarks.core 0.18.0，其他场景继续独立锁包。
 
 world.js 按 60 Hz 维护地表、角色和木箱，表格分别描述地表变化、接触、状态变换及反向传播。网格 64 × 40，每格 0.32 米，每步接收至多 1024 个队列事件，延时传播至多 64 跳。scene.js 按批次槽上传状态。play.js 从当前姿态行重建骨骼挂点并复用同一粒子池。Three.js 的 (x,y,z) 对应引擎 (x,−z,y)。
 

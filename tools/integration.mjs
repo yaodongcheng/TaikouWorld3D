@@ -71,7 +71,7 @@ export const characterAPIs={
   wind:['createWindField'],
   cloth:['createCloth','clothGrid'],
   controls:['createViewRig'],
-  animation:['createPoseWriter','createLimbIK','createContactIK','compilePoseLayers','compileAnimationController','compilePoseTransitions','createPoseSampler','createPosePipeline','samplePose','mixPose','rootDelta','animationGraph','animationLOD'],
+  animation:['createPoseWriter','createLimbIK','createContactIK','compilePoseLayers','compileAnimationController','compilePoseTransitions','createPoseSampler','createPosePipeline','samplePoseRows','samplePose','mixPose','rootDelta','animationGraph','animationLOD'],
   focus:['createFocusTracker'],
   timeline:['createTrackCursor'],
   input:['createGamepadReader','createCommandBuffer','radialStick','triggerPressed']

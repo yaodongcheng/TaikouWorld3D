@@ -12,10 +12,9 @@ const forms=[
  {name:'中段',b:2000,power:1,cost:1,speed:1,guard:.72,evade:17},
  {name:'下段',b:4000,power:.73,cost:.75,speed:1.1,guard:1.26,evade:12}
 ]
-const actions={},edges=[]
+const actions={}
 function define(key,kind,frames,events=[],loop=false,fade=.098){
- actions[key]={kind,duration:frames/60,loop,events:events.map(([frame,id])=>({at:frame/60,id}))}
- edges.push({from:'*',to:key,when:x=>x===key,fade})
+ actions[key]={name:key,kind,fade,clip:key,duration:frames/60,loop,events:events.map(([frame,id])=>({at:frame/60,id}))}
 }
 for(const [k,c] of Object.entries(clips)){
  const [p,id]=k.split('/').map(Number),off=id%1000
@@ -33,17 +32,20 @@ for(const [k,c] of Object.entries(clips)){
  else if(id>2000&&off===21)define(k,'stop',Math.min(c.n,17),[[0,'cancel']])
  else define(k,'move',c.n,[],true,.14)
 }
-const graph=animationGraph({initial:'3664/2000',states:actions,edges})
+// An explicit command restarts even the same cut. A null tick only advances.
+const graph=compileAnimationController({body:{initial:'3664/2000',states:Object.values(actions),
+ select:key=>key,restart:'always'}}).single
 const priority={evade:6,heavy:5,light:4,stance:3,weapon:2}
 function enqueue(a,type,value){
  const q=a.queue
  if(q.some((x,age)=>x.type===type&&age<.075))return
  q.push({type,value},type==='evade'?.28:.36)
 }
-const upper=Float32Array.from({length:56},(_,i)=>i<8||i===22||i===23?0:i===8?.55:1)
+const guardLayers=compilePoseLayers(D.parents,{upper:{branches:[8],bones:[[8,.55]]}})()
+const eliteTransition=compilePoseTransitions(D.parents,{body:{whole:true}})
 function fighter(team,w){
  const a={team,w,s:1,hp:260,ki:100,regen:0,queue:createCommandBuffer({capacity:4,compare:(x,y)=>priority[y.type]-priority[x.type]}),yaw:team?0:pi,at:new V(0,0,team?-2.25:2.25),
-  velocity:new V(),push:new V(),dir:new V(),pose:new Float32Array(392),from:new Float32Array(392),
+  velocity:new V(),push:new V(),dir:new V(),pose:new Float32Array(392),transition:eliteTransition(),
   bones:[],blades:[],zones:[],history:[],timer:0,rate:1,root:new V(),last:'',ai:'观察',think:0,
   get arm(){return weapons[this.w]},get form(){return forms[this.s]},get key(){return this.anim.state},
   get kind(){return actions[this.key].kind},get frame(){return this.anim.time*60},
@@ -60,11 +62,11 @@ function fighter(team,w){
   }
  },a.id(2000))
  sample(a.key,0,a.pose)
+ a.transition.step(a.pose,{body:{state:a.anim.instance,weight:1}})
  return a
 }
 function enter(a,key,rate=1){
  a.touched=new Set();a.last=a.key
- a.from.set(a.pose)
  a.active=a.chain=a.cancel=a.safe=a.hit=false
  a.rate=rate;a.timer=0;a.charging=false;a.level=0
  a.anim.step(0,key)
@@ -205,9 +207,10 @@ function pose(a){
  }
  if(a.kind==='guard'&&a.gait){
   sample(a.gait,clock%(clips[a.gait].n/60),guardPose)
-  mixPose(a.pose,guardPose,a.pose,1,upper)
+  guardLayers.step(guardPose,0,{upper:{pose:a.pose}})
+  a.pose.set(guardPose)
  }
- if(a.anim.previous)mixPose(a.pose,a.from,a.pose,a.anim.weight)
+ a.transition.step(a.pose,{body:{state:a.anim.instance,weight:a.anim.weight}})
  evaluatePose(a.pose,a.team)
  const world=new M().makeRotationY(a.yaw).setPosition(a.at)
  const joint=(i,y=0)=>new V(0,y,0).applyMatrix4(bones[i]).applyMatrix4(world)
@@ -223,4 +226,3 @@ function pose(a){
  a.prevZones=a.zones
  a.zones=[[11,.192,'头'],[10,.225,'胸'],[9,.247,'胸'],[8,.24,'腹'],[1,.235,'腰'],[4,.162,'腿'],[5,.162,'腿'],[16,.135,'臂'],[17,.135,'臂']].map(([i,r,n])=>({p:joint(i),r,n}))
 }
-

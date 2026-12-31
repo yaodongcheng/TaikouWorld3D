@@ -84,6 +84,7 @@ for(const b of batches){
     .replace(/}\s*$/,'\n#include <colorspace_fragment>\n}')
 }
 function bodies(w,present=null){
+  const displayRows={}
   for(const b of batches)b.g.instanceCount=0
   if(w.study)crate.visible=false
   for(const source of w.study?[w.study]:w.visitors?[...w.people,...w.visitors]:w.people){
@@ -117,7 +118,8 @@ function bodies(w,present=null){
       }
     }else{
       const clip=clips[a.clip]
-      row=a.ninja?ninjaPose(a,w):clip.first+Math.floor(a.pose%clip.n)
+      row=samplePoseRows(displayRows,clip,a.pose,{loop:true,interpolate:false}).row
+      if(a.ninja)row=ninjaPose(a,w,row)
     }
     const poseFrame=battle?.camp?battle.age:w.frame
     if(battle&&a.renderClip!==a.clip){
@@ -153,7 +155,8 @@ function bodies(w,present=null){
   }
   drawTether(w.study??(present?present(w.player):w.player))
   for(const c of w.study?[]:w.copies){
-    const b=ranks[3],i=b.g.instanceCount,clip=clips[c.clip],row=clip.first+c.pose%clip.n
+    const b=ranks[3],i=b.g.instanceCount,clip=clips[c.clip]
+    const {row}=samplePoseRows(displayRows,clip,c.pose,{loop:true,interpolate:false})
     b.push(c,0,row,row,0)
     b.states.setXYZW(i,0,0,0,0);b.burning.setX(i,0)
   }

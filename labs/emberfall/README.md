@@ -80,7 +80,7 @@ python build.py --verify
 python build.py
 ~~~
 
-- vendor 中的 Astra 0.19.0 通过本地包和 lock 固定，Three.js r188 由本目录 npm 单独锁定，首次安装见[公共依赖说明](../README.md#统一渲染版本)。构建时直接嵌入 HTML。
+- vendor 中的 Astra 0.36.0 通过本地包和 lock 固定，Three.js r188 由本目录 npm 单独锁定，首次安装见[公共依赖说明](../README.md#统一渲染版本)。构建时直接嵌入 HTML。
 - cast.json 从本机 Front 的角色与动作数据选取并压缩，含本地游戏素材，仅供本机研究。对外发布前请核实授权或替换，单文件成品同样包含这些素材。
 - mats.json 沿用 Front 的六套 [Poly Haven CC0 材质](https://polyhaven.com/license)。来源和重建方法见 [Front 技术记录](../front/TECH.md)。original 中为 Front/forge.py 合成的单声道 WAV 子集。
 - 构建使用已准备的数据和 WAV，无需重新提取、联网或安装新的运行时库。测试方法与结果见 [TESTS.md](TESTS.md)。

@@ -3,12 +3,12 @@ import {chargeStep,evadeDirection} from './swordplay.mjs'
 import {sweepBlade,sweepSegment,defenderTravel} from './blade.mjs'
 export {sweepBlade}
 import {crossed,overlapsWindow} from '@astra/engine/timeline'
-import {samplePose as sampleClip,rootDelta} from '@astra/engine/animation'
+import {samplePose,rootDelta} from '@astra/engine/animation'
 import {rotatePlanar} from '@astra/engine/motion'
 import {readyMotion,strikeTiming} from './armory.mjs'
 import {createKamaRig,kamaChain} from './kama.mjs'
 import {Matrix4,Vector3,Quaternion} from 'three'
-import {mixPose,createLimbIK} from '@astra/engine/animation'
+import {compilePoseLayers,compilePoseTransitions,createPosePipeline} from '@astra/engine/animation'
 
 export const duelClips={slash1:2100,slash2:2110,slash3:2120,strong:2300,roll:1090,
     back:2024,left:2026,right:2028,sprint:1020,broken:2063,
@@ -46,9 +46,6 @@ export function sweepChain(old,now,body0,body1,guard=false,hit=null){
   return hit
 }
 const snapshot=()=>({j:Array.from({length:22},V),base:V(),tip:V(),off:{base:V(),tip:V()}})
-function makeRig(){
-  return {current:snapshot(),last:snapshot(),ready:false,pose:new Float32Array(392),from:new Float32Array(392),fade:0}
-}
 export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
   let instance=0
   function strike(mode,clip){
@@ -58,20 +55,21 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
   const rigs=new WeakMap()
   const matrices=Array.from({length:22},()=>new Matrix4()),pos=V(),q=new Quaternion(),world=new Matrix4()
   const samples=new Float32Array(392)
-  const upper=Array.from({length:56},(_,i)=>i>=8&&i!==22&&i!==23?1:0)
-  // Keep the attacker's blade, torso and footwork intact. Only the free arm,
-  // including its weapon socket and fingers, follows the balancing motion.
-  const arms=[12,13].map(root=>parents.map((_,i)=>{
-    while(i>=0&&i!==root)i=parents[i]
-    return Number(i===root)
-  }))
+  const makeTransition=compilePoseTransitions(parents,{body:{whole:true}})
+  const layers=compilePoseLayers(parents,{
+    upper:{branches:[8]},left:{branches:[12]},right:{branches:[13]}
+  })()
+  const limbs=createPosePipeline(parents,{limbs:{left:18,right:19,footL:6,footR:7}})
   const armPose=new Float32Array(392)
-  const solve=[18,19].map(wrist=>createLimbIK(parents,wrist))
-  const ankles=[6,7].map(ankle=>createLimbIK(parents,ankle))
+  const armName=side=>side?'right':'left'
+  function overlay(name,pose){
+    layers.step(samples,0,{[name]:{pose}})
+  }
   const up=new Vector3(0,1,0),bend=V(),tilt=new Quaternion()
   // The two one-handed cuts start on opposite lead feet. Let the trailing
   // ankle push off later, then release both constraints before blade contact.
   function changeLead(state,a,t){
+    const targets={}
     for(let i=0;i<8;i++){
       const k=i*7,m=matrices[i]
       m.compose(pos.fromArray(state.pose,k),q.fromArray(state.pose,k+3).normalize(),one)
@@ -86,13 +84,14 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
       goal.lerp(foot,ease)
       goal.y+=.064*Math.sin(Math.PI*phase)
       pole.setFromMatrixPosition(matrices[4+i])
-      ankles[i](state.pose,goal.toArray(),pole.toArray())
+      targets[i?'footR':'footL']={point:goal.toArray(),pole:pole.toArray()}
     }
+    limbs.step(state.pose,0,{targets})
   }
   const shoulder=V(),outward=V(),forward=V(),goal=V(),pole=V()
   function balanceArm(arm,motion,frame,duration){
-    samplePose(armPose,motion,frame)
-    mixPose(samples,samples,armPose,1,arms[arm])
+    samplePose(armPose,motion.data,motion.n,frame,true,true)
+    overlay(armName(arm),armPose)
     // Follow chest rotation through each cut, keeping the free wrist outside
     // the ribs. The elbow trails the hand instead of seeking the hilt.
     for(let i=0;i<=15;i++){
@@ -110,19 +109,16 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
     goal.y-=.39-.09*wind
     pole.copy(shoulder).addScaledVector(outward,.29).addScaledVector(forward,-.39)
     pole.y-=.48
-    solve[arm](samples,goal.toArray(),pole.toArray())
+    limbs.step(samples,0,{targets:{[armName(arm)]:{point:goal.toArray(),pole:pole.toArray()}}})
     // Let the wrist follow the new forearm, retaining the authored local bend.
     const hand=(18+arm)*7+3
     samples.set(armPose.subarray(hand,hand+4),hand)
   }
   const displacement=new Float64Array(2)
-  function samplePose(dst,clip,frame){
-    sampleClip(dst,clip.data,clip.n,frame,true)
-    // Local authoring packs need unit rotations even at exact integer frames.
-    if(Number.isInteger(frame))mixPose(dst,dst,dst,0)
-  }
   function bake(a){
-    if(!rigs.has(a))rigs.set(a,makeRig())
+    if(!rigs.has(a))rigs.set(a,{current:snapshot(),last:snapshot(),ready:false,
+      pose:new Float32Array(392),transition:makeTransition(),sequence:0,fade:0,
+      get from(){return this.transition.source('body')}})
     const state=rigs.get(a),mode=a.gripMode
     const idle=a.clip==='ready'&&mode==='both'?'idle':a.clip==='ready'&&mode==='dual'?'pairedReady':a.clip
     const grip=a.action?.leftHand?'left':mode
@@ -131,20 +127,22 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
     const finishing=a.kit&&!a.action&&state.clip===a.clip&&state.native===a.kit.pack.get(state.native?.id)
     const native=gait?.motion??(a.kit&&(a.action?.motion??readyMotion(a.kit,a.clip)??(finishing?state.native:null)))
     const cut=native??(a.kit?null:strike(grip,a.clip))
-    samplePose(samples,cut??clips[idle],gait?.frame??a.pose)
+    const bodyClip=cut??clips[idle]
+    samplePose(samples,bodyClip.data,bodyClip.n,gait?.frame??a.pose,true,true)
     if(gait){
       const {motion,frame,profile,layer}=gait
       if(layer){
-        samplePose(armPose,layer,frame*layer.n/motion.n)
-        mixPose(samples,samples,armPose,1,upper)
+        samplePose(armPose,layer.data,layer.n,frame*layer.n/motion.n,true,true)
+        overlay('upper',armPose)
       }
       if(profile.freeArm>=0){
-        samplePose(armPose,profile.common.get(0),frame)
-        mixPose(samples,samples,armPose,1,arms[profile.freeArm])
+        const free=profile.common.get(0)
+        samplePose(armPose,free.data,free.n,frame,true,true)
+        overlay(armName(profile.freeArm),armPose)
       }
       if(profile.sealPose){
-        samplePose(armPose,profile.sealPose,frame)
-        mixPose(samples,samples,armPose,1,arms[profile.seal])
+        samplePose(armPose,profile.sealPose.data,profile.sealPose.n,frame,true,true)
+        overlay(armName(profile.seal),armPose)
       }
     }
     if(!a.kit&&!cut&&mode&&mode!=='both'&&!a.guardPose&&!a.action?.roll&&!a.action?.reaction&&a.hp&&
@@ -160,20 +158,14 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
       const c=(a.kit??gait?.profile)?.pack.get(2061)??clips.guard
       if(!c?.n)throw Error('Missing guard overlay 2061 for '+a.clip)
       const k=392*(Math.floor(a.pose)%c.n)
-      mixPose(samples,samples,c.data.subarray(k,k+392),1,upper)
+      overlay('upper',c.data.subarray(k,k+392))
     }
     if(adjust)adjust(samples,a)
     const attack=a.action?.attack?a.action:null
     if(state.impact||state.clip!==a.clip||state.mode!==mode||state.native!==native||state.profile!==gait?.profile||attack&&state.attack!==attack){
       state.profile=gait?.profile
       state.native=native
-      state.mode=mode;state.clip=a.clip;state.from.set(state.impact??state.pose);state.fade=state.ready?1:0
-      state.impact=null
-      if(gait?.kind==='turn'&&state.ready){
-        // Blend from the previous world orientation in the new facing space.
-        q.fromArray(state.from,3).premultiply(new Quaternion().setFromAxisAngle(new Vector3(0,1,0),state.yaw-a.yaw))
-        q.toArray(state.from,3)
-      }
+      state.mode=mode;state.clip=a.clip;state.sequence++;state.fade=state.ready?1:0
       state.changeLead=attack?.linked&&mode==='single'&&!a.kit&&cut?.fullBody&&!study&&state.ready
       if(state.changeLead){
         const feet=state.feet??=[V(),V()]
@@ -189,13 +181,22 @@ export function createDuel(clips,parents,adjust=null,study=false,tracks=null){
         attack?.linked&&!a.kit?8:5
     }
     state.attack=attack
-    state.yaw=a.yaw
     const blend=state.fade?state.fade/state.duration:0,start=state.fade===1
-    if(state.fade){
-      mixPose(state.pose,state.from,samples,blend)
-      if(state.changeLead&&blend<1)changeLead(state,a,blend)
-      if(++state.fade>state.duration)state.fade=0
-    }else state.pose.set(samples)
+    state.pose.set(samples)
+    // A hit may have changed the displayed pose since the last bake. Rebase
+    // turns once on capture. Keep the corrected support foot for interruptions.
+    state.transition.step(state.pose,{body:{state:state.sequence,weight:state.fade?blend:1,
+      normalizeEnd:!!state.fade,capture(source){
+        if(state.impact)source.set(state.impact)
+        if(gait?.kind==='turn'){
+          q.fromArray(source,3).premultiply(new Quaternion().setFromAxisAngle(new Vector3(0,1,0),state.yaw-a.yaw))
+          q.toArray(source,3)
+        }
+      }}},()=>{
+      if(state.fade&&state.changeLead&&blend<1)changeLead(state,a,blend)
+    })
+    state.impact=null;state.yaw=a.yaw
+    if(state.fade&&++state.fade>state.duration)state.fade=0
     if(a.kit?.key==='kama'){
       const rig=a.kamaRig??=createKamaRig(parents,a.kit.pack)
       const motion=guarding?a.kit.pack.get(2061):gait?.layer??native

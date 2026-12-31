@@ -1,6 +1,6 @@
 // The original ten-person elemental mode uses a graph and multi-target windows.
 // Never use it as a fallback for a missing weapon rig.
-import {animationGraph} from '@astra/engine/animation'
+import {compileAnimationController} from '@astra/engine/animation'
 import {distance,bearing,wrap,towards,advance,pose} from './spatial.mjs'
 const states={},define=(key,frames,markers=[])=>{
   states[key]={duration:frames/60,events:markers.map(([i,id])=>({at:i/60,id}))}
@@ -11,7 +11,8 @@ for(const [name,on,off,chain,out] of [['slash1',13,28,30,46],['slash2',14,29,31,
 define('roll',50,[[2,'safe'],[22,'unsafe'],[33,'chain']])
 define('hurt',19);define('parry',14);define('broken',45);define('fallBack',145)
 define('enemyCut',81,[[22,'swing'],[33,'open'],[45,'close']])
-const timeline=animationGraph({initial:'hurt',states})
+const timeline=compileAnimationController({body:{initial:'hurt',
+  states:Object.entries(states).map(([name,rule])=>({name,...rule,loop:false}))}}).single
 
 export function createElementCombat({p,dt,arts,duel,emit,line,live,broken,kill,scored,
                                      freeze,defense,spend,escape,interrupt}){

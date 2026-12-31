@@ -3,9 +3,24 @@ const ranks=geos.map(g=>batch(g,false,true)),arms=[0,1,2].map(kind=>batch(weapon
 const troops=[],guards=[],reserve=[],lanes=[],arrows=[],contacts=[],nocked=[]
 const battle={started:false,volleys:0,released:0,landed:0,arrowHits:0,blocks:0,blows:0,shocked:0,down:0,retired:0,relief:0}
 let nextVolley=0,nextClash=0,nextStep=0,nextSwing=0
+// Game deadlines stay on world time. Only the animation clock follows snow cadence.
+const companyRows={}
+const troopMotion=compileAnimationController({body:{
+ initial:'loop/ready',select:key=>key,restart:'always',
+ states:Object.entries(clips).flatMap(([clip,c])=>['loop','once'].map(mode=>({
+  name:mode+'/'+clip,clip,duration:c.n/60,loop:mode==='loop',fade:.135
+ })))
+}}).single
+function syncMotion(a){
+ const age=Math.max(0,time-a.since)
+ a.anim.step(Math.max(0,age-a.sampleAge))
+ a.sampleAge=age
+}
 function post(x,z,team,clip,hand=0,role='line'){
- const a={id:troops.length,x,z,team,role,hand,clip,hp:3,yaw:team?0:pi,
+ const a={id:troops.length,x,z,team,role,hand,anim:troopMotion(null,'loop/'+clip),sampleAge:0,
+  get clip(){return this.anim.state.slice(5)},hp:3,yaw:team?0:pi,
   since:-between(0,1.1),until:0,due:Infinity,next:0,speed:0,last:null,lod:undefined}
+ syncMotion(a)
  troops.push(a);return a
 }
 for(const side of [-1,1])post(side*station,3.031,0,'ready',-1,'winch')
@@ -33,14 +48,15 @@ for(const x of [-30,-28,-20.6,-18.3,-15.9,-13.4,-11,-8.5,-6.2,-3.8,-1.5,.91,3.2,
  guards.push(a)
 }
 function frameFor(a){
- const c=clips[a.clip],f=(time-a.since)*60
- if(a.clip==='bow'&&!a.drawing)return 0
- return a.until||!a.hp?clamp(f,0,c.n-1):f%c.n
+ return a.clip==='bow'&&!a.drawing?0:a.anim.time*60
 }
 function play(a,name,duration=0){
  if(!duration&&a.clip===name&&!a.until)return
- a.last=strideRow(a,clips[a.clip])+Math.floor(frameFor(a))
- a.clip=name;a.since=time;a.lastContact=-1;a.until=duration?time+duration:0;a.due=Infinity
+ syncMotion(a)
+ const old=clips[a.clip]
+ a.last=samplePoseRows(companyRows,{first:strideRow(a,old),n:old.n},frameFor(a),{loop:!a.until}).row
+ a.anim.step(0,(duration?'once/':'loop/')+name)
+ a.sampleAge=0;a.since=time;a.lastContact=-1;a.until=duration?time+duration:0;a.due=Infinity
 }
 function startAssault(){
  if(battle.started)return
@@ -211,13 +227,14 @@ function company(){
   const k=animationLOD(1/Math.max(1,d),[.108,.042],a.lod,.08)
   a.lod=k
   if(a.role==='winch'){
-   const f=winchTurns*crankFrames%crankFrames
-   ranks[k].push(a,y,crankStart+Math.floor(f),crankStart+(Math.floor(f)+1)%crankFrames,f%1)
+   const sample=samplePoseRows(companyRows,{first:crankStart,n:crankFrames},winchTurns*crankFrames,{loop:true})
+   ranks[k].push(a,y,sample.row,sample.next,sample.weight)
    continue
   }
-  const clip=clips[a.clip],f=frameFor(a),offset=strideRow(a,clip),first=offset+Math.floor(f)
-  let next=offset+(a.until?Math.min(clip.n-1,Math.floor(f)+1):(Math.floor(f)+1)%clip.n),w=f%1
-  if(a.last!==null&&time-a.since<.135){next=a.last;w=1-smooth(0,.135,time-a.since)}
+  const clip=clips[a.clip]
+  const {row:first,next,weight:w}=samplePoseRows(companyRows,
+    {first:strideRow(a,clip),n:clip.n},frameFor(a),{loop:!a.until,
+      previous:a.anim.previous?a.last:null,weight:smooth(0,1,a.anim.weight)})
   ranks[k].push(a,y,first,next,w)
   if(a.hp||time-a.since<.39){
    arms[a.hand].push(a,y,first,next,w)

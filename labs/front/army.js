@@ -1,6 +1,6 @@
 // Private scope for the 30 Hz army. Shared renderer, pose math and lighting.
 function createArmy(scene){
-const clips=D.army
+const clips=D.army,armySampler=createPoseSampler(clips,D.parents.length),displayRows={}
 const stream=createRandom(11),rand=stream.next
 const between=(a,b)=>a+(b-a)*rand()
 const sunDir=keyDirection
@@ -20,12 +20,10 @@ function snapshotBody(){
  return {j:Array.from({length:20},()=>new V()),base:new V(),tip:new V()}
 }
 function sampleBody(a,out,rewind=0){
- const c=clips[a.clip],t=Math.max(0,a.anim.time-rewind)
- samplePose(localPose,c.data,c.n,t*60)
+ armySampler.sample(localPose,a.clip,{time:Math.max(0,a.anim.time-rewind)})
  const prev=a.anim.previous
  if(prev){
-  const old=clips[leaf(prev.state)]
-  samplePose(blendPose,old.data,old.n,prev.time*60)
+  armySampler.sample(blendPose,leaf(prev.state),{time:prev.time})
   mixPose(localPose,blendPose,localPose,a.anim.weight)
  }
  writer.write(scratch,0,localPose)
@@ -758,13 +756,15 @@ const clamp=(v,l,h)=>Math.max(l,Math.min(h,v))
 const hitFrames={volley:3,light:20,chain:18,heavy:27,flip:17,bow:62,cut:28,stab:36}
 const falls=['fallBack','fallForward','fallSide']
 const leaf=s=>s.split('/').pop(),path=k=>(falls.includes(k)?'down/':hitFrames[k]?'act/':['hurt','parry'].includes(k)?'react/':'move/')+k
-const states={},edges=[]
-for(const [key,c] of Object.entries(clips)){
+const states=Object.entries(clips).map(([key,c])=>{
  const name=path(key),hit=hitFrames[key]
- states[name]={duration:c.n/60,loop:name.startsWith('move'),events:hit?[{at:hit/60,key}]:[]}
- edges.push({from:'*',to:name,when:(a,p)=>a.want===key&&(p.state!==name||p.ended),priority:key==='hurt'?3:1,fade:key==='hurt'?.055:.12})
-}
-const spawnAnim=animationGraph({initial:'move/idle',states,edges})
+ return {name,clip:key,duration:c.n/60,loop:name.startsWith('move'),events:hit?[{at:hit/60,key}]:[],
+   fade:key==='hurt'?.055:.12}
+})
+// A repeated order can only open a fresh damage window after the last one ended.
+const orders=new Map(states.map(s=>[s.clip,s.name]))
+const spawnAnim=compileAnimationController({body:{initial:'move/idle',states,
+ select:a=>orders.get(a.want),restart:'ended'}}).single
 let roster=[],time=0,mode=0,gateHP=1000,events=[],shots=[],dust=[],manual=false,command='',tick=0,paused=false,rate=1,stats=[],shake=0,freeze=0,result='',log=[],sides=[],counts=[]
 const names={fallBack:'倒地',fallSide:'倒地',fallForward:'倒地',light:'中段斩',chain:'连斩',heavy:'上段斩',flip:'燕返',hurt:'踉跄',parry:'弹刀',guard:'格挡',run:'疾跑',idle:'中段架势',back:'后撤',walk:'进步',charge:'持枪冲锋',cut:'挥刀',stab:'突刺',bow:'射箭',ready:'持刀',pike:'持枪'}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -1005,8 +1005,8 @@ function draw(focus){const radius=5;moveWorks()
   if(mount){
    const mov=a.speed>0
    const base=dead?38:mov?24:0,period=dead?58:mov?14:24
-   const t=dead?Math.min(age*30,57):(a.phase*3.8+time*(mov?29:15))%period
-   const i=base+Math.floor(t),j=base+(Math.floor(t)+1)%period,f=t%1
+   const t=dead?age*30:a.phase*3.8+time*(mov?29:15)
+   const {row:i,next:j,weight:f}=samplePoseRows(displayRows,{first:base,n:period},t,{loop:!dead})
    stable.push(a,0,horseStart+i,horseStart+j,f)
    const height=D.horse.height[i]*(1-f)+D.horse.height[j]*f
    const release=dead?Math.min(1,age/.85):0
@@ -1035,14 +1035,10 @@ function draw(focus){const radius=5;moveWorks()
    let level=animationLOD(pixels,limits,a.lod,.058)
    if(!level&&stats[0]>=10)level=1
    a.lod=level;stats[level]++
-   const c=clips[a.clip],t=Math.min(c.n-1,a.anim.time*60)
-   const idx=level===troops.length-1&&!a.anim.ended?Math.floor(t/4)*4:Math.floor(t)
-   let row=c.first+idx,next=Math.min(row+1,c.first+c.n-1),w=level>=2?0:t%1
-   const prev=a.anim.previous
-   if(prev&&level<3){
-    const old=clips[leaf(prev.state)]
-    next=old.first+Math.min(old.n-1,Math.floor(prev.time*60));w=1-a.anim.weight
-   }
+   const prev=level<3&&a.anim.previous
+   const previous=prev?samplePoseRows(displayRows,clips[leaf(prev.state)],prev.time*60).row:null
+   const {row,next,weight:w}=samplePoseRows(displayRows,clips[a.clip],a.anim.time*60,{
+    stride:level===troops.length-1&&!a.anim.ended?4:1,interpolate:level<2,previous,weight:a.anim.weight})
    const group=a.id%3===1?variant[level]:troops[level]
    group.push(model,y,row,next,w,mount&&(!dead||age<.4))
    if((!dead||age<.46)&&a.phaseName!=='climb')weapons[mount?1:role].push(model,y,row,next,w)
@@ -1155,4 +1151,3 @@ return {
  get climbed(){return battleStats.ladder+battleStats.tower}
 }
 }
-

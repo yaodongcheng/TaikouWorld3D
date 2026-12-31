@@ -8,6 +8,24 @@ import {auditDevices} from '../tools/audit-input.mjs'
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8')
 const cli=(...args)=>execFileSync(process.execPath,['tools/project.mjs',...args],{encoding:'utf8'})
+test('主工程与三个实验场独立锁定同一个离线 Astra 动画包',async()=>{
+  const {createHash}=await import('node:crypto')
+  const version=JSON.parse(read('package-lock.json')).packages['node_modules/@astra/engine'].version
+  const archive='vendor/astra-engine-'+version+'.tgz'
+  const digest=dir=>'sha512-'+createHash('sha512').update(readFileSync(new URL('../'+dir+archive,import.meta.url))).digest('base64')
+  const reference=digest('')
+  for(const dir of ['','labs/elements/','labs/front/','labs/emberfall/']){
+    const pkg=JSON.parse(read(dir+'package.json')),lock=JSON.parse(read(dir+'package-lock.json')).packages
+    const id='@astra/engine',dep=lock['node_modules/'+id]
+    assert.equal(pkg.dependencies[id],'file:'+archive,dir)
+    assert.equal(lock[''].dependencies[id],pkg.dependencies[id],dir)
+    assert.equal(dep.version,version,dir)
+    assert.equal(dep.resolved,pkg.dependencies[id],dir)
+    assert.equal(dep.integrity,reference,dir)
+    assert.equal(digest(dir),reference,dir)
+  }
+})
+
 const ledger=read('docs/COMBAT-AUDIT.md')
 const rows=combatRows(ledger)
 test('从源文件发现未手工列出的跨模块接口，变更反查其余调用方',()=>{

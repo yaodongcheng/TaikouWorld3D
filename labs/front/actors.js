@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {animationGraph,animationLOD,deformationThresholds,mixPose,createPoseWriter,samplePose,rootDelta} from 'ANIM_URL'
+import {compileAnimationController,compilePoseLayers,compilePoseTransitions,animationLOD,deformationThresholds,mixPose,createPoseWriter,createPoseSampler,samplePoseRows,rootDelta} from 'ANIM_URL'
 const D=ASSETS_JSON
 const $=id=>document.getElementById(id), V=T.Vector3, M=T.Matrix4, pi=Math.PI
 const renderer=new T.WebGLRenderer({antialias:true,canvas:$('world'),powerPreference:'high-performance'})
@@ -16,9 +16,9 @@ function evaluatePose(data,row,offset=0){
 const tex=(data,n)=>poseTexture(T,data,n)
 const duo=new Float32Array(2*58*16),duoTex=tex(duo,2),dataTarget=duo
 for(const c of Object.values(clips))c.data=dec(c.data)
+const eliteSampler=createPoseSampler(clips,D.parents.length)
 function sample(name,t,out){
- const c=clips[name]
- samplePose(out,c.data,c.n,t*60)
+ eliteSampler.sample(out,name,{time:t})
 }
 const vertexShader=`
 attribute vec4 joints,weights,body,motion;

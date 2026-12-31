@@ -39,6 +39,8 @@ function inspect(file,field=false){
       throw Error('道馆或十人战策略未接入')
   }
   const view=key=>normalize(Buffer.from(map[key].split('base64,')[1],'base64').toString('utf8'))
+  if(view('@astra/engine/animation')!==normalize(read('node_modules/@astra/engine/src/animation.js').toString()))
+    throw Error(file+' 未嵌入主工程锁定的动画模块')
   const shared=name=>normalize(read('src/web/shared/'+name+'.js').toString('utf8'))
   if(view('@shared/character-render')!==normalize(read('src/web/shared/character-render.mjs').toString('utf8')))
     throw Error(file+' 角色绘制模块过期')
@@ -115,12 +117,14 @@ function inspect(file,field=false){
 if(process.argv.includes('--labs')){
   for(const [lab,files,modules] of [
     ['front',['army','combat','pad','rules','actors'],['exchange','weapon-mesh','spatial','blade']],
-    ['emberfall',['company','cast'],['exchange','weapon-mesh']]
+    ['emberfall',['company','cast','footsteps','winch','fires'],['exchange','weapon-mesh']]
   ]){
     const file='labs/'+lab+'/candidate/index.html',html=read(file)
     const bindings=section(html,'<script type="importmap"').imports
     if(!bindings['@astra/engine/animation']?.endsWith(read('labs/'+lab+'/node_modules/@astra/engine/src/animation.js').toString('base64')))
       throw Error(file+' 动画运行时不一致')
+    if(!read('labs/'+lab+'/node_modules/@astra/engine/src/animation.js').equals(read('node_modules/@astra/engine/src/animation.js')))
+      throw Error(file+' 实验场与主工程的动画模块不同')
     const shared=bindings['@shared/character-render']
     if(!shared?.endsWith(read('src/web/shared/character-render.mjs').toString('base64'))||!html.includes("from '@shared/character-render'"))
       throw Error(file+' 角色绘制模块过期')

@@ -2,13 +2,21 @@
 
 ### 新会话从这里开始
 
-**Astra 0.35.0 通用动画控制器**　[清洲试玩](.local/anim35-final/life.html) · [实机状态图与音轨](.local/anim35-final/animation.html) · [连续实录](.local/anim35-final/sunrise.mp4) · [迁移边界和复验](design/SUNRISE-01.md#astra-通用动画控制器)。主工程已锁包。清洲分开处理腿、骨盆与上身过渡，取消举弓保留弓身方向。下一步核对连击接疾跑的脚底滑移。未发布。
+**Astra 0.36.0 四入口动画统一**　[模块归属和复验](ARCHITECTURE.md#四个工程入口的动画归属) · [清洲实机](.local/unify-take/life.html) · [实录](.local/unify-take/sunrise.mp4) · [状态图](.local/unify-take/animation.html) · [烬关迁移前](.local/unify-sync/before90.jpg) · [迁移后](.local/unify-sync/after90.jpg)。四份离线包及安装的动画源码摘要一致。引擎 307 项，京之町 54 项，工作区核心 143 项、道馆 92 项、清洲与战斗联合 62 项通过。阵前 72 组固定输入共 15,120 步轨迹摘要一致。尾张 16 次接触比对与换人、恢复通过。
+
+烬关实跑按键时刻有差异，故从两版同一初始时刻推进 320 次，每 100 毫秒采样。第 39、137、233 次采样前输入发射，后两次先调整方位。两版位置、步态、器械阶段和战果逐次一样，各发射并落地 86 箭，命中 36 次。见[旧记录](.local/unify-sync/before.json)和[新记录](.local/unify-sync/after.json)。盲审四组截图中三组文件一致，另一组有远景旗杆附近微差。道馆初测发现受击过渡旧接口取不到来源，现直接读引擎缓存，保留原断言。
+
+清洲第一次实录完成断言后浏览器退出超时，另一次实录未接上第三刀。保留失败记录并单独重跑，未放宽连招输入窗口。音频事件与混音器统计见本机音轨记录（播放 285 次，丢弃 22 次），听感未签收。
+
+本轮未发布。整体战斗审计在本机工作区仍有 12/21 项未关闭，C01、C02、C07 至 C10 旧凭证需复验。下一步按 C12、C17 核对脚底滑移、持物姿势与刀轨，不以锁包一致替代玩家验收。前一版的录制和问题记录保留在下方。
+
+**历史记录 · Astra 0.35.0 通用动画控制器**　[清洲试玩](.local/anim35-final/life.html) · [实机状态图与音轨](.local/anim35-final/animation.html) · [连续实录](.local/anim35-final/sunrise.mp4) · [迁移边界和复验](design/SUNRISE-01.md#astra-通用动画控制器)。当时主工程已锁包。清洲分开处理腿、骨盆与上身过渡，取消举弓保留弓身方向。下一步核对连击接疾跑的脚底滑移。未发布。
 
 - [ ] [Astra] 京之町 `tools/kyoto-living/motion.js` 的脚底滑移和离地高度在移植前后均有 20 组未达标。下次调整步幅或地面接触前，用 `node tools/kyoto-living/motion-quality.cjs` 逐身高、频率和步态重验，并复查清洲收势。
 
 **通用骨骼分层与接触 IK**　此前主工程锁定 Astra 0.34.1，清洲、尾张共用收势分层，清洲接入左右手、头颈注视、握刀和世界目标。见[接口、盲审与复验](design/SUNRISE-01.md#骨骼分层与接触)、[连续实录](.local/ik341-contact/contact.mp4)。手部世界目标经开发入口指定。角色库索引变更后已对照两个 CSV 复核 248 条记录的身份与预览路径、2,568 项文件索引及 764 个历史人物文件内容。并行角色适配保留，未发布。
 
-- [ ] [Astra] labs/elements、front、emberfall 保留独立 0.19.0 锁包。它们当前只沿用原有采样、双骨求解或人群烘焙。迁移分层或动态接触前逐包验证手脚挂点、姿势纹理、LOD、碰撞和帧耗，禁止用清洲测试代签。
+- [x] [Astra] labs/elements、front、emberfall 已从 0.19.0 迁到与主工程一致的 0.36.0，逐包核对道馆手脚与受击、阵前升降档和烬关握持及脚底。后续变更同步复测。
 
 **动作音轨**　[本机试玩](.local/control-r6/life.html) · [有声实录](.local/sound-r3/sunrise.mp4) · [逐人检查](.local/sound-r3/animation.html) · [接入与复验](design/SUNRISE-01.md#角色动作音轨)。清洲主角、居民和尾张个人战使用同一动作音轨。无候选保持空，真实命中和格挡由战斗结算。复用锁包 Astra 的 compileTrack 与空间混音，映射与音量留在项目。C03 仍为部分，后续核对听感和授权。未发布。
 

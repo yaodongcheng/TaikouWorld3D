@@ -212,8 +212,11 @@ function injected(file,name,owner,files,source){
   }
   if(file==='src/web/kiyosu/play.js')return supplied('src/web/kiyosu/street.js')&&
     source('tools/kiyosu_preview.py').includes("'street.js','collision.js','trees.js',*town,'play.js'")
-  if(file==='labs/elements/ninja.js')return supplied('labs/emberfall/cast.js')&&
-    source('labs/elements/build.mjs').includes("source('../emberfall/cast.js')")
+  if(file==='labs/elements/ninja.js'||file==='labs/elements/scene.js'){
+    const build=source('labs/elements/build.mjs')
+    return supplied('labs/emberfall/cast.js')&&build.includes("source('../emberfall/cast.js')")&&
+      build.includes("source('"+posix.basename(file)+"')")&&build.includes(",cast,")&&build.includes(",scene,source('ninja.js')")
+  }
   if(!['labs/front','labs/emberfall'].includes(dir))return false
   const build=source(dir+'/build.py').replace(/^\s*#.*$/gm,'')
   const parts=build.match(/^files='([^']+)'/m)?.[1].split(' ')||[]

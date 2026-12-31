@@ -1,6 +1,6 @@
 // Walkable surface remains the bare ground. Only the swing ankle gets extra lift.
 // Bake once into the shared pose texture, including both shadow and colour passes.
-const legIK=[6,7].map(i=>createLimbIK(D.parents,i))
+const legIK=createPosePipeline(D.parents,{limbs:{0:6,1:7}})
 let maxLift=0,plantError=0
 for(const clip of [clips.run,clips.charge]){
  clip.feet=[]
@@ -10,7 +10,7 @@ for(const clip of [clips.run,clips.charge]){
   const feet=[bonePosition(6),bonePosition(7)], knees=[bonePosition(4),bonePosition(5)]
   clip.feet.push(feet)
   for(let level=1;level<=strideLevels;level++){
-   const pose=source.slice(),power=level/strideLevels
+   const pose=source.slice(),power=level/strideLevels,targets={}
    for(let i=0;i<2;i++){
     const foot=feet[i],swing=smooth(.123,.31,foot.y)
     if(!swing)continue
@@ -18,8 +18,9 @@ for(const clip of [clips.run,clips.charge]){
     goal.y+=power*swing*clamp(.675-foot.y,0,.292)
     goal.z+=power*swing*.105
     const pole=knees[i].clone().add(xyz(i?-.032:.032,0,.34))
-    legIK[i](pose,goal.toArray(),pole.toArray())
+    targets[i]={point:goal.toArray(),pole:pole.toArray()}
    }
+   legIK.step(pose,0,{targets})
    evaluatePose(pose,clip.highStep+(level-1)*clip.n+f)
    for(let i=0;i<2;i++){
     const offset=bonePosition(6+i).sub(feet[i])
