@@ -90,6 +90,13 @@ test('缺登记、断链、旧设计冒充接入和错报阶段均被拒绝',()=
   reject(r=>r.orders.阶段.玩家='已核',/缺目标凭证/)
   reject(r=>r.gate.阶段.发行='已发',/缺目标凭证/)
 })
+test('尾张旧启动台限历史回归，不能移除登记或恢复为玩家入口',()=>{
+  const id='owari-launch'
+  reject((_,d)=>{d.能力=d.能力.filter(r=>r.id!==id)},/缺能力 owari-launch/)
+  for(const change of [{设计:'试验'},{接入:'部分'},{发行:'阻塞'}])
+    reject(r=>Object.assign(r[id].阶段,change),/owari-launch 废弃冲突/)
+  assert.match(cli('find','直进战场'),/owari-launch/)
+})
 test('专项不得删行或冒用他处的验证',()=>{
   assert.throws(()=>combatRows(ledger.replace(/^\| C01 .*$/m,'')),/专项缺行/)
   const missing=ledger.replace(/^\| C01 \| [^|]+ \|/m,'| C01 | 已核 |').replace(/^- 复核 C01 .*$/gm,'')

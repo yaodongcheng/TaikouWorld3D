@@ -2,13 +2,15 @@
 
 **目标是任意时代、任意主君、任意角色都能代入。** 两场战役和八条人物经历用来检验这个目标。详见[换人和换时代的对照](docs/design/PLAYER-EXPERIENCE.md#任意人物怎样代入)。
 
-**[最高开发纲领](docs/design/README.md#最高开发纲领)　先画出玩家经历，再写代码。** [两场事件的分段体验图](docs/design/PLAYER-EXPERIENCE.md) · [开发顺序与逐段验收](docs/design/CORE-IMPLEMENTATION-PLAN.md#从体验图到实玩)
+**[最高开发纲领](docs/design/README.md#最高开发纲领)　先明确一段经历，再用实机验证。** [两场事件的八条人物路线](docs/design/EVENTS-01.md) · [38 张 UI 原图与人物操作](docs/design/atlas/EVENTS-01-UI.md) · [两场事件的分段体验图](docs/design/PLAYER-EXPERIENCE.md) · [开发顺序与逐段验收](docs/design/CORE-IMPLEMENTATION-PLAN.md#从体验图到实玩)
 
 **新会话先读 [玩家视角与玩法验收](docs/design/README.md#玩家视角与玩法验收)**。玩家对当前尾张试玩的概括是「和士兵对话，进去打三个杂兵，然后就没了」。两场事件的完整体验均未通过验收。[当前进度](docs/PROGRESS.md)分开记录玩家经历和后台实现。
 
 **[当前进度](docs/PROGRESS.md) · [新会话入口](AGENTS.md) · [能力登记](docs/registry.json)**　先运行 `npm run project`，用 `npm run project -- plan` 查[原型与交互整合顺序](docs/ARCHITECTURE.md#技术原型与交互整合顺序)，用 `npm run project -- impact` 查改动影响。`node tools/project.mjs find 军令` 或 `node tools/project.mjs find C01` 查实际调用、素材、证据和关闭条件。登记检查随 `npm run test:core` 执行。现有成品可用 `npm run audit:orders` 核对普通玩家召回路径。
 
-**[尾张一日 · 第一阶段本机原型](docs/design/OWARI-OPENING.md)**　`npm run build -- --owari` 后双击 `dist/太阁世界.html`，选「亲自出阵」扮演信长，也可在沙盘接管信长或义元。沙盘 F8 展开同局调试。地址末尾加 `?owari=1&inspect=1&auto=1` 可无人推演。`node tools/owari-review.mjs` 生成交锋和召回在途存档。当前锁包见 `npm run project`。核查旧成品时不要重建。
+**[玩家开局](docs/design/PLAYER-EXPERIENCE.md#从开卷到接手人物)**　从桌上书封选择剧本，读章介绍，选择人物，核对详情后直接开始。有可读进度时另可续玩或载入。
+
+**[已废弃的启动台](docs/design/README.md#已废弃方案)**　尾张一日地图直进战场及事件簿直选只用于[原型技术回归](docs/design/OWARI-OPENING.md)。现存开发预览可能仍出现该页，禁止拿它演示玩家开局。局内接战、人物所知、战报、场景与名册回写仍按[实施计划](docs/design/CORE-IMPLEMENTATION-PLAN.md)单独核查。
 
 [工程结构和现有例外](docs/ARCHITECTURE.md) · **[个人战斗模块](src/combat/README.md)**　[尾张个人战斗未通过接入验收](docs/COMBAT-AUDIT.md)，移动格挡异常已修复，攻防反馈仍待核验。`npm run test:combat` 检查既有用例，`node tools/audit-combat.mjs` 复核目标包与未关闭项。
 

@@ -19,10 +19,11 @@ const guide='docs/MANAGEMENT-HANDOFF.md'
 const registry='docs/registry.json'
 const axes={设计:'定稿 试验 废弃 提案',源码:'有 无',接入:'部分 专项 历史 待核 未接 已核',
   资源:'待核 样本 专项 缺失 已核',实机:'待核 历史 样本 专项 失败 已核',玩家:'未验 局部 未过 已核',发行:'未发 阻塞 已发'}
-const required=words('clock history corps orders intel frontline owari-field owari-siege save travel march land dojo feedback combat field interaction book street kit study dispatch cloth elemental army breach siege atlas gate')
+const retired=words('dispatch cloth owari-launch')
+const required=[...words('clock history corps orders intel frontline owari-field owari-siege save travel march land dojo feedback combat field interaction book street kit study elemental army breach siege atlas gate'),...retired]
 const labs=readdirSync(resolve(root,'labs')).map(n=>'labs/'+n).filter(d=>existsSync(resolve(root,d+'/package.json')))
 const docs=['AGENTS.md','README.md',progress,guide,ledger,baseline,'docs/ARCHITECTURE.md','src/combat/README.md',
-  ...words('README SIMULATION LIVING-HISTORY HISTORY-PLAN BATTLE-RULES BATTLE-EVIDENCE TWO-BATTLES OWARI-OPENING OWARI-SIMULATION OWARI-HANDOFF').map(n=>'docs/design/'+n+'.md')]
+  ...words('README SIMULATION LIVING-HISTORY HISTORY-PLAN BATTLE-RULES BATTLE-EVIDENCE TWO-BATTLES EVENTS-01 atlas/EVENTS-01-UI PLAYER-EXPERIENCE OWARI-OPENING OWARI-SIMULATION OWARI-HANDOFF').map(n=>'docs/design/'+n+'.md')]
 function link(ref,from=''){
   assert.ok(has(ref),'空路径 '+from)
   const [target,anchor]=ref.split('#')
@@ -124,7 +125,7 @@ export function checkCatalog(data,rows){
     if(s.接入==='已核')assert.ok(s.源码==='有'&&s.设计==='定稿',id+' 接入无依据')
     if(id==='interaction'&&s.接入==='已核')assert.ok(auditDevices().every(r=>r.pass),'双设备确认存在差异，复核 C16')
     if(s.源码==='无')assert.ok(['未接','待核'].includes(s.接入),id+' 无源码')
-    if(s.设计==='废弃'||['cloth','dispatch'].includes(id))assert.ok(s.设计==='废弃'&&s.接入==='历史'&&s.发行==='未发',id+' 废弃冲突')
+    if(s.设计==='废弃'||retired.includes(id))assert.ok(s.设计==='废弃'&&s.接入==='历史'&&s.发行==='未发',id+' 废弃冲突')
     if(['已核','样本'].includes(s.实机))assert.ok(s.源码==='有'&&['已核','部分'].includes(s.接入)&&['已核','样本'].includes(s.资源),id+' 实机证据冲突')
     if(s.玩家==='已核')assert.equal(s.实机,'已核',id+' 缺实机证据')
     if(s.发行==='已发'){
