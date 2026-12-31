@@ -68,7 +68,7 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
     if(events.length>24)events.shift()
   },audio)
   const skins={}
-  await Promise.all(['hero','oda','foot','0840','0810','0868',...Object.keys(pack.people)].map(async id=>{
+  await Promise.all(['hero','oda','foot','0840','0810','0868','0806',...Object.keys(pack.people)].map(async id=>{
     const source=id==='hero'?traveller:pack.people[id]??pack[id]
     skins[id]=await model(source,texture)
   }))

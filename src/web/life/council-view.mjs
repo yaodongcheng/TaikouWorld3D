@@ -144,3 +144,55 @@ export function decreeSheet(parent, view, make, send) {
   const ok = button('button', tools, 'paper-button primary', '回到席上')
   ok.onclick = () => send('ok')
 }
+
+export function amountPaper(parent, view, make, send) {
+  const layer = make('div', parent, 'paper-layer amount-layer')
+  const paper = make('section', layer, 'paper-view amount-paper')
+  paper.setAttribute('role', 'dialog')
+  paper.setAttribute('aria-modal', 'true')
+  paper.setAttribute('aria-label', view.title)
+  const title = make('h2', paper, 'amount-title', view.title)
+  const icon = make('i', title, 'paper-icon')
+  icon.setAttribute('aria-hidden', 'true')
+  title.prepend(icon)
+  make('p', paper, 'amount-hint', view.hint)
+  make('p', paper, 'amount-prompt', view.prompt)
+  const row = make('div', paper, 'amount-row')
+  const low = button('button', row, 'paper-button amount-quick', '最小')
+  const box = make('label', row, 'amount-box')
+  const input = document.createElement('input')
+  input.type = 'number'
+  input.id = 'amountInput'
+  input.min = String(view.min)
+  input.max = String(view.max)
+  input.step = '1'
+  input.value = String(view.value)
+  input.inputMode = 'numeric'
+  input.setAttribute('aria-label', view.prompt)
+  box.append(input)
+  make('span', box, 'amount-unit', view.unit)
+  const high = button('button', row, 'paper-button amount-quick', '最大')
+  const total = make('p', paper, 'amount-total')
+  const update = () => {
+    const value = Number(input.value) || 0
+    total.textContent = view.kind === 'sale'
+      ? `${value}千石 → ${value * Math.max(1, Math.round((view.amount || 0) / Math.max(1, view.value)))}贯　｜　兵粮 ${view.rice} 石　｜　私财 ${view.money} 贯`
+      : `缴纳 ${value} 贯　｜　私财 ${view.money} 贯 → ${Math.max(0, view.money - value)} 贯`
+  }
+  input.oninput = update
+  update()
+  low.onclick = () => { input.value = String(view.min); update(); input.focus() }
+  high.onclick = () => { input.value = String(view.max); update(); input.focus() }
+  if (view.error) make('p', paper, 'amount-error', view.error)
+  const actions = make('footer', paper, 'amount-actions')
+  const back = button('button', actions, 'paper-button', '返回')
+  back.onclick = () => send('back')
+  const ok = button('button', actions, 'paper-button primary', '决定')
+  ok.onclick = () => send('amount', Number(input.value))
+  input.onkeydown = event => {
+    if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); ok.click() }
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); back.click() }
+  }
+  input.focus()
+  input.select()
+}

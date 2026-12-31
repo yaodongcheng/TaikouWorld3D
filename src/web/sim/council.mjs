@@ -132,6 +132,7 @@ export function grantMission(state, actorId, missionId, time = 0, source = 'self
     missionId,
     actorId,
     source,
+    status: 'active',
     assignedAt: time,
     dueAt: time + mission.days * 86400,
     resources: structuredClone(mission.issue || {}),

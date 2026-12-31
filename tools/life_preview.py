@@ -17,7 +17,7 @@ def residents(root, include_costumes=False):
     actors['hero'] = tokichiro(actors['bind'], articulated=True, model=selected_model('hideyoshi'))
     actors['people'] = historical_armour(actors['foot'],('maeda_toshiie','shibata'))
     # The compact cloth regression package retains both earlier sleeve rigs.
-    for key in (['0806','0808','0810'] if include_costumes else ['0810']):
+    for key in (['0806','0808','0810'] if include_costumes else ['0806','0810']):
         actors[key] = costume(key,[0,1,2,4,5,6])
     actors['0840'] = costume('0840',[1,2,3,5,6,7,8])
     actors['0868'] = costume('0868',[0,1])
@@ -115,3 +115,6 @@ def build_life(root,kiyosu=False,*,preview_dir=None):
     target = out/('life-kiyosu.html' if kiyosu else 'life.html')
     write_preview(target,html.encode())
     print(target.name,len(html),'characters')
+    if not kiyosu:
+        from world_preview import build_world
+        build_world(root)

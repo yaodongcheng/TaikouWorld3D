@@ -63,7 +63,10 @@ try:
   until=time.time()+limit
   while time.time()<until:
    assert not errors,errors
-   if ev(expression):return
+   try:
+    if ev(expression):return
+   except AssertionError:
+    pass
    time.sleep(.11)
   raise Exception([expression,state()])
  def go():
@@ -648,7 +651,7 @@ try:
  phase('free');shot('rest',1.1);tap();shot('choice',1.1);tap();shot('night',1.1);tap()
  phase('visitor');shot('visitor',1.2);tap()
  phase('awake');shot('dawn',1.4);tap();shot('morning',1.3)
- if '--council' in sys.argv:
+ if '--council' in sys.argv or '--mission' in sys.argv:
   # Continue the same uninterrupted first playthrough: awake at home, walk to
   # the hall, sit in the first council, propose, take a real mission, leave.
   assert ev("taikouInspect.current().location")=='自宅'
@@ -739,8 +742,8 @@ try:
    assert ev("taikouInspect.current().phase")=='dialogue'
    tap();time.sleep(.15)
   phase('free');shot('council-complete',1.2)
-  assert ev("document.querySelector('.quest')?.innerText.includes('卖出兵粮')")
-  assert ev("document.querySelector('#field').innerText.includes('余 60日')")
+  assert ev("document.querySelector('.quest')?.innerText.includes('前往清洲町')")
+  assert ev("document.querySelector('.quest .detail')?.textContent.includes('领受的兵粮')")
   record=ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town")
   assert record['council']['status']=='adjourned'
   assert record['council']['assignments']['hideyoshi']['missionId']=='sell-rice'
@@ -754,19 +757,112 @@ try:
   assert record['people']['shibata']['publicFunds']==3000
   assert record['people']['sassa']['publicFunds']==3000
   mark(['主命落卷',record['council']['assignments']])
+  if '--mission' not in sys.argv:
+   c('Page.stopScreencast');time.sleep(.25)
+   (dst/'timing.json').write_text(json.dumps([start,time.time(),frames]))
+   (dst/'主命状态.json').write_text(json.dumps({'council':record['council'],'person':record['people']['hideyoshi']},ensure_ascii=False,indent=1),'utf8')
+   # Reload through the normal A02 bookmark and regain the same task and place.
+   c('Page.reload');wait_for("document.querySelector('#book')?.dataset.page==='A02'")
+   tap();wait_for('!!window.taikouInspect');ready()
+   shot('council-restored',1.1)
+   assert ev("taikouInspect.current().person.id")=='hideyoshi'
+   assert ev("taikouInspect.current().location")=='御殿'
+   assert ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town.council.status")=='adjourned'
+   assert ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town.council.assignments.hideyoshi.missionId")=='sell-rice'
+   assert not errors,errors
+   print('COUNCIL OK',flush=True)
+   sys.exit(0)
+  # --mission: continue the same live page. Walk to the castle gate and enter the existing large map.
+  axis_walk('x',-.44)
+  axis_walk('y',10.2)
+  wait_for("document.querySelector('.actions button span')?.textContent==='出城'",12)
+  shot('mission-gate',.6)
+  tap('e')
+  wait_for("document.getElementById('lifeTripPrompt') && !document.getElementById('lifeTripPrompt').hidden",90)
+  wait_for("!document.body.hasAttribute('data-loading') && document.getElementById('place')?.options.length>200",90)
+  time.sleep(.8)
+  assert ev("document.getElementById('place').value")=='206'
+  assert not ev("document.getElementById('depart').disabled")
+  assert ev("document.getElementById('enter').style.visibility")=='hidden'
+  shot('mission-map-before',.8)
+  ev("document.getElementById('depart').click()")
+  wait_for("document.getElementById('lifeTripPrompt').textContent.includes('已到清洲町')",80)
+  time.sleep(.5)
+  assert '进入清洲町' in ev("document.getElementById('enter').innerText")
+  shot('mission-map-arrived',.6)
+  ev("document.getElementById('enter').click()")
+  wait_for('!!window.taikouInspect',90)
+  wait_for("taikouInspect.current().phase==='free'",30)
+  time.sleep(.9)
+  assert ev("taikouInspect.current().location")=='清洲町'
+  assert ev("taikouInspect.current().person.rice")==3000
+  shot('mission-town-arrived',.9)
+  axis_walk('x',-1.4)
+  axis_walk('y',3.5)
+  wait_for("document.querySelector('.actions button span')?.textContent==='卖粮'",12)
+  shot('mission-at-rice-shop',.65)
+  tap('e');phase('trade-menu');shot('mission-trade-menu',.8)
+  assert ev("document.querySelector('#field').innerText.includes('今天有什么事呢')")
+  tap();phase('trade-qty')
+  wait_for("!!document.querySelector('#amountInput')")
+  assert ev("document.querySelector('#amountInput').value")=='3'
+  shot('mission-trade-qty',.75)
+  tap('Enter');wait_for("taikouInspect.current().phase==='trade-quote'",12)
+  shot('mission-trade-quote',.75)
+  tap();phase('trade-sold');shot('mission-trade-sold',.8)
+  tap();phase('free');shot('mission-after-sale',1.0)
+  record=ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town")
+  assert record['people']['hideyoshi']['rice']==0
+  assert record['people']['hideyoshi']['money']==1742
+  assert record['council']['assignments']['hideyoshi']['progress']['gold']==1722
+  assert ev("document.querySelector('.quest').innerText.includes('回清洲复命')")
+  # Walk back over the same bridge to the hall and report.
+  axis_walk('x',-.44)
+  axis_walk('y',10.2)
+  axis_walk('y',31.35)
+  wait_for("document.querySelector('.actions button span')?.textContent==='复命'",12)
+  shot('mission-report-gate',.65)
+  tap('e');phase('report-ask');shot('mission-report-ask',.75)
+  tap();phase('report-amount-ask');shot('mission-report-question',.75)
+  tap();phase('report-amount')
+  wait_for("!!document.querySelector('#amountInput')")
+  assert ev("document.querySelector('#amountInput').value")=='0'
+  ev("(()=>{const i=document.querySelector('#amountInput');i.focus();i.select()})()")
+  c('Input.insertText',text='1722')
+  time.sleep(.25)
+  assert ev("document.querySelector('#amountInput').value")=='1722'
+  shot('mission-report-amount',.75)
+  tap('Enter');wait_for("taikouInspect.current().phase==='report-confirm'",12)
+  shot('mission-report-confirm',.75)
+  tap();phase('report-ack');shot('mission-report-ack',.8)
+  assert ev("taikouInspect.current().person.money")==20
+  assert ev("taikouInspect.current().person.merit")==28
+  for _ in range(10):
+   if ev("taikouInspect.current().phase")=='free':break
+   tap();time.sleep(.16)
+  phase('free');shot('mission-complete',1.2)
+  assert ev("document.querySelector('.quest')?.innerText.includes('自由行动')")
+  record=ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town")
+  assert record['council']['assignments']['hideyoshi']['status']=='completed'
+  assert record['council']['assignments']['hideyoshi']['progress']['submitted']==1722
+  assert record['council']['assignments']['hideyoshi']['progress']['reward']['merit']==28
+  assert record['people']['hideyoshi']['rice']==0
+  assert record['people']['hideyoshi']['money']==20
+  assert record['people']['hideyoshi']['merit']==28
+  mark(['复命完成',record['council']['assignments']['hideyoshi']])
   c('Page.stopScreencast');time.sleep(.25)
   (dst/'timing.json').write_text(json.dumps([start,time.time(),frames]))
   (dst/'主命状态.json').write_text(json.dumps({'council':record['council'],'person':record['people']['hideyoshi']},ensure_ascii=False,indent=1),'utf8')
-  # Reload through the normal A02 bookmark and regain the same task and place.
+  # Final save/load check without covering it as part of the continuous recording.
   c('Page.reload');wait_for("document.querySelector('#book')?.dataset.page==='A02'")
-  tap();wait_for('!!window.taikouInspect');ready()
-  shot('council-restored',1.1)
-  assert ev("taikouInspect.current().person.id")=='hideyoshi'
-  assert ev("taikouInspect.current().location")=='御殿'
-  assert ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town.council.status")=='adjourned'
-  assert ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town.council.assignments.hideyoshi.missionId")=='sell-rice'
+  tap();wait_for('!!window.taikouInspect');phase('free')
+  shot('mission-restored',1.0)
+  assert ev("taikouInspect.current().person.money")==20
+  assert ev("taikouInspect.current().person.merit")==28
+  assert ev("document.querySelector('.quest').innerText.includes('自由行动')")
+  assert ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town.council.assignments.hideyoshi.status")=='completed'
   assert not errors,errors
-  print('COUNCIL OK',flush=True)
+  print('MISSION OK',flush=True)
   sys.exit(0)
  mark(ev('taikouInspect.sound()'))
  c('Page.stopScreencast');time.sleep(.2)

@@ -8,7 +8,7 @@ import {firstVolume} from './book.mjs'
 import {experience} from './experience.mjs'
 import {sunrise} from './sunrise.mjs'
 import {townScene} from './scene.mjs'
-import {councilAgenda,volunteerPaper,decreeSheet} from './council-view.mjs'
+import {councilAgenda,volunteerPaper,decreeSheet,amountPaper} from './council-view.mjs'
 import {createGamepadReader,radialStick} from '@astra/engine/input'
 import {menuButton} from '../shared/character-control.mjs'
 import {utterance} from '../shared/utterance.js'
@@ -60,13 +60,13 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)mixer?.clea
 const slot=data.kiyosu?'taikou-life-kiyosu-01':'taikou-life-01'
 let saved
 try{saved=JSON.parse(localStorage.getItem(slot))}catch{}
-let developer=false,game,scene,loading=false,last=0,previous='',lastSave=0
+let developer=false,game,scene,loading=false,last=0,previous='',lastSave=0,navigatingTrip=false
 const shift=shiftGesture(),mouse=mouseLook()
 const keys=new Set(),sample=createGamepadReader()
 const prepare=Promise.all([townScene(canvas,data,play),roads(data.roads)])
 const date=()=>game.now>=86400?'三月初一':'二月三十'
-function checkpoint(){
-  if(developer||!game||game.area.phase!=='free')return
+function checkpoint(force=false){
+  if(developer||!game||(!force&&game.area.phase!=='free'))return
   const stamp={...game.save(),label:game.place+'　'+date()}
   try{localStorage.setItem(slot,JSON.stringify(stamp));lastSave=game.now}catch(err){console.warn(err)}
 }
@@ -127,7 +127,7 @@ function fieldInfo(a,p){
   make('b',hud,'',a.name)
   make('span',hud,'',a.role==='retainer'&&!a.eligible?'织田家':'织田家 · '+a.rank)
   make('small',hud,'','永禄三年　'+date()+'日')
-  gear.hidden=p==='awake'||p==='volunteer'||p==='decree'||!!game.councilView?.active
+  gear.hidden=p==='awake'||p==='volunteer'||p==='decree'||p.startsWith('trade-')||p.startsWith('report-')||!!game.councilView?.active
   meters.vitals(a.hp,a.max,a.stamina,a.medicine)
   if(game.councilView?.active)councilAgenda(field,game.councilView,make)
   if(p!=='free')return
@@ -140,6 +140,7 @@ function fieldInfo(a,p){
 }
 function display(){
   const s=game.area,a=game.player,p=s.phase
+  if(p==='travel'){startWorldTrip();return}
   const offer=game.context
   const cv=game.councilView
   const sig=[p,s.line,s.focus,a.id,game.place,offer?.id,game.guide?.title,date(),Math.floor(game.now/3600),s.revision].join('-')
@@ -151,12 +152,15 @@ function display(){
   previous=sig;field.dataset.mode=p;marker=null;shown=offer;updateKeycap=null
   field.replaceChildren();gear.hidden=true
   field.classList.toggle('council',!!cv?.active)
-  if(s.council?.active||p==='volunteer'||p==='decree'||['free','rest','sleep','awake'].includes(p)){
+  const tradePhases=['trade-menu','trade-qty','trade-quote','trade-sold','report-ask','report-dismiss','report-amount-ask','report-amount','report-confirm','report-ack','report-praise','report-merit']
+  if(s.council?.active||p==='volunteer'||p==='decree'||tradePhases.includes(p)||['free','rest','sleep','awake'].includes(p)){
     fieldInfo(a,p)
     if(p==='free')checkpoint()
   }
   if(p==='volunteer')return volunteerPaper(field,cv,make,send)
   if(p==='decree')return decreeSheet(field,cv,make,send)
+  if(p==='trade-qty')return amountPaper(field,game.tradeView,make,send)
+  if(p==='report-amount')return amountPaper(field,game.reportView,make,send)
   if(['free','sleep'].includes(p))return
   const {speaker,words,choices}=s.text
   if(p!=='rest')utterance(make('div',field,''),speaker,words,make,false,!choices.length)
@@ -173,11 +177,13 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
   loading=true
   const [view,map]=await prepare
   scene=view;game=experience(map,bookmark,sunrise(map,data.dialogue),view.district,view.control)
+  if(location.search){history.replaceState(null,'',location.pathname);localStorage.removeItem('taikou-life-trip-01')}
   view.control.bind(game.player)
   await scene.render(game,.04)
   book.hidden=true;field.hidden=false;keys.clear()
   last=performance.now();loading=false
   display()
+  if(game.area.phase==='travel')startWorldTrip()
   Object.defineProperty(window,'taikouInspect',{value:Object.freeze({
     shot:scene.shot,wind:scene.breeze.set,windAt:(east,north,height)=>scene.breeze.wind([east,height,-north]),
     outfit:selection=>{
@@ -189,6 +195,14 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
     action:()=>({...scene.control.state(),blocked:scene.gear.blocked}),current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;keys.clear();shift.clear();press=null;anchor=null;mouse.clear();display()};return ok}
   })})
 })
+function startWorldTrip(){
+  if(navigatingTrip||!game||game.area.phase!=='travel'||!game.area.trip)return
+  navigatingTrip=true
+  game.area.trip.startedWall=Date.now()
+  try{localStorage.setItem('taikou-life-trip-01',JSON.stringify({...game.area.trip,slot}))}catch{}
+  checkpoint(true)
+  location.href='world.html?life=1'
+}
 function send(action,id){
   if(!action||loading)return
   if(!game)return menu(action)
@@ -351,3 +365,6 @@ async function frame(t){
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
+if(new URLSearchParams(location.search).get('trip')==='arrived'&&saved){
+  setTimeout(()=>menu('ok'),0)
+}

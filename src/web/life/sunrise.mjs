@@ -9,7 +9,8 @@ export const cast={
   courier:['shinobi','忍者','使者','0840',.52,14,'回城复命',[[2.4,25]]],
   elder:['shibata','柴田胜家','家老','shibata',1.8,15,'入城办事',[[3.5,24]]],
   rival:['sassa','佐佐成政','家臣','0810',1.8,16,'跟随胜家',[[3.6,22]]],
-  neighbor:['nene','宁宁','町人','0868',1.2,4,'返回町内',[[2.3,1]]]
+  neighbor:['nene','宁宁','町人','0868',1.2,4,'返回町内',[[2.3,1]]],
+  merchant:['rice_merchant','米屋老板','町人','0806',-2.6,3.5,'在米屋照料生意',[[-2.6,3.5]]]
 }
 export function sunrise(map,script={}){
   const sc=buildOwari1560({...map,sites:{}})
@@ -21,7 +22,7 @@ export function sunrise(map,script={}){
   const local={}
   let next=3
   for(const [role,[id,name,rank,model,x,y,work,stations]] of Object.entries(cast)){
-    if(role==='neighbor'){
+    if(role==='neighbor'||role==='merchant'){
       sc.people[id]={name,role:'civilian',side:null,unit:null,authority:[]}
     }else if(!sc.people[id]){
       const unit=sc.units.oda,old=unit.members[next]

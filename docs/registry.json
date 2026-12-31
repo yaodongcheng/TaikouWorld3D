@@ -473,12 +473,12 @@
       "关闭":"node tools/audit-input.mjs 验单、双手柄选取与一次确认。两视角、按住与松开、暂停和实体手柄分别复验"
     },
     {
-      "id":"life","能力":"日轮之章 · 清洲从开卷到首次评定与领命","目标":"life","依据":"docs/design/EVENTS-01.md","记录":"docs/design/SUNRISE-01.md",
-      "归属":["src/web/shared/field-actions.mjs","src/web/shared/bow-sight.mjs","src/web/life/field-gear.mjs","src/web/life/field-control.mjs","src/web/life/main.mjs","src/web/life/page.html","src/web/life/style.css","src/web/life/scene.mjs","src/web/life/sleeves.mjs","src/web/life/breeze.mjs","src/web/life/book.mjs","src/web/life/district.mjs","src/web/life/sunrise.mjs","src/web/life/experience.mjs","src/web/life/council-view.mjs","src/web/sim/council.mjs","src/ai/household.mjs","src/web/towns/walk.mjs"],
-      "调用":["tools/life_preview.py","tools/historical_cast.py","tools/world-motion.mjs","tools/kiyosu_district.py","tools/animation-inspect.mjs","src/combat/character-audio.mjs","tools/character_audio.py","tools/build.py"],"回归":["tests/life.test.mjs","tests/life-sleeves.mjs","tests/life-council.test.mjs","tests/council.test.mjs","tests/life-browser.py"],"参照":"book field clock save kit",
+      "id":"life","能力":"日轮之章 · 清洲从开卷到首次卖粮主命闭环","目标":"life","依据":"docs/design/EVENTS-01.md","记录":"docs/design/SUNRISE-01.md",
+      "归属":["src/web/shared/field-actions.mjs","src/web/shared/bow-sight.mjs","src/web/life/field-gear.mjs","src/web/life/field-control.mjs","src/web/life/main.mjs","src/web/life/page.html","src/web/life/style.css","src/web/life/scene.mjs","src/web/life/sleeves.mjs","src/web/life/breeze.mjs","src/web/life/book.mjs","src/web/life/district.mjs","src/web/life/sunrise.mjs","src/web/life/experience.mjs","src/web/life/council-view.mjs","src/web/sim/council.mjs","src/web/sim/mission.mjs","src/ai/household.mjs","src/web/towns/walk.mjs"],
+      "调用":["tools/life_preview.py","tools/historical_cast.py","tools/world-motion.mjs","tools/kiyosu_district.py","tools/animation-inspect.mjs","src/combat/character-audio.mjs","tools/character_audio.py","tools/build.py"],"回归":["tests/life.test.mjs","tests/life-sleeves.mjs","tests/life-council.test.mjs","tests/council.test.mjs","tests/mission.test.mjs","tests/life-browser.py"],"参照":"book field clock save kit",
       "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
-      "证据":"日轮首段共用同局时钟、人物、清洲街区、近战动作与控件。空格跳跃、Shift 轻点闪避、按住疾跑转常跑、移动鼠标转镜、连击收势、持刀与临时举弓互斥仅限本机，无城内敌对结算。2026-12-31 从 A01 到三月初一，玩家步行入殿并完成首次评定、进言被驳、自荐卖出兵粮与主命状，发下三千石记在本人和主命记录中；NPC 同期领命，A02 读档保留",
-      "关闭":"从 A01 手动步行、交谈、请教与归宅，复验跳跃落地、短按和长按互斥、持刀举弓后恢复，另验任务收展、非宽屏装备、同局换人及跨日恢复。首次评定还要复验跪坐、主持者及其他家臣视角、NPC 自主选事、出城米屋交易和复命结算；交易 UI 定稿前不进入后续"
+      "证据":"日轮首段共用同局时钟、人物、清洲街区、近战动作与控件。空格跳跃、Shift 轻点闪避、按住疾跑转常跑、移动鼠标转镜、连击收势、持刀与临时举弓互斥仅限本机，无城内敌对结算。2026-12-31 至 2027-01-01 从 A01 到三月初一，玩家步行入殿并完成首次评定、进言被驳、自荐卖出兵粮与主命状；从城门进已有大地图到清洲町，在米屋按每千石 574 贯卖出三千石得 1722 贯，徒步回御殿复命实缴 1722 贯、余私财 20 贯、武士功勋 +28，恢复自由行动。NPC 同期领命，A02 读档保留。修业路线、再赴评定与自由日常未接入",
+      "关闭":"从 A01 连续实玩到卖粮复命和自由行动，核过自宅与忍者来访、入席、进言、主命、已有舆图、米屋买卖、钱粮变化和功勋。仍要复验跪坐、主持者及其他家臣视角、NPC 自主选事、修业路线、再次评定、任意身份与长期日常；米屋数量控件按 DX 117–129 试作，仍是待用户评阅的界面，未发行"
     },
     {
       "id":"book","能力":"古书开卷、选人、绘札与手动存读","目标":"career","依据":"docs/design/VISUAL-LANGUAGE.md","记录":"docs/design/career.md",
