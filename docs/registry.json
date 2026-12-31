@@ -1,5 +1,6 @@
 {
   "资源": {
+    "首册": ["docs/design/atlas/EVENTS-01-UI.md","首册与现场对照按图号查版本，人物衣装见开发记录","本机"],
     "地表": ["tools/world_preview.py","assets/world/{world.json,settlements-1560.json,fields.gz,main-roads.gz,surface/manifest.json,surface/far.gz,current.gz} 与其余地表页、海图，见 tests/world-grid.cjs","本机"],
     "人物": ["tools/owari_cast.py","TAIKOU_NOBUNAGA 或 1936.glb、labs/front/assets.json、tools/world-motion.mjs 取 3661/0、3664/5003，核对选段与挂点","本机"],
     "动作": ["resources.lock.json","animation/dojo、animation/front、animation/emberfall 等登记指纹，按 tools/dojo-groups.mjs 和 labs/elements/build.mjs 选取，原库与 dojo-local 另备","本机"],
@@ -12,6 +13,7 @@
     "试验": ["labs/inputs.json","按 front 和 emberfall 分开核对模型、mats、original 或 local-audio，恢复用 labs/restore.py，Three 另按各自锁安装","本机"]
   },
   "入口": {
+    "life": ["--life","tools/life_preview.py","dist/life.html","地表 人物 动作 交互 街区 首册 音画"],
     "owari": ["--owari","tools/world_preview.py","dist/太阁世界.html","地表 人物 动作 交互"],
     "world": ["--world --world-split","tools/world_preview.py","dist/world.html 和 world-split.html","地表 动作 试验"],
     "career": ["--career","tools/visit_preview.py","dist/career.html 与 career-street.html","地表 生涯 动作 交互"],
@@ -52,6 +54,7 @@
     ["剑术道馆","duel","labs/elements/raid.js#function createRaid","实战读数、架势、锁定、冷却与数量","复用道馆控件，俯视切底栏，保留取消与重试"]
   ],
   "界面与3C入口": [
+    ["日轮之章","1 2 3 4 5 7 8 9 17 22","src/web/life","page.html style.css book.mjs main.mjs scene.mjs","首册 A01 至 C05。E07 传召、问答，W01 去处、Z23 歇息。跟随使用 createViewRig，开卷、对话和自由行动分开验证"],
     ["清洲生涯","1 2 3 4 5 6 7 8 9 10 12 13 14 15 17 18 19 20 21 25","src/web/career","map.js style.css travel.css washi.css volume.js road-ink.js","书页、绘札、名册、对白、旅途控件。验证焦点、确认与返回"],
     ["清洲街道","11 22 26","src/web/career","field.css walk.js lane.js","常驻读数与对白。过场镜头只服务演出"],
     ["行旅原型","6 11 16 18 20 21 22 24 25","src/web/journey","map.js walk.js dojo.js journey.css","旧流程只供查阅，保留位置、存档和返回协议"],
@@ -68,6 +71,8 @@
     ["城镇图录","19 20","src/web","atlas.css atlas.js view.html","图录浏览与检验专用"]
   ],
   "公共调用": {
+    "src/web/life/main.mjs":"mountField travelRoutes@roads createGamepadReader utterance@display menuButton@frame radialStick@frame",
+    "src/web/life/scene.mjs":"decodeSheet@residents createPoseWriter@create samplePose mixPose createViewRig@reset placeCharacterCamera@direct rig.step@direct rig.move rig.look",
     "labs/elements/arena.js":"coordinateAttackers@enemies partner@step createSparring@createArena assignRival@createArena assignRival@cycleRival viewClearance@createArena fieldSight@createArena queueCut@order selectOpponent@castOrAttack createViewRig@createArena createCommandBuffer@createArena",
     "labs/elements/battle.js":"createGamepadReader createDojoMeters createDuel@begin createDuelEffects registerCues@audio dojoSound@begin placeCharacterCamera@view",
     "labs/elements/check-motion.mjs":"samplePose rootDelta",
@@ -170,7 +175,7 @@
       }
     },
     "book": {
-      "范围":"开卷、剧本、选人、绘札、人物能力与菜单","前置":"controls","对照":"book field clock save owari-launch",
+      "范围":"开卷、剧本、选人、绘札、人物能力与菜单","前置":"controls","对照":"book field clock save owari-launch life",
       "处理":"复用古书翻页、五人横排 B 构图、绘札、无字图集与阅读焦点。保留生涯独立预览作参照，选人只交人物身份给同局。A/C 构图旧稿、旧原色和被否决界面仅归档。owari-launch 直进战场控制台已废弃，只作历史追溯。",
       "验收":"翻页、反向、减少动态、选人、看列传、返回原焦点、读档。长姓名、大字与未知值不挤压。",
       "操作":{"行旅页面":"title new profile brief quest deliver tradeWait tradeCarry reward pause book quit items bag equipment equip receipt people person cards card atlas destination inn practice result settings controls save load overwrite restore visit","开卷、剧本、主角选择":"title chapter history new","手札、人物、队伍、家族、势力、绘札与操作":"party family forces personal profile cards controls"},
@@ -216,7 +221,7 @@
       }
     },
     "audience": {
-      "范围":"拜访、传话、评定、任命、军议与剧情镜头","前置":"book town","对照":"book field interaction corps orders",
+      "范围":"拜访、传话、评定、任命、军议与剧情镜头","前置":"book town","对照":"book field interaction corps orders life",
       "处理":"沿用评定席位、通用对白和人物查阅。当前召见静帧只作镜位参照，正反打待核。命令权限与结果由世界处理，取消不签发。docs/design 下的 kiyosu 与 owari 交互稿均未通过，只供追溯。",
       "验收":"接近人物、交谈暂停、查人、选择、返回、确认，核对权限、人物所知与唯一回执。不得恢复买布或急递。",
       "操作":{"传话、评定、提案、差事与家臣":"brief message policy orders propose commission retainers retainer","访客、拜访、传闻、线索":"visitors visit rumor clue"},
@@ -445,6 +450,14 @@
       "阶段":{"设计":"定稿","源码":"有","接入":"部分","资源":"待核","实机":"历史","玩家":"未验","发行":"未发"},
       "证据":"核到砦外队将。Astra 0.19.0 起的输入读取器已接入，双设备模拟只触发一次确认。实体设备差异按 C16、C19。",
       "关闭":"node tools/audit-input.mjs 验单、双手柄选取与一次确认。两视角、按住与松开、暂停和实体手柄分别复验"
+    },
+    {
+      "id":"life","能力":"日轮之章 · 清洲从开卷到自由行动与请教","目标":"life","依据":"docs/design/EVENTS-01.md","记录":"docs/design/SUNRISE-01.md",
+      "归属":["src/web/life/main.mjs","src/web/life/page.html","src/web/life/style.css","src/web/life/scene.mjs","src/web/life/book.mjs","src/web/life/sunrise.mjs","src/web/life/experience.mjs","src/ai/household.mjs","src/web/towns/walk.mjs"],
+      "调用":["tools/life_preview.py","tools/build.py"],"回归":["tests/life.test.mjs","tests/life-browser.py"],"参照":"book field clock save kit",
+      "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
+      "证据":"日轮首段共用同局时钟、人物、清洲街区与控件，限定本机检查",
+      "关闭":"从 A01 操作至首次自由行动、请教与自宅，复验同局人物及跨日恢复"
     },
     {
       "id":"book","能力":"古书开卷、选人、绘札与手动存读","目标":"career","依据":"docs/design/VISUAL-LANGUAGE.md","记录":"docs/design/career.md",

@@ -6,16 +6,9 @@ from world_preview import page, uri, write_preview
 from kiyosu_preview import scene_modules
 
 
-def build_sortie(root):
-    out = root / 'dist'
-    out.mkdir(exist_ok=True)
-    if out.resolve() != out:
-        raise ValueError('Unexpected dist directory')
-    web = root/'src/web/sortie'
+def town_assets(root):
     def read(name):
-        return (web/name).read_text('utf8')
-    event = read('kiyosu.json')
-    json.loads(event)
+        return (root/'src/web/sortie'/name).read_text('utf8')
     modules = scene_modules(root, ('controls', 'navigation', 'simulation','terrain','webgl','water','settlement'))
     mirror = (root/'labs/elements/node_modules/three/examples/jsm/objects/Reflector.js').read_bytes()
     if hashlib.sha256(mirror).hexdigest()!='b5240b9cc39185ea5a9dfabad87631e4ff0e4555838c630e1bd56518ec8c3162':
@@ -28,7 +21,7 @@ def build_sortie(root):
     library = json.loads(raw)
     ground = [library[name][slot] for name,slot in [('brown_mud_03','color'),('brown_mud_03','normal'),
               ('forest_ground_04','color'),('rock_wall_03','color')]]
-    towns=('plan','machiya','yard','ground','moat','courts')
+    towns=('plan','walk','machiya','yard','ground','moat','courts')
     recipe = subprocess.check_output(['node','--input-type=module','-e',
         "import {kit} from './src/web/towns/style.mjs';process.stdout.write(JSON.stringify(kit))"],cwd=root)
     modules['towns/style'] = 'export const kit='+json.dumps(json.loads(recipe),separators=(',',':'))
@@ -39,8 +32,23 @@ def build_sortie(root):
         return source
     for name in towns:
         modules['towns/'+name] = resolve(read('../towns/'+name+'.mjs'),'./')
+    modules['sortie/quarter'] = resolve(read('quarter.mjs'),'../towns/')
+    return modules, craft, ground, resolve
+
+
+def build_sortie(root):
+    out = root / 'dist'
+    out.mkdir(exist_ok=True)
+    if out.resolve() != out:
+        raise ValueError('Unexpected dist directory')
+    web = root/'src/web/sortie'
+    def read(name):
+        return (web/name).read_text('utf8')
+    event = read('kiyosu.json')
+    json.loads(event)
+    modules, craft, ground, resolve = town_assets(root)
     modules['@ai/dispatch'] = (root/'src/ai/dispatch.mjs').read_text('utf8')
-    for name in ('rules', 'quarter', 'view'):
+    for name in ('rules', 'view'):
         modules['sortie/'+name] = resolve(read(name+'.mjs'),'../towns/').replace(
             "from '../../ai/dispatch.mjs'", "from '@ai/dispatch'").replace(
             "from './rules.mjs'", "from 'sortie/rules'").replace("from './quarter.mjs'", "from 'sortie/quarter'")

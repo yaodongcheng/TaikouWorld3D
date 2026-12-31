@@ -1,0 +1,84 @@
+import {buildOwari1560} from '../sim/chronicle/scenarios.mjs'
+
+// Cast and staging are episode data. The same named people keep their campaign IDs.
+export const cast={
+  retainer:['hideyoshi','木下藤吉郎','足轻组头','hero',-.44,9.45,'候命',[[0,10],[-3.7,3]]],
+  lord:['nobunaga','织田信长','大名','oda',0,33.55,'在殿内处理政务',[[0,33.55]]],
+  friend:['maeda_toshiie','前田利家','家臣','0806',-1.45,18,'在门前迎候',[[1.5,14],[1.5,19]]],
+  guard:['mori_shinsuke','毛利新介','近侍','foot',-1.72,16,'巡视城门',[[-1.72,16],[-1.72,22]]],
+  courier:['shinobi','忍者','使者','0840',.52,14,'回城复命',[[2.4,25]]],
+  elder:['shibata','柴田胜家','家老','0808',1.8,19,'入城办事',[[3.5,24]]],
+  rival:['sassa','佐佐成政','家臣','0810',1.8,20.5,'跟随胜家',[[3.6,22]]],
+  neighbor:['nene','宁宁','町人','0868',1.2,4,'返回町内',[[2.3,1]]]
+}
+export function sunrise(map){
+  const sc=buildOwari1560({...map,sites:{}})
+  // Share geography, rosters and authority only. No May orders, alarms or victory deadline.
+  Object.assign(sc,{id:'sunrise',title:'日轮之章',version:'sunrise-1',dateLabel:'永禄三年 二月三十日',
+    muster:false,objectives:{},opportunities:[{id:'spring-council',title:'清洲评定',window:[86400,5*86400],
+      requires:[{type:'personAt',person:cast.lord[0],site:'kiy'}]}],standing:[],autonomy:[],weather:[],hostile:[],initialFacts:{},endAt:null})
+  for(const unit of Object.values(sc.units)){unit.goal=unit.home;unit.prep=0}
+  const local={}
+  let next=3
+  for(const [role,[id,name,rank,model,x,y,work,stations]] of Object.entries(cast)){
+    if(role==='neighbor'){
+      sc.people[id]={name,role:'civilian',side:null,unit:null,authority:[]}
+    }else if(!sc.people[id]){
+      const unit=sc.units.oda,old=unit.members[next]
+      sc.people[id]={...sc.people[old],name,role}
+      delete sc.people[old]
+      unit.members[next++]=id
+    }
+    const p=sc.people[id]
+    if(role==='friend'){
+      p.role='retainer'
+      const rear=sc.units[p.unit],i=rear.members.indexOf(id),other=sc.units.oda.members[next]
+      rear.members[i]=other;sc.people[other].unit=rear.id
+      sc.units.oda.members[next++]=id;p.unit='oda'
+    }
+    local[id]={id,role,name,rank,model,x,y,heading:role==='retainer'?Math.PI:0,
+      duty:{work,stations,interval:24},nextStop:20,station:0,onStage:role!=='guard',
+      audience:p.side==='oda'&&!['lord','courier'].includes(role),
+      facts:[],relations:{},money:role==='retainer'?20:null}
+  }
+  return {sc,local}
+}
+
+// A line describes testimony or a private thought. Authority and knowledge are applied on receipt.
+export const openingLines=[
+  ['courier','木下大人，主公在殿上等您。请即刻随我入城。','召见'],
+  ['retainer','这就来。有劳带路。'],
+  ['lord','藤吉郎，来了啊。'],
+  ['lord','从今日起，你就以足轻组头的身份替我办事。','任命'],
+  ['lord','评定时要到城里来。规矩不明白的地方，去问利家。','评定义务'],
+  ['friend','藤吉郎！听说主公正式任你做组头了，恭喜啊！','道贺'],
+  ['','我生在尾张农家，和继父处不来，才离家闯荡。总算走到了今天。'],
+  ['friend','做了组头，就得和大家一样进城参加评定。'],
+  ['friend','评定的规矩，你都知道么？','评定问答'],
+  ['retainer','还真说不上来。你给我讲讲吧。','详解'],
+  ['friend','逢单月，初一开评定，最迟初五得进城来。','详解'],
+  ['friend','从足轻组头往上，谁也不能无故缺席。误了日子，主公要问责的。','详解'],
+  ['friend','席上你也可以提意见。最后做什么、交给谁，由主公定夺。','详解'],
+  ['friend','领了差事，须在下回评定之前办完，亲自回来复命。','详解'],
+  ['friend','那交了差，余下的日子怎么安排，你知道吗？','余暇问答'],
+  ['friend','复命后可以自己安排。记得下回按期来就是了。','余暇说明'],
+  ['friend','好。明日三月初一，辰时开评定。','日程'],
+  ['elder','利家，你怎么还在这里同打杂的闲聊？','相遇'],
+  ['friend','柴田大人，他已经是足轻组头了。'],
+  ['friend','这是主公刚下的任命。'],
+  ['rival','就凭这小子的出身，也能和咱们平起平坐？','质疑'],
+  ['rival','主公究竟看中了他哪一点？'],
+  ['elder','成政，够了。主公的决定，岂容你在这里议论。走吧。'],
+  ['','……出身这道坎，果然没那么好过。'],
+  ['friend','别把成政的话放在心上。拿出一件功劳给他们看。'],
+  ['friend','明天的评定可别迟了。'],
+  ['friend','我还有事，先走一步。'],
+  ['neighbor','藤吉郎！总算赶上你了。'],
+  ['neighbor','听说你当上组头了，我特意来道贺。'],
+  ['','要是能立下功劳，往后才好开口提亲……'],
+  ['','可现在的我，配得上宁宁吗？'],
+  ['neighbor','怎么忽然不说话了？你在想什么呀？'],
+  ['','得先做出点成绩来。'],
+  ['retainer','这是个秘密。多谢你特意跑来，回头见！'],
+  ['','我要立下功劳，娶宁宁为妻。总有一天，还要做一城之主。','立志']
+]

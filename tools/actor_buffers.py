@@ -8,6 +8,10 @@ def actor_buffers(raw):
     size = struct.unpack_from('<I', raw, 12)[0]
     g, binary = json.loads(raw[20:20+size]), memoryview(raw)[28+size:]
 
+    return mesh_accessors(g, binary)
+
+
+def mesh_accessors(g, binary):
     def view(i):
         v = g['bufferViews'][i]
         start = v.get('byteOffset', 0)
@@ -16,5 +20,5 @@ def actor_buffers(raw):
     def array(i):
         a = g['accessors'][i]
         kind = {5126:'<f4', 5125:'<u4', 5123:'<u2', 5121:'u1'}[a['componentType']]
-        return np.frombuffer(view(a['bufferView']), kind, offset=a.get('byteOffset', 0)).reshape(a['count'], -1)
+        return np.frombuffer(view(a['bufferView']), kind, count=a['count']*{'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}[a['type']], offset=a.get('byteOffset', 0)).reshape(a['count'], -1)
     return g, view, array

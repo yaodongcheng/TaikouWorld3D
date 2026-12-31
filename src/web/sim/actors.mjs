@@ -16,11 +16,11 @@ function katana(){
   g.setIndex(new T.BufferAttribute(indices,1))
   return new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.25,roughness:.34}))
 }
-async function model(source,tex){
-  const geom=new T.BufferGeometry(),buffer=new T.InterleavedBuffer(decode(source.vertices),16)
+export async function model(source,tex){
+  const geom=new T.BufferGeometry(),buffer=new T.InterleavedBuffer(source.rows ?? decode(source.vertices),source.stride ?? 16)
   for(const args of [['position',3,0],['normal',3,3],['uv',2,6],['skinIndex',4,8],['skinWeight',4,12]])
     attribute(geom,buffer,...args)
-  const lists=source.groups.map(g=>decode(g.indices,Uint32Array))
+  const lists=source.groups.map(g=>g.faces ?? decode(g.indices,Uint32Array))
   const indices=new Uint32Array(lists.reduce((n,x)=>n+x.length,0))
   let offset=0
   for(const [i,a] of lists.entries()){
@@ -32,10 +32,10 @@ async function model(source,tex){
   const materials=await Promise.all(source.groups.map(async g=>{
     const map=await tex(g.map)
     map.flipY=false
-    return new T.MeshStandardMaterial({map,roughness:.84,side:T.DoubleSide,alphaTest:source.name==='a01_1936'?.36:0})
+    return new T.MeshStandardMaterial({map,roughness:.84,side:T.DoubleSide,alphaTest:source.alpha ?? (source.name==='a01_1936'?.36:0)})
   }))
   const soles=[]
-  for(let j=0;j<buffer.array.length;j+=16)if(buffer.array[j+1]<.07)soles.push(j)
+  for(let j=0;j<buffer.array.length;j+=buffer.stride)if(buffer.array[j+1]<.07)soles.push(j)
   // Project the bind-pose boot soles through the same palette as the GPU.
   function floor(matrices){
     let min=Infinity

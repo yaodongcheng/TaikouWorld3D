@@ -14,12 +14,17 @@ modes.add_argument('--world',action='store_true',help='Standalone development te
 modes.add_argument('--owari',action='store_true',help='Open the local world build at the Owari campaign')
 modes.add_argument('--world-visit',action='store_true',help='Local settlement and street UI review only')
 modes.add_argument('--kiyosu-demo',action='store_true',help='Local interactive cloth order, map and street')
+modes.add_argument('--life',action='store_true',help='Sunrise chapter, local assets only')
 modes.add_argument('--career',action='store_true',help='Local controller and Kiyosu career review')
 modes.add_argument('--sortie',action='store_true',help='Local Kiyosu battle and campaign review')
 modes.add_argument('--journey',action='store_true',help='Local start-to-play interaction review')
 modes.add_argument('--sho-town',type=Path,metavar='GLB',help='Build only the local Shokuho walking study')
 modes.add_argument('--world-split',action='store_true',help='Local HTTP development viewer with separate terrain pages')
 args=parser.parse_args()
+if args.life:
+ from life_preview import build_life
+ build_life(root)
+ sys.exit(0)
 if args.sortie:
  from sortie_preview import build_sortie
  build_sortie(root)

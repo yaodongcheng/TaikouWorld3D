@@ -56,13 +56,20 @@ export function parcel([id,type,x,y,facing,bays,depth,yard=0]){
     throw Error('宅地参数无效 '+id)
   if(!Number.isFinite(yard)||yard<0||yard>0&&(yard<2.9||!styles[type].passage))
     throw Error('作业院净深不足或宅地无后门 '+id)
-  const [c,s]=orientations[facing],style=styles[type],width=bays*kit.bay
+  const [c,s]=orientations[facing],width=bays*kit.bay
+  const accessible=type==='dwelling' && id===globalThis.document?.documentElement?.dataset.dwelling
+  const style=accessible?{...styles[type],passage:true}:styles[type]
   const lot={id,type,x,y,c,s,width,depth,bays,...style}
   const body=localBox(lot,0,0,width,depth)
   // Front and rear openings share a dirt passage. Two side rooms are solid.
-  const gap=style.passage?(type==='inn'?2.72:2.24):0
+  const gap=accessible?3.18:style.passage?(type==='inn'?2.72:2.24):0
   const offset=type==='joiner'?-.48:type==='dyer'?.46:0
   const {left,right,rooms,walls,entries}=partition(lot,{gap,offset})
+  if(accessible){
+    for(const sign of [-1,1])walls.push(localBox(lot,sign*1.12,-depth/2+.12,.94,.14))
+    walls.push(localBox(lot,-1.14,.31,.65,1.38))
+    walls.push(localBox(lot,1.04,-.42,1.04,2.34))
+  }
   if(type==='residence'){
     if(bays<5||depth<5)throw Error('主屋净深不足 '+id)
     walls.length=0

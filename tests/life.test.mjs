@@ -1,0 +1,108 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+globalThis.document={documentElement:{dataset:{dwelling:'ferryman'}}}
+const {experience}=await import('../src/web/life/experience.mjs')
+delete globalThis.document
+import {sunrise} from '../src/web/life/sunrise.mjs'
+import survey from './world-grid.cjs'
+
+function settle(game){
+  for(let i=0;i<600;i++){
+    if(!['walk','enter','sleep','leaving'].includes(game.area.phase))return
+    game.tick(.05)
+  }
+  assert.fail('未抵达 '+game.area.phase)
+}
+function play(game,...buttons){
+  for(const b of buttons){game.act(b);settle(game)}
+}
+function first(game,answers=[0,1]){
+  settle(game)
+  assert.equal(game.partner.name,'忍者')
+  const t=game.now
+  game.tick(1)
+  assert.equal(game.now,t)
+  assert.equal(game.switchTo('nobunaga'),false)
+  play(game,'ok','ok')
+  assert.equal(game.place,'御殿')
+  assert.equal(game.player.rank,'足轻组头')
+  play(game,'ok','ok','ok')
+  assert.equal(game.partner.name,'前田利家')
+  for(let i=0;i<40&&game.area.phase!=='free';i++){
+    if(game.area.text.choices.length&&answers.shift())game.act('down')
+    play(game,'ok')
+  }
+  assert.equal(game.area.phase,'free')
+  assert.equal(game.place,'清洲城门')
+  assert.equal(game.player.relations.sassa,'对手')
+  assert.equal(game.player.rank,'足轻组头')
+  assert.equal(game.area.log.filter(x=>x.event==='第一次自由行动').length,1)
+}
+test('开局传召、问答、请教、退出、回家拒绝讲解、在宅醒来',()=>{
+  const game=experience(survey)
+  first(game)
+  assert.deepEqual(game.area.answers,{评定问答:'不知道',余暇问答:'知道'})
+  play(game,'places','ok','ok')
+  assert.ok(game.player.facts.includes('主君方针是守备尾张'))
+  play(game,'ok')
+  assert.equal(game.area.text.choices[game.area.focus],'请教战略')
+  play(game,'back')
+  assert.equal(game.place,'御殿')
+  play(game,'places','down','ok')
+  assert.equal(game.place,'清洲城门')
+  play(game,'places','down','ok','down','ok','ok','ok')
+  assert.equal(game.area.phase,'rest')
+  play(game,'ok','ok','ok')
+  assert.equal(game.now,86400)
+  assert.equal(game.place,'自宅')
+  const resumed=experience(survey,game.save())
+  assert.deepEqual(resumed.snapshot(),game.snapshot())
+  assert.equal(resumed.save().world,game.save().world)
+})
+test('切人只转移控制，原角色恢复行动，切回保留心声和关系',()=>{
+  const game=experience(survey)
+  first(game,[1,0])
+  assert.deepEqual(game.area.answers,{评定问答:'知道',余暇问答:'不知道'})
+  const then=game.snapshot()
+  assert.equal(game.switchTo('nene'),false)
+  for(const id of ['nobunaga','maeda_toshiie','mori_shinsuke']){
+    assert.ok(game.switchTo(id))
+    assert.equal(game.now,then.time)
+    assert.equal(game.snapshot().person.facts.includes('想向宁宁提亲'),false)
+    if(id==='nobunaga')assert.ok(game.player.facts.some(f=>f.includes('已任命')))
+    assert.equal(game.place,id==='nobunaga'?'御殿':'清洲城内')
+  }
+  for(let i=0;i<40;i++)game.tick(.05)
+  assert.ok(game.switchTo('hideyoshi'))
+  assert.notEqual(game.player.y,then.person.y)
+  assert.deepEqual(game.player.facts,then.person.facts)
+  assert.equal(game.snapshot().epoch,4)
+  assert.ok(game.now>then.time)
+})
+test('对白中存读保留焦点、时间和未提交选择',()=>{
+  const game=experience(survey)
+  settle(game)
+  play(game,...Array(8).fill('ok'),'down')
+  const restored=experience(survey,game.save())
+  assert.equal(restored.area.focus,1)
+  assert.deepEqual(restored.area.answers,{})
+  play(restored,'ok')
+  assert.equal(restored.area.answers.评定问答,'知道')
+  assert.equal(restored.now,game.now)
+  assert.equal(sunrise(survey).sc.endAt,null)
+})
+test('道路图只承认实际同名导出',async()=>{
+  const {analyze}=await import('../tools/reuse.mjs')
+  const file='src/web/world/travel.js'
+  assert.ok(analyze(file,'function travelRoutes(){};module.exports={travelRoutes}').exports.has('travelRoutes'))
+  assert.ok(!analyze(file,'function travelRoutes(){};module.exports={alias:travelRoutes}').exports.has('travelRoutes'))
+})
+test('日轮不附带五月作战任务，町人不入军籍',()=>{
+  const {sc,local}=sunrise(survey)
+  assert.equal(sc.muster,false)
+  assert.equal(sc.people.nene.unit,null)
+  assert.equal(local.nene.audience,false)
+  assert.equal(sc.people.maeda_toshiie.unit,sc.people.nobunaga.unit)
+  assert.equal(sc.opportunities[0].window[0],86400)
+  assert.equal(sc.units.oda.goal,sc.units.oda.home)
+})

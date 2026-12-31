@@ -1,0 +1,62 @@
+*{box-sizing:border-box}body{margin:0;background:#100f0e;display:grid;place-items:center;height:100dvh;overflow:hidden;user-select:none}
+main{position:relative;width:min(100vw,177.77778dvh);aspect-ratio:16/9;overflow:hidden;container-type:inline-size;color:#f6e6bd;font:1.6cqw "STKaiti","KaiTi",serif}
+section,canvas,.full,.camera,#leaves{position:absolute;inset:0;width:100%;height:100%;background-size:100% 100%}
+[hidden]{display:none!important}
+.camera{transform-origin:0 0;transition:transform .67s cubic-bezier(.39,0,.15,1)}
+.camera>*,.title,.chapters{transition:opacity .32s ease,transform .52s cubic-bezier(.3,0,.2,1)}
+.sun,.chapters{background-image:var(--B01)}
+.moon{background-image:var(--B03);opacity:0}
+.cover{background-image:var(--A01);transform-origin:0 0;transform:scale(.86207) translate(16.04%,4.907%);clip-path:inset(0 0 0 24.65%);opacity:0}
+.title{background-image:var(--A01);clip-path:inset(0 75.32% 0 0);opacity:0}
+.chapters{clip-path:inset(0 64.7% 0 0)}
+[data-page^=A] .camera{transform:translate(-16.04%,-4.907%) scale(1.16)}
+[data-page^=A] .chapters{opacity:0;transform:translateX(-8%)}
+[data-page^=A] :is(.title,.cover),[data-page=B03] .moon{opacity:1}
+[data-page=A02] .title,[data-page=A03] .title{clip-path:none;background-image:var(--A02)}
+[data-page=A03] .title{background-image:var(--A03)}
+[data-page=B03] .camera{transform:translate(-3.3%,-2.5%) scale(1.045)}
+[data-page=B03] .chapters{background-image:var(--B03)}
+button,input,select{font:inherit;color:inherit;border:0;padding:0;background:none}
+button{cursor:pointer;transition:filter .14s,transform .15s}
+button:hover,button:focus-visible{filter:brightness(1.16);outline:1px solid #e0bd76aa}
+#leaves button,#leaves input,#leaves select{position:absolute}
+#leaves button:hover{box-shadow:inset 0 0 1.4cqw #ffdc834a}
+#leaves .art{position:absolute;background-size:100cqw 56.25cqw;pointer-events:none}
+.start,.ink{background:#172f41 var(--paper) 51% 8%/360% auto;color:#f7e9c9;box-shadow:inset 0 0 0 .11cqw #ad9260,inset 0 0 0 .36cqw #142535;letter-spacing:.25em;font-weight:bold}
+.start:before,.answers .current:before{content:'›';position:absolute;left:6%}
+#leaves .row{color:#372814;font-size:1.45cqw;text-align:left;display:grid;grid-template-columns:32% 24% 24% 20%;align-items:center;padding-left:1cqw}
+#leaves .row.current{background:#203c4a;color:#fff6d9}
+#leaves input,#leaves select{font-size:1.55cqw;color:#362613;text-align:center;background:#e5d1ad;box-shadow:inset 0 0 .55cqw #84633b;border:.08cqw solid #85693f}
+#leaves input::placeholder{color:inherit}
+#leaves .paper{background:#e4cda7 var(--paper) 5% 12%/376% auto;color:#3a2416}
+#leaves .paper.current{background:#112d40;color:#fce8b0}
+#field{font-size:2.05cqw;pointer-events:none}
+#field button{pointer-events:auto}
+#field:not([data-mode=free]){background:linear-gradient(transparent 55%,#120e051a 73%,#100c0644)}
+.utterance{position:absolute;left:4.65%;bottom:4.3%;width:61%;height:28.5%;color:#302012;animation:unroll .19s ease-out;background:#e1ccab var(--paper) 5% 12%/376% auto;border:.18cqw double #816645;box-shadow:inset 0 0 0 .37cqw #e3c89d,inset 0 0 0 .51cqw #a28357,0 .3cqw 1.3cqw #130d0599}
+.speaker{position:absolute;left:4%;top:-6%;min-width:24%;text-align:center;padding:.6cqw 1.85cqw;background:linear-gradient(90deg,#223c4d,#122b40);clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%);color:#fff0cc;font-size:1.92cqw;letter-spacing:.12em;border-left:.5cqw double #d3b884}
+.words{position:absolute;inset:29% 6% auto;line-height:1.63;letter-spacing:.055em}
+.carry{position:absolute;bottom:10%;right:5%;border-top:.7cqw solid #684d2a;border-inline:.55cqw solid transparent;animation:pulse 1.6s infinite}
+.answers{position:absolute;right:5.4%;width:24.4%;bottom:4.25%;display:grid;gap:.32cqw}
+.answers button{height:3.81cqw;position:relative;font-size:1.82cqw;font-weight:bold;color:#331e10;background:#e0c599 var(--paper) 5% 12%/376% auto;box-shadow:inset 0 0 0 .16cqw #9f8055,inset 0 0 0 .35cqw #eed5ad,0 .2cqw .45cqw #170c09}
+.answers .current{background:#1e384a;color:#fff0ca;box-shadow:inset 0 0 0 .12cqw #e2ba77,inset 0 0 0 .28cqw #243340}
+.hud{position:absolute;left:0;top:0;background:linear-gradient(90deg,#0a192ae8,#0d2035da 63%,transparent);padding:1.35cqw 6cqw 1.35cqw 2.1cqw;text-shadow:0 .14cqw .15cqw black}
+.hud{padding:.98cqw 8cqw 4.4cqw 8.97cqw;font-size:1.85cqw;mask-image:linear-gradient(transparent,#000 16% 78%,transparent)}
+.hud span{font-size:1.45cqw;margin-left:1.4cqw;color:#eac78c}
+.dial{position:absolute;left:1cqw;top:2.4cqw;width:6.9cqw;aspect-ratio:1;text-align:center;padding-top:3.53cqw;border-radius:50%;border:.28cqw double #e9c88c;font-size:1.32cqw;background:radial-gradient(circle at 32% 32%,#bd4622 0 10%,transparent 11%),linear-gradient(#f6e0b8 35%,#86907a 53%,#122e39 54%)}
+#kit{position:absolute;inset:0;pointer-events:none}
+.actions{position:absolute;right:4%;bottom:5%;min-width:21cqw;display:grid;padding:.84cqw 1.5cqw;text-align:right;background:linear-gradient(90deg,transparent,#08182277 60%,#0a151c88 90%,transparent);text-shadow:0 .12cqw .3cqw #000}
+.actions button{color:#fff3cf;letter-spacing:.1em;text-shadow:inherit;text-align:right;padding:.43cqw}
+.actions small{margin-top:.32cqw;border-top:.1cqw solid #dec89a;padding-top:.45cqw;color:#ebc992}
+.hud small{font-size:1.4cqw;color:#e6c99a;letter-spacing:.07em;display:block;margin-top:.45cqw}
+[data-mode=rest] .answers{width:29%;bottom:15%}
+[data-mode=rest] .current{background:#81301e}
+.places{height:100%;width:34%;background:linear-gradient(#0c1b29,#112a3ce8);border-right:.18cqw solid #bba16e;padding:2cqw}
+.places h2{margin:.2cqw 0 .8cqw;font-size:2.8cqw}
+.places p,.company{font-size:1.68cqw;color:#ebd3a8}
+.company{position:absolute;left:34%;top:0;right:0;height:16%;padding:3cqw;background:#102030ee;border-bottom:.13cqw solid #bba16e}
+.places button{display:block;text-align:left;border-bottom:.08cqw solid #bfa56555;width:100%;padding:1.5cqw}
+.places .current{color:#fff3c9;background:linear-gradient(90deg,#96704680,transparent);border-color:#e5c587}
+@keyframes pulse{50%{opacity:.3;transform:translateY(.3cqw)}}
+@keyframes unroll{from{opacity:.25;transform:translateY(.8cqw)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

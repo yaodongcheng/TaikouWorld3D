@@ -88,6 +88,12 @@ export function analyze(file,text){
           imports.set(s.local.name,ref)
         }
       }
+      // Named CommonJS shorthands used by the road graph in Node and its browser module.
+      if(n.type==='AssignmentExpression'&&n.operator==='='&&n.left.type==='MemberExpression'&&
+        n.left.object.name==='module'&&member(n.left)==='exports'&&n.right.type==='ObjectExpression'){
+        for(const prop of n.right.properties)if(prop.shorthand&&!prop.computed&&prop.value.type==='Identifier')
+          exports.set(prop.value.name,file)
+      }
       if(n.type==='ExportNamedDeclaration'){
         const d=n.declaration
         if(d?.id)exports.set(d.id.name,file)
