@@ -538,15 +538,54 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
     for(let i=0;i<1100&&!front.result;i++){
       const a=front.actors[0],go=a.y<24
       lord.fight({x:go?-.3*a.x:0,y:go?1:0,sprint:go,guard:!go},fixtureContact)
-      if(!fallBack&&lord.fieldStatus()?.task.title==='截击退敌或收队')fallBack=restored.save()
+      if(!fallBack&&front.army.calls?.some(e=>e.kind==='withdraw'&&e.recipient===0))fallBack=restored.save()
     }
     assert.ok(fallBack)
     assert.ok(front.result.escaped?.witness)
     assert.equal(front.result.escaped.leader,'yoshimoto')
     assert.deepEqual(front.result.fallen,[])
+    // Same breach, same order, but intercept the fleeing commander.
+    const intercept=experience(survey,fallBack),press=intercept.engage()
+    const blade=press.front.actors[0]
+    for(let i=0;i<550&&!press.front.result;i++){
+      const enemy=press.front.actors.find(a=>a.side<0&&a.leader)
+      const d=enemy?Math.hypot(enemy.x-blade.x,enemy.y-blade.y):Infinity
+      if(enemy&&!enemy.hp)break
+      press.game.fight({x:d>1.4?-.3*blade.x:0,y:d>1.4?1:0,lock:enemy?.id,
+        skill:d<2.7&&blade.stamina>=38,attack:d<2.7&&blade.stamina<38},fixtureContact)
+    }
+    const death=press.front.army.loss
+    assert.equal(death?.by,'nobunaga')
+    assert.ok(death.witnesses.includes(blade.id))
+    assert.equal(death.witnesses.includes('ieyasu'),false)
+    assert.ok(press.front.army.ranks.find(a=>a.pid==='yoshimoto').struckAt<=death.tick)
+    const intercepted=intercept.save()
+    const wrongAttacker=JSON.parse(intercepted.world)
+    wrongAttacker.field.front.army.loss.by='hideyoshi'
+    assert.throws(()=>experience(survey,{...intercepted,world:JSON.stringify(wrongAttacker)}),/见证/)
+    const regroup=experience(survey,intercepted),final=regroup.engage()
+    assert.match(final.game.fieldStatus().task.detail,/等候查报/)
+    const account=final.game.fight({leave:true},fixtureContact).result
+    assert.deepEqual(account.downed,['yoshimoto'])
+    assert.equal(account.escaped,undefined)
+    for(let i=0;i<160&&regroup.area.council.dispatch.stage!=='station';i++){
+      if(regroup.briefing)regroup.readDispatch()
+      else regroup.advanceColumn(1)
+    }
+    const verdict=JSON.parse(regroup.save().world)
+    assert.equal(verdict.people.yoshimoto.alive,false)
+    const fallen=verdict.events.filter(e=>e.kind==='fallen'&&e.actor==='yoshimoto')
+    assert.equal(fallen.length,1)
+    assert.equal(fallen[0].detail.by,'nobunaga')
+    assert.deepEqual(fallen[0].witnesses,death.witnesses)
+    assert.equal(verdict.people.nobunaga.deeds.filter(d=>d.kind==='defeated_commander').length,1)
+    assert.equal(verdict.people.hideyoshi.deeds.some(d=>d.kind==='defeated_commander'),false)
+    assert.ok(regroup.player.facts.some(line=>line.includes('亲手讨取')))
+    const stopCheck=experience(survey,regroup.save())
+    assert.equal(stopCheck.switchTo('yoshimoto'),false)
     const stop=experience(survey,fallBack)
     const observed=stop.engage()
-    assert.equal(observed.game.fieldStatus().task.title,'截击退敌或收队')
+    assert.match(observed.game.fieldStatus().task.title,/^(截击退敌或收队|迎战)/)
     const standDown=observed.game.fight({leave:true},fixtureContact).result
     assert.equal(standDown.outcome,'收队')
     assert.equal(standDown.escaped,undefined)
@@ -572,6 +611,12 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
     assert.match(flank.briefing.words,/拿下/)
     assert.equal(flank.player.facts.length,0)
     const mailFor=g=>JSON.parse(g.save().world).mail.filter(m=>m.to==='ieyasu'&&m.topic==='camp:'+field.skirmish.id)
+    const testimony=mailFor(regroup)
+    assert.equal(testimony.length,2)
+    assert.equal(testimony[0].claims.condition,undefined)
+    assert.equal(testimony[1].claims.condition,'fallen')
+    assert.equal(testimony[1].carrier,testimony[1].from)
+    assert.ok(death.witnesses.includes(testimony[1].from))
     const sent=mailFor(flank)
     assert.equal(sent.length,2)
     assert.ok(sent.every(m=>m.status==='transit'&&m.path.end>earlier))
@@ -581,7 +626,9 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
       for(let n=0;n<120&&!g.briefing;n++)g.advanceColumn(.5)
       assert.ok(g.briefing,JSON.stringify([g.area.council.dispatch.stage,g.itinerary().column]))
     }
-    flank.readDispatch();flank.readDispatch()
+    flank.readDispatch()
+    assert.match(flank.briefing.words,/今川义元/)
+    flank.readDispatch()
     assert.equal(flank.briefing,null)
     const savedWait=experience(survey,flank.save())
     advanceToLine(savedWait)
@@ -613,6 +660,10 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
       for(let i=0;i<50&&run.now<sent[1].path.end+10;i++)run.advanceColumn(.12)
       return JSON.parse(run.save().world)
     }
+    const lossOrder=continueAsRetainer(regroup).orders.findLast(o=>o.unit==='matsu')
+    assert.equal(lossOrder.issuer,'ieyasu')
+    assert.equal(lossOrder.to,'oka')
+    assert.ok(lossOrder.issuedAt>=testimony[1].path.end)
     const kept=continueAsRetainer(hold)
     assert.equal(kept.units.matsu.at,'maru')
     const autonomous=continueAsRetainer(experience(survey,restored.save()))
@@ -1004,7 +1055,8 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   rival.hp=0
   assert.equal(duel.game.fieldStatus().opponent,undefined)
   advance(duel,64)
-  assert.equal(duel.game.fieldStatus().task.title,'可收队归阵')
+  assert.equal(duel.game.fieldStatus().task.title,'暂停后可收队')
+  assert.ok(duel.game.fieldStatus().task.regroup)
   const warning=duel.game.fieldStatus().calls
   assert.ok(warning?.length)
   assert.ok(warning.every(c=>c.speaker!==chief.id))

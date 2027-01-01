@@ -100,14 +100,15 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     const speaker=chief.pid===controlled?guard:chief
     if(!speaker)return
     const close=seen&&range2(seen.x-chief.x,seen.z-chief.z)<49
-    const kind=withdrawing?'withdraw':speaker===guard?'guard':close?'resist':'rally'
+    const challenged=withdrawing&&close&&contested(chief,side)
+    const kind=challenged?'resist':withdrawing?'withdraw':speaker===guard?'guard':close?'resist':'rally'
     if(!withdrawing&&!close&&!guard&&!own[team].some(a=>a.hp&&a.active&&a!==chief&&
       groups[c.group[a.id]].state.order==='rescue'))return
     // At most one of each per army and encounter. A late sighting cannot
     // demote a close encounter to a first alarm, even after a save/reload.
     const calls=army.calls??=[]
     if(calls.some(e=>e.team===team&&(e.kind===kind||kind==='rally'&&e.kind==='resist')))return
-    calls.push({team,kind,tick,speaker:speaker.id,intruder:withdrawing?null:seen.id})
+    calls.push({team,kind,tick,speaker:speaker.id,intruder:kind==='withdraw'?null:seen.id})
   }
   function review(g){
     g.line.length=0;g.lost=0
@@ -374,9 +375,16 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       }
     }
   }
+  // A hit that got through the guard can force the retreating officer to
+  // turn and fight. Do not read the attacker's inputs or delay an open exit.
+  function contested(a,side){
+    if(side.breakoutAt==null||a.struckAt==null||army.tick-a.struckAt>=60)return false
+    return ranks.some(b=>b.active&&b.hp&&b.team!==a.team&&measure(a,b)<3&&
+      (!actions.visible||actions.visible(a,b)))
+  }
   // The rearguard covers the same physical exit across both combat solvers.
   function escapePoint(a,side){
-    if(a!==chiefs[a.team]||side.breakoutAt==null||army.tick-side.breakoutAt<90)return
+    if(a!==chiefs[a.team]||side.breakoutAt==null||army.tick-side.breakoutAt<90||contested(a,side))return
     const post=columns[a.team].post
     return {x:post.x,z:post.rear-.45}
   }

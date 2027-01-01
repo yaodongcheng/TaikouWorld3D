@@ -174,14 +174,15 @@ export function agentDecision({scenarioId, personId, view, objective, alert, mem
     const plan=objective.detachment
     if(u?.at===plan.post&&!u.path&&!u.skirmish&&!u.routed&&view.you.authority.includes(u.id)){
       const reports=view.messages.filter(m=>m.to===personId&&m.status==='delivered'&&
-        m.kind==='report'&&m.topic.startsWith('camp:')&&m.claims?.retreated)
+        m.kind==='report'&&m.topic.startsWith('camp:')&&m.claims)
       for(const m of reports){
-        if(done[m.topic]!=null||!m.claims.condition||
+        if(done[m.topic]!=null||!['fallen','alive','wounded'].includes(m.claims.condition)||
+          !m.claims.retreated&&m.claims.condition!=='fallen'||
           !reports.some(other=>other.topic===m.topic&&other.from!==m.from))continue
         const to=m.claims.condition==='fallen'?plan.refuge:u.home
         if(!to||to===u.at)continue
         return {rule:m.topic,wait:30,plan:{goal:to,steps:[m.topic],basis:m.id,rejected:[]},
-          action:{kind:'order',unit:u.id,to,reason:'两路军报证实本阵已退，收拢本队'}}
+          action:{kind:'order',unit:u.id,to,reason:m.claims.condition==='fallen'?'接报主将阵亡，收拢本队':'两路军报证实本阵已退，收拢本队'}}
       }
     }
   }

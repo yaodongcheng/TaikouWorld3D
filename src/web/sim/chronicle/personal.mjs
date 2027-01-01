@@ -153,7 +153,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     const words=person.battleLines?.[event.kind]??{
       rally:'敌兵闯阵！速来接应！',resist:'休得近前！',
       guard:'小心！护住大将！',withdraw:'各队撤下，莫要恋战！',
-      loss:event.retreat?'大将倒下了！快撤！':'大将倒下了！稳住阵脚！'
+      loss:event.retreat?'我军大将倒下了！快撤！':'我军大将倒下了！稳住阵脚！'
     }[event.kind]
     return {name,words:words.replace('{name}',person.name),speaker:event.speaker}
   }
@@ -200,14 +200,16 @@ export function createPersonal(g, sc, controlId, deployArmy) {
       const retreatHeard=front.army.calls?.some(e=>e.kind==='withdraw'&&e.team!==0&&
         front.army.ranks[e.recipient]?.pid===controlId)
       const title=command==='withdraw'?'撤回后阵':commanding&&defending?'守阵或从后帐撤离':
-        commanding&&retreatHeard&&!front.actors.some(a=>a.leader&&!a.hp)?'截击退敌或收队':enemyLeader?
-        (enemyLeader.hp?'迎战'+foe:'可收队归阵'):
+        enemyLeader?(enemyLeader.hp?'迎战'+foe:'暂停后可收队'):
+        commanding&&retreatHeard?'截击退敌或收队':
         commanding?(Math.hypot(front.actors[0].x-camp.x,front.actors[0].y+camp.z)<10?
           '寻敌将，截断退路':'突入敌军本阵'):command==='hold'?'坚守阵位':sk.site==='pass'&&front.actors[0].y>5?'穿过阵门，突入本阵':'击退前锋'
-      const task=led===controlId?{kind:'目标',title,detail:defending?'沿帐后通道撤出即令全军撤退。':retreatHeard?
+      const task=led===controlId?{kind:'目标',title,detail:defending?'沿帐后通道撤出即令全军撤退。':
+        enemyLeader&&!enemyLeader.hp?'敌将已倒下，收拢人马，等候查报。':retreatHeard?
         '听见敌军撤令。可追至后帐，或收队归阵。':'亲领'+companyName(row.number)+'，各备可分头进攻。'}:
         !captain?{kind:'随队',title:'跟随'+companyName(row.number)+'队旗',detail:sc.people[row.leader]?.name||post}:
         {kind:'军令',title,detail:commander?'军团长　'+commander.name:post}
+      if(enemyLeader&&!enemyLeader.hp&&task.title===title)task.regroup=true
       const file=side?.companies.find(c=>c.number===row.number)
       if(command!=='withdraw'&&file?.leader===controlId&&file.manual?.by===controlId){
         const action={move:'移动',follow:'跟随',charge:'冲锋',hold:'坚守',withdraw:'撤兵'}[file.manual.kind]

@@ -339,6 +339,7 @@ function notifyDetachments(sc,map,w,record){
   const company=record.units.find(row=>row.id===hq)
   if(!company)return
   const chief=sc.units[hq].leader
+  const loss=w.events.find(e=>e.kind==='fallen'&&e.actor===chief&&e.detail.skirmish===record.skirmish)
   for(const [unit,plan] of Object.entries(sc.detachments??{})){
     if(sc.units[unit].boss!==hq||sc.units[unit].side!==company.side||
        record.units.some(row=>row.id===unit))continue
@@ -348,21 +349,27 @@ function notifyDetachments(sc,map,w,record){
     const start=unitPoint(sc,w,hq)
     const topic='camp:'+record.skirmish
     const claims={site:record.site,retreated:company.routed}
+    const available=freeRunners(sc,w,hq).filter(pid=>record.witnesses.includes(pid))
+    // Keep a surviving eyewitness for the second report. A courier who
+    // only saw the column retreat cannot swear to the commander's fate.
+    const witness=loss&&available.find(pid=>loss.witnesses.includes(pid))
     for(const reserve of [false,true]){
-      if(reserve&&(!company.routed||!plan.via))continue
-      const from=freeRunners(sc,w,hq).at(-1)
-      if(!from||!record.witnesses.includes(from))break
+      if(reserve&&((!company.routed&&!loss)||!plan.via))continue
+      const runners=available.filter(pid=>!w.riders[pid])
+      const from=reserve&&witness&&!w.riders[witness]?witness:
+        runners.findLast(pid=>pid!==witness)??runners.at(-1)
+      if(!from)break
       const way=reserve?[pointOfSite(sc,plan.via),point]:[point]
       const prepared=route(map,start,way,true)
       const account={...claims}
+      if(!reserve&&!company.routed&&loss)account.checking=true
       if(reserve){
-        const fell=w.events.some(e=>e.kind==='fallen'&&e.actor===chief&&
-          e.detail.skirmish===record.skirmish&&e.witnesses.includes(from))
+        const fell=loss?.witnesses.includes(from)
         account.leader=sc.people[chief].name
         account.condition=fell?'fallen':record.witnesses.includes(chief)&&w.people[chief].alive?
           w.people[chief].wounded?'wounded':'alive':'unknown'
       }
-      sendMail(sc,map,w,true,{from,to,kind:'report',topic,claims:account,prepared})
+      sendMail(sc,map,w,true,{from,to,kind:'report',topic,claims:account,prepared,inPerson:true})
     }
   }
 }
@@ -748,7 +755,7 @@ function freeRunners(sc,w,unit) {
     !busy.has(id) && sc.people[id].role==='ashigaru')
 }
 
-function sendMail(sc, map, w, emitted, {from, to, kind, topic, claims, observedAt, orderId, receiptFor, prepared}) {
+function sendMail(sc, map, w, emitted, {from, to, kind, topic, claims, observedAt, orderId, receiptFor, prepared, inPerson}) {
   const sender = w.people[from]
   const recipient = w.people[to]
   if (!sender?.alive || !recipient) return {error: '人物不在'}
@@ -758,7 +765,8 @@ function sendMail(sc, map, w, emitted, {from, to, kind, topic, claims, observedA
   if (path.status !== 'found') return {error: '无使者或通路'}
   const unit=personUnit(sc,w,from)
   const original=receiptFor && w.mail.find(m=>m.kind==='order' && m.orderId===receiptFor)
-  const carrier=unit===personUnit(sc,w,to)?null:original?.carrier || freeRunners(sc,w,unit).at(-1)
+  const carrier=unit===personUnit(sc,w,to)?null:original?.carrier ||
+    (inPerson?freeRunners(sc,w,unit).find(pid=>pid===from):freeRunners(sc,w,unit).at(-1))
   if (carrier===undefined) return {error:'无可用信使'}
   const mail = {
     carrier,
@@ -1163,9 +1171,18 @@ function request(sc, map, w, input) {
 }
 
 function validateArmy(sc,w,sk,front){
-  const {ranks,shots,tick}=front.army
+  const {ranks,shots,tick,loss}=front.army
   const own=w.people[w.control].unit
   const units=[own,sk.units.find(id=>sc.units[id].side!==sc.units[own].side)]
+  if(loss){
+    const victim=front.actors.find(a=>a.id===loss.victim)
+    if(!victim?.leader||victim.side>=0||victim.hp!==0||loss.by!==victim.downedBy||
+       loss.by!=null&&!ranks.some(a=>a.team===0&&a.active&&a.pid===loss.by)||
+       !Number.isSafeInteger(loss.tick)||loss.tick<0||loss.tick>tick||
+       !Array.isArray(loss.witnesses)||new Set(loss.witnesses).size!==loss.witnesses.length||
+       loss.witnesses.some(pid=>pid===loss.victim||!ranks.some(a=>a.pid===pid&&a.active)))
+      throw Error('主将阵亡见证记录损坏')
+  }
   const index=new Map()
   units.forEach((u,team)=>{
     for(const c of w.companies[u])for(const pid of c.members){
@@ -1255,7 +1272,8 @@ function validateArmy(sc,w,sk,front){
   if(!Number.isSafeInteger(tick)||tick<0||ranks.length!==index.size||shots.some(s=>!ranks[s.source]||!ranks[s.target]))throw Error('军阵存档损坏')
   for(const [i,a] of ranks.entries()){
     const spec=index.get(a.pid)
-    if(a.guard!=null&&![0,-1,1].includes(a.guard)||
+    if(a.struckAt!=null&&(!a.command||!Number.isSafeInteger(a.struckAt)||a.struckAt<0||a.struckAt>tick)||
+        a.guard!=null&&![0,-1,1].includes(a.guard)||
         [a.evadeAfter,a.evadeUntil,a.fallBackUntil,a.rejoinUntil,a.lastThreat,a.readyAt,
           a.body?.defense?.evadeAt,a.body?.defense?.guardAt].some(t=>t!=null&&(!Number.isSafeInteger(t)||t<0))||
         a.fallBackUntil!=null&&![a.coverX,a.coverZ].every(Number.isFinite)||
@@ -1599,7 +1617,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
     return Object.entries(w.people[w.control].knowledge.messages)
       .filter(([,m])=>m.kind==='report'&&m.topic==='camp:'+id)
       .map(([mail,m])=>({mail,from:m.from,at:m.arrivedAt,site:sc.sites[m.claims.site].name,
-        retreated:m.claims.retreated,leader:m.claims.leader,condition:m.claims.condition}))
+        retreated:m.claims.retreated,checking:m.claims.checking,leader:m.claims.leader,condition:m.claims.condition}))
   }
   function holdDetachment(id){
     const unit=personUnit(sc,w,w.control),post=sc.detachments?.[unit]?.post
@@ -1629,11 +1647,13 @@ export function chronicle(sc, map, options = {}, saved = null) {
     const file=w.skirmishes[id].fieldCommands?.[unit]?.companies.find(c=>c.number===row?.number)
     const personal=w.skirmishes[id].personal?.[w.control]
     const first=personal?.relief
+    const strikes=(a.deeds??[]).filter(d=>d.skirmish===id&&d.kind==='defeated_commander')
     const company=Number.isInteger(file?.fit)?{label:companyName(file.number),fit:file.fit,
       leader:file.leader,name:flagBearer(file.leader),
       reliefWounded:!!first&&first.leader!==file.leader&&record.wounded.includes(first.leader)}:null
     return {id:record.id,skirmish:id,rounds:record.rounds,won:own.side===record.winner,company,
       escapeReported:!!personal?.escaped?.witness,
+      defeated:strikes.map(d=>sc.people[d.target].name),
       draw:!record.winner,fit:own.fit,wounded:a.wound===id,credit:deed?.id??null,
       fallen:(w.skirmishes[id].personal?.[w.control]?.fallen??[]).map(pid=>sc.people[pid].name)}
   }
@@ -1757,6 +1777,9 @@ export function chronicle(sc, map, options = {}, saved = null) {
     }
     const woundedIds=actors.filter(a=>!a.hp).map(a=>a.id)
     const fallenIds=result.fallen
+    if(!Array.isArray(fallenIds)||new Set(fallenIds).size!==fallenIds.length||
+       fallenIds.some(pid=>!actors.some(a=>a.id===pid&&a.leader&&a.side<0&&!a.hp)||
+         !sk.units.some(id=>sc.units[id].leader===pid)))throw Error('主将阵亡与亲战不符')
     if(result.outcome==='突围'){
       const camp=sc.sites[sk.site]?.headquarters,p=actors[0]
       if(!camp||!ranks||!p.hp||camp.unit!==personUnit(sc,w,p.id)||-p.y>camp.rear||
@@ -1798,8 +1821,17 @@ export function chronicle(sc, map, options = {}, saved = null) {
       const side = sc.people[id].side
       sk.morale ||= {}
       if(!ranks)sk.morale[side] = Math.max(0, (sk.morale[side] ?? 100) - casualtyShock(0,0,1))
-      pushEvent(w, 'fallen', id, personUnit(sc, w, id), witnesses,
-        {skirmish:sk.id, site:sk.site, side, personal:true, morale:sk.morale[side]})
+      const loss=w.field.front.army?.loss
+      const by=actors.find(a=>a.id===id).downedBy
+      const present=loss?.victim===id?loss.witnesses:witnesses
+      const event=pushEvent(w, 'fallen', id, personUnit(sc, w, id), present,
+        {skirmish:sk.id, site:sk.site, side, personal:true, by, morale:sk.morale[side]})
+      if(by&&members.has(by)&&sc.people[by].side!==side){
+        // Record the actual final blow separately from the existing
+        // victory award. The postwar council still decides any reward.
+        w.people[by].deeds.push({id:'fallen:'+event,kind:'defeated_commander',
+          target:id,skirmish:sk.id,site:sk.site,at:w.now,event})
+      }
     }
     // Personal actors have already consumed this interval, including
     // survivors. A second camera switch must not expose them to a second roll.

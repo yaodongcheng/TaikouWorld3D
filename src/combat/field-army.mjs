@@ -75,7 +75,16 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
   function copyNear(){
     for(const b of front.actors){
       const a=byId.get(b.id)
+      if(a===chief&&b.hp<a.hp&&b.hp&&b.hit)chief.struckAt=army.tick
       a.hp=b.hp;a.x=b.x;a.z=-b.y;a.yaw=Math.PI-b.dir
+    }
+    // Freeze the witnesses at the actual blow, not at the later muster.
+    // Ranks that arrive after this tick cannot testify to it.
+    if(chief?.detail&&!chief.hp&&!army.loss){
+      const victim=front.actors.find(b=>b.id===chief.pid)
+      const witnesses=ranks.filter(a=>a.active&&a.hp&&range(a,chief)<=16&&
+        (!site||site.clear(a,chief))).map(a=>a.pid)
+      army.loss={victim:chief.pid,by:victim?.downedBy,tick:army.tick,witnesses}
     }
   }
   copyNear()

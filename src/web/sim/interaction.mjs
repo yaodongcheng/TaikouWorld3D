@@ -193,7 +193,8 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   }
   function menu(index=0){
     const task=activeFront?.army&&sim.fieldStatus?.().task
-    const progress=activeFront?.army?sceneLabels.identity+'　'+sceneLabels.arm+'。'+(task?.title||sceneLabels.objective)+'。收队后归入本阵。':
+    const progress=activeFront?.army?sceneLabels.identity+'　兵种·'+sceneLabels.arm+'。'+
+      (task?.regroup?'敌将已倒下':task?.title||sceneLabels.objective)+'。收队后归入本阵。':
       activeFront?.labels?.company?'已击退 '+actors.filter(a=>a.side<0&&!a.hp).length+
       '/3，余 '+Math.ceil(activeFront.limit-activeFront.t)+' 秒。收队后不能再次出击。':null
     dialog(camp?'善照寺砦外':(sceneLabels.title||'东丘前线'),camp?'向队将问明军情，决定何时进军。':(progress||sceneLabels.blurb||'击退今川前锋。此刻收队，双方伤员仍计入军阵。'),[
@@ -490,7 +491,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
       if(Math.abs(p.x)>1||Math.abs(p.y)>1||Math.abs(p.z)>1)return
       const tag=i>=0&&!tags[i].hidden?tags[i]:null
       const top=tag?parseFloat(tag.style.top)-tag.offsetHeight/2:(1-p.y)*innerHeight/2
-      return {x:(1+p.x)*innerWidth/2,y:top-5,marked:!!tag,locked:!!tag&&actors[i]===target}
+      return {x:(1+p.x)*innerWidth/2,y:top-(tag?Math.max(10,innerHeight*.023):5),marked:!!tag,locked:!!tag&&actors[i]===target}
     })
     const title=status?.identity||sceneLabels.identity||''
     if(identity.textContent!==title)identity.textContent=title
