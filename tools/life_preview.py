@@ -15,7 +15,7 @@ def residents(root, include_costumes=False):
     actors = field_cast(root, nobunaga=selected_model('nobunaga'))
     actors['clips'].update(json.loads(subprocess.check_output(['node','tools/world-motion.mjs','--life'],cwd=root)))
     actors['hero'] = tokichiro(actors['bind'], articulated=True, model=selected_model('hideyoshi'))
-    actors['people'] = historical_armour(actors['foot'],('maeda_toshiie','shibata'))
+    actors['people'] = historical_armour(actors['foot'],('maeda_toshiie','shibata','yoshimoto'))
     # The compact cloth regression package retains both earlier sleeve rigs.
     for key in (['0806','0808','0810'] if include_costumes else ['0806','0810']):
         actors[key] = costume(key,[0,1,2,4,5,6])

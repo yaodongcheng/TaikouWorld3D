@@ -34,6 +34,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
         // own files enter alongside the close escort, not behind the camera.
         const command=c.leader===pid&&c.number===1
         if(command){x=files[c.number];z=team?-24:24}
+        if(command&&team&&site?.standard)({x,z}=site.standard)
         const escort=!team&&c.members.includes(front.actors[0].id)&&!detail&&role===1&&vanguard<4
         if(escort){
           x=(vanguard%2?1:-1)*(3.7+Math.floor(vanguard/2)*1.25)
@@ -60,6 +61,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
   }
   const byId=new Map(ranks.map(a=>[a.pid,a]))
   const focus=byId.get(front.actors[0].id)
+  const chief=ranks.find(a=>a.command&&a.team!==focus.team)
   const squad=columns[0].rows.find(c=>c.members.includes(focus.pid))
   front.bounds={minX:-25,maxX:25,minY:-27,maxY:27}
   front.labels.arm=armName[squad.arm]
@@ -149,15 +151,20 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
     if(a.frame>=end){a.clip='ready';a.frame=0;delete a.aim}
   }
   function nearby(combat){
+    const exposed=chief?.hp&&!chief.detail&&range(chief,focus)<7&&(!site||site.clear(chief,focus))
     // Never steal a live attack or projectile target from either solver.
     for(let i=1;i<front.actors.length;i++){
       const actor=front.actors[i],out=byId.get(actor.id)
+      // Keep the commander in the same slot through the end of combat.
+      // A fallen commander must still be in the named casualty ledger.
+      if(out.command)continue
+      const challenge=exposed&&!chief.detail&&out.team===chief.team
       if(!out.hp){
         out.down=(out.down||0)+1
         if(out.down<25)continue
-      }else if(!idle(actor)||range(out,focus)<6||actor.hit)continue
-      let incoming,nearest=out.hp?range(out,focus)-2:Infinity
-      for(const a of ranks){
+      }else if(!idle(actor)||range(out,focus)<(challenge?4:6)||actor.hit)continue
+      let incoming=challenge?chief:null,nearest=out.hp?range(out,focus)-2:Infinity
+      if(!challenge)for(const a of ranks){
         if(people[a.pid].weapon!=='katana'||a.standard||!a.hp||a.team!==out.team||a.detail||!a.active||a.role!==1||a.aim!=null||a.captain||!ai.canTransfer(a))continue
         const d=range(a,focus)
         if(d>=nearest||army.shots.some(s=>s.target===a.id)||ranks.some(b=>b.aim===a.id))continue
@@ -166,6 +173,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
       if(!incoming)continue
       const a=incoming,p=people[a.pid],b=fighter(a.pid,actor.side,a.x,-a.z,p.max)
       b.dir=Math.PI-a.yaw;b.hp=a.hp;b.equipment=fieldEquipment(p)
+      if(challenge){a.active=true;b.leader=true;b.pressLeader=true}
       for(const key of ['stamina','medicine','stance'])b[key]=a.body?.[key]??p[key]
       out.body={stamina:actor.stamina,medicine:actor.medicine,stance:actor.stance}
       out.detail=false;out.clip=out.hp?'ready':'fallBack';out.frame=out.hp?0:50

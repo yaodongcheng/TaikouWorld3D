@@ -565,6 +565,92 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   assert.deepEqual(settled.skirmishes[session.skirmish.id].physical,roster)
   assert.equal(game.player.money,20)
   assert.equal(game.player.merit,28)
+
+  // Prior saves at regroup predate the explicit battle reference.
+  delete game.area.council.dispatch.battle
+  restore()
+  assert.equal(game.itinerary().column.waiting,true)
+  for(let i=0;i<100&&!game.briefing;i++)game.advanceColumn(1)
+  assert.equal(game.briefing?.stage,'reportBattle')
+  const after=game.area.council.dispatch.after
+  const report=JSON.parse(game.save().world).aftermath.find(r=>r.id===after.id)
+  assert.equal(report.skirmish,session.skirmish.id)
+  assert.equal(after.won,report.winner==='oda')
+  assert.deepEqual(after.fallen,[])
+  const time=game.now,merit=game.player.merit
+  assert.equal(merit,28+Number(!!after.credit))
+  game.advanceColumn(1)
+  assert.equal(game.now,time)
+  game.readDispatch()
+  restore()
+  assert.equal(game.briefing.index,1)
+  assert.ok(game.readDispatch())
+  assert.equal(game.itinerary().column.target,'kiy')
+  assert.equal(game.itinerary().column.arrived,false)
+  game.advanceColumn(.5)
+  restore()
+  for(let i=0;i<25&&game.itinerary();i++)game.advanceColumn(1)
+  assert.equal(game.itinerary(),null)
+  assert.equal(game.area.phase,'free')
+  assert.equal(game.player.careerSite,'kiy')
+  assert.equal(game.guide.title,'向宁宁报平安')
+  assert.equal(game.context,null)
+  walk(game,game.guide.target.x,game.guide.target.y+1)
+  tap(game,'ok',game.context.id)
+  assert.equal(game.area.text.role,'neighbor')
+  for(let i=0;i<5&&game.area.phase==='dispatch';i++)play(game,'ok')
+  restore()
+  assert.equal(game.player.relations.nene,after.won?'已订婚':'约定归来再议')
+  assert.equal(game.guide.title,'自由行动')
+  assert.equal(game.player.merit,merit)
+  assert.equal(JSON.parse(game.save().world).units.oda.at,'kiy')
+
+  // Controlled fixture for line of sight and named losses. No claim that
+  // this simulation walked the approach or struck with a rendered sword.
+  let open=false
+  const terrain={standard:{x:0,z:-23},place:(x,z)=>({x,z}),slide:(x,z,u,v)=>({x:u,z:v}),
+    steer:(a,x,z,u,v)=>({x:u,z:v}),clear:()=>open}
+  game=experience(survey,JSON.parse(JSON.stringify(start)))
+  const raid=game.engage(terrain)
+  const chief=raid.front.army.ranks.find(a=>a.pid==='yoshimoto')
+  Object.assign(raid.front.actors[0],{x:chief.x,y:-chief.z-2})
+  advance(raid,12)
+  assert.ok(!raid.front.roster.includes(chief.pid))
+  open=true
+  advance(raid,12)
+  assert.equal(raid.front.roster.filter(id=>id===chief.pid).length,1)
+  assert.equal(raid.game.fieldStatus().task.title,'迎战今川义元')
+  restore()
+  const duel=game.engage(terrain)
+  const rival=duel.front.actors.find(a=>a.id===chief.pid)
+  assert.ok(rival.leader)
+  rival.hp=0
+  advance(duel,64)
+  const outcome=duel.game.fight({leave:true},fixtureContact).result
+  assert.deepEqual(outcome.fallen,[chief.pid])
+  const savedRaid=game.save(),snapshot=JSON.parse(savedRaid.world)
+  assert.equal(snapshot.people.yoshimoto.alive,false)
+  assert.equal(snapshot.skirmishes[raid.skirmish.id].status,'active')
+  // A commander loss alone is not a victory. Exercise the existing
+  // withdrawal rule separately, including reload on the award line.
+  snapshot.skirmishes[raid.skirmish.id].stances.ima='撤退'
+  game=experience(survey,{...savedRaid,world:JSON.stringify(snapshot)})
+  game.advanceColumn(1)
+  assert.equal(game.area.council.dispatch.after.won,true)
+  game.readDispatch()
+  assert.match(game.briefing.words,/今川义元/)
+  game.readDispatch()
+  restore()
+  assert.ok(game.readDispatch())
+  for(let i=0;i<25&&game.itinerary();i++)game.advanceColumn(1)
+  assert.equal(game.player.merit,29)
+  assert.equal(game.player.careerSite,'kiy')
+  assert.equal(game.player.relations.nene,'约定归来再议')
+  walk(game,game.guide.target.x,game.guide.target.y+1)
+  use('交谈');through();restore()
+  assert.equal(game.player.relations.nene,'已订婚')
+  assert.equal(game.player.merit,29)
+  assert.equal(game.guide.title,'自由行动')
 })
 
 test('生涯空闲快进保留机会窗口的开启、关闭与暂停语义',async()=>{

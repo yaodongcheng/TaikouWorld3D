@@ -220,11 +220,12 @@ async function enterBattle(){
 }
 function updateRoute(){
   if(!travelFrame?.dataset.ready)return
+  if(!game.itinerary())return closeMap()
   const line=game.briefing,stage=game.area.council.dispatch.stage
   const p=game.itinerary().column
   if(!p)return
-  travelFrame.contentWindow.postMessage({type:'life:column',column:p},'*')
-  const key=[stage,line?.index,p.target,p.weather].join('/')
+  travelFrame.contentWindow.postMessage({type:'life:column',column:p,date:date()},'*')
+  const key=[stage,line?.index,p.target,p.weather,p.status].join('/')
   if(key===routeKey)return
   routeKey=key
   field.replaceChildren();gear.hidden=true
@@ -242,7 +243,7 @@ function updateRoute(){
   }else if(stage==='personal'){
     enterBattle()
   }else{
-    taskStrip(field,disclosure,'taskDetail')({kind:'军令',title:p.status,detail:p.regroup?'本队仍在交锋。这次近战已结束，不能再次出击。':
+    taskStrip(field,disclosure,'taskDetail')({kind:'军令',title:p.status,detail:p.regroup?'本队仍在交锋，随队等候战报。':
       '织田信长　'+(p.arrived?'在原地等候后令':'随本队自动行军，可移镜观察。')})
     travelFrame.focus()
   }
@@ -281,6 +282,7 @@ addEventListener('message',event=>{
     if(game.area.trip.order)updateRoute()
   }else if(data?.type==='life:advance'){
     const column=game.advanceColumn(data.seconds)
+    if(!game.itinerary()){checkpoint(true);closeMap();return}
     if(column){
       updateRoute()
       if(column.arrived&&!column.waiting||game.now-lastSave>=120)checkpoint(true)

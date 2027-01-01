@@ -139,7 +139,10 @@ export function createPersonal(g, sc, controlId, deployArmy) {
       const offset=state.mode==='career'?8:0
       if(!front.army||!row)return {identity,offset}
       const command=front.army.sides?.find(s=>s.unit===unit)?.order
-      const title=command==='withdraw'?'撤回后阵':command==='hold'?'坚守阵位':'击退前锋'
+      const enemyLeader=front.actors.find(a=>a.side<0&&a.leader)
+      const title=command==='withdraw'?'撤回后阵':enemyLeader?
+        (enemyLeader.hp?'迎战'+sc.people[enemyLeader.id].name:sc.people[enemyLeader.id].name+'倒下，收队'):
+        command==='hold'?'坚守阵位':sk.site==='pass'&&front.actors[0].y>5?'穿过阵门，突入本阵':'击退前锋'
       const task=led===controlId?{kind:'目标',title,detail:labels.arm}:
         !captain?{kind:'随队',title:'跟随'+companyName(row.number)+'队旗',detail:sc.people[row.leader]?.name||post}:
         {kind:'军令',title,detail:commander?'军团长　'+commander.name:post}
@@ -161,7 +164,8 @@ export function createPersonal(g, sc, controlId, deployArmy) {
         army?.copyNear()
         const deployed=front.army?.ranks.filter(a=>a.active&&!a.detail)??[]
         const woundedIds = [...front.actors.filter(a=>!a.hp).map(a=>a.id),...deployed.filter(a=>!a.hp).map(a=>a.pid)]
-        const fallenIds = front.actors.slice(3).filter(a => !a.hp && a.leader).map(a => a.id)
+        const fallenIds = front.actors.slice(3).filter(a => !a.hp && a.leader &&
+          sk.units.some(id=>sc.units[id].leader===a.id)).map(a => a.id)
         const losses = {}
         for (const id of woundedIds) {
           const side = sc.people[id].side
@@ -173,7 +177,8 @@ export function createPersonal(g, sc, controlId, deployArmy) {
           outcome:front.outcome, at:g.time, start:front.start, losses,
           hits:front.hits || 0, parries:front.parries || 0, deflects:front.deflects || 0,
           alliedBlocks:front.alliedBlocks || 0, enemyBlocks:front.enemyBlocks || 0,
-          bodies:[...front.roster,...deployed.map(a=>a.pid)], title:labels.title, lossText,
+          bodies:[...front.roster,...deployed.map(a=>a.pid)], title:labels.title,
+          lossText:army&&fallenIds.length?fallenIds.map(id=>sc.people[id].name).join('、')+'已倒下。'+lossText:lossText,
         }
         front.result.fallen = fallenIds
         sync()

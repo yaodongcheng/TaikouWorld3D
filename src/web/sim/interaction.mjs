@@ -188,7 +188,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   function finish(r){
     const lossText=r.lossText||('织田军负伤 '+r.losses.oda+' 人，今川军负伤 '+r.losses.ima+' 人。')
     if(activeFront?.army){
-      const note=r.outcome==='负伤'?sceneLabels.rescue:'归队后原地候命。'
+      const note=r.outcome==='负伤'?sceneLabels.rescue:'归队后随本队等候战报。'
       return dialog(r.title+' · '+r.outcome,'亲战命中 '+r.hits+' 次。'+lossText+'　'+note,
         [['返回军阵',()=>leave('return')]],null)
     }

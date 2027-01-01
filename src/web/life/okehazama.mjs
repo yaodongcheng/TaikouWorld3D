@@ -78,7 +78,8 @@ export function approach(data){
     if(segment(x,z,x,v))return {x,z:v}
     return {x,z}
   }
-  return {height,grid,blocked,occluded,clear,place,steer,slide,data}
+  // Local coordinates of the standard behind the central curtain opening.
+  return {height,grid,blocked,occluded,clear,place,steer,slide,data,standard:{x:0,z:-23}}
 }
 
 export function dressApproach(T,scene,mats,site,rain){

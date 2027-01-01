@@ -327,8 +327,16 @@ function connectCareerMap(desk,travel,inspect){
       desk.onSelection=desk.onTravel=lock
       lock()
       $('travelKeys').textContent='WASD 移镜 · F 跟随 · 空格暂停'
+      const fit=account.querySelector('[data-stat="company"] b')
       window.addEventListener('message',e=>{
-        if(e.source===parent&&e.data?.type==='life:column')travel.column(e.data.column)
+        if(e.source!==parent||e.data?.type!=='life:column')return
+        const {column,date}=e.data
+        if(fit&&fit.textContent!==String(column.count))fit.textContent=column.count
+        if(date&&date!==route.date){
+          route.date=date
+          $('datePlate').lastElementChild.textContent=date
+        }
+        travel.column(column)
       })
       travel.column(route.column)
       $('locate').click()

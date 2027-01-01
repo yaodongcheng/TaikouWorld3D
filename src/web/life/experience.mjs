@@ -467,6 +467,8 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   function guide(){
     const task=journey.task()
     if(task)return task
+    if(me()===hero&&s.council.dispatch.stage==='returned')
+      return {kind:'日程',title:'自由行动',detail:'已经回到清洲。'}
     const cue=encounter()
     if(cue){
       if(cue.role==='courier'||cue.role==='elder'||cue.role==='neighbor'){
@@ -823,6 +825,8 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       const frame=tick(input,combat)
       if(frame.result&&d.stage==='personal'){
         d.stage='regroup'
+        d.battle=session.skirmish.id
+        d.fraction=0
         d.result=frame.result
         const actor=frame.actors[0]
         Object.assign(hero,{hp:actor.hp,stamina:actor.stamina,medicine:actor.medicine})

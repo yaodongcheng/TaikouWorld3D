@@ -1419,11 +1419,35 @@ export function chronicle(sc, map, options = {}, saved = null) {
     const point=unitPoint(sc,w,unit)
     const next=u.path?position(u.path,Math.min(u.path.end,w.now+1)):point
     const squad=w.companies?.[unit]?.find(c=>c.members.includes(w.control))
+    // A rout has a real path but no new order. Never mistake completion
+    // of the outbound order for arrival back at the garrison.
+    const target=u.path?.goal??order.to
     return {company:squad?companyName(squad.number):null,x:point.x,y:point.y,heading:Math.atan2(next.y-point.y,next.x-point.x),
-      unit,issuedAt:order.issuedAt,arrival:order.arrival,now:w.now,site:u.at,
-      target:order.to,siteName:sc.sites[u.at]?.name,goalName:sc.sites[order.to]?.name,contact:u.skirmish,
+      unit,issuedAt:u.path?.start??order.issuedAt,arrival:u.path?.end??order.arrival,now:w.now,site:u.at,
+      target,siteName:sc.sites[u.at]?.name,goalName:sc.sites[target]?.name,contact:u.skirmish,
+      moving:!!u.path,round:w.skirmishes[u.skirmish]?.round,
       weather:weatherAt(sc,w.now)?.kind,count:unitMembers(sc,w,unit).length,
-      arrived:order.state==='completed'||!!u.skirmish}
+      arrived:!u.path&&(order.state==='completed'||!!u.skirmish)}
+  }
+  function battleReport(id){
+    const record=w.aftermath?.find(r=>r.skirmish===id)
+    const unit=personUnit(sc,w,w.control),a=w.people[w.control]
+    const own=record?.units.find(row=>row.id===unit)
+    if(w.mode!=='career'||!own||!record.witnesses.includes(w.control))return null
+    const deed=a.deeds?.find(d=>d.record===record.id&&d.kind==='survived_victory')
+    return {id:record.id,skirmish:id,rounds:record.rounds,won:own.side===record.winner,
+      draw:!record.winner,fit:own.fit,wounded:a.wound===id,credit:deed?.id??null,
+      fallen:(w.skirmishes[id].personal?.[w.control]?.fallen??[]).map(pid=>sc.people[pid].name)}
+  }
+  function disbandAtHome(id){
+    const report=battleReport(id),unit=w.units[personUnit(sc,w,w.control)]
+    if(!report||fieldLock||unit.skirmish||unit.path||unit.at!==unit.home)return null
+    const a=w.people[w.control]
+    a.careerSite=unit.at
+    // First aid permits walking in town. Keep the wound and its battle ID
+    // on the roll, so the casualty cannot fight again or collect a deed.
+    if(a.alive&&a.wounded&&a.hp===0)a.hp=1
+    return {hp:a.hp,stamina:a.stamina,medicine:a.medicine}
   }
   function musterReport(orderId,reinforcement,topic){
     const point=column(orderId)
@@ -1611,7 +1635,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       if (on) w.pause[reason] = true
       else delete w.pause[reason]
       return true
-    }, view, save, bindResident, bindCouncil, depart, column, musterReport, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
+    }, view, save, bindResident, bindCouncil, depart, column, musterReport, battleReport, disbandAtHome, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
     get paused() { return Object.keys(w.pause).length > 0 }, state() { return clone(w) },
     lockField, unlockField, syncField, switchField, commitPersonal, fieldAdvance}
 }
