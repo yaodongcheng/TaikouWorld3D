@@ -1163,9 +1163,18 @@ function validateArmy(sc,w,sk,front){
       !front.drivers?.includes(ranks[e.recipient]?.pid)))throw Error('备队听者记录损坏')
     spoken.add(key)
   }
-  if(heard!=null&&(!Number.isInteger(heard.index)||!calls[heard.index]||
-    !Number.isInteger(heard.listener)||ranks[heard.listener]?.pid!==w.control||
-    calls[heard.index].recipient!==heard.listener))throw Error('备队听者记录损坏')
+  if(heard!=null){
+    const {index,listener,others=[]}=heard
+    if(!Number.isInteger(listener)||ranks[listener]?.pid!==w.control||
+      !Array.isArray(others)||others.length>=calls.length)throw Error('备队听者记录损坏')
+    const speakers=new Set()
+    for(const i of [index,...others]){
+      const event=calls[i]
+      if(!Number.isInteger(i)||event?.recipient!==listener||speakers.has(event.speaker))
+        throw Error('备队听者记录损坏')
+      speakers.add(event.speaker)
+    }
+  }
   if(!Number.isSafeInteger(tick)||tick<0||ranks.length!==index.size||shots.some(s=>!ranks[s.source]||!ranks[s.target]))throw Error('军阵存档损坏')
   for(const [i,a] of ranks.entries()){
     const spec=index.get(a.pid)

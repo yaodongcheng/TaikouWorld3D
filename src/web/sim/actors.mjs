@@ -343,7 +343,7 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
     obj.position.set(x,y,z);obj.rotation.set(pitch,yaw,0,'YXZ');obj.updateMatrix()
     mesh.setMatrixAt(mesh.count++,obj.matrix)
   }
-  return (army,camera)=>{
+  return (army,camera,speakers)=>{
     const leaders=officers?.(army)
     for(const b of batches)b.g.instanceCount=0
     for(const mesh of [flags,poles,bolts,shadows,flash,smoke,trace])mesh.count=0
@@ -368,7 +368,11 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
         put(flags,x+.15*Math.cos(a.yaw),ground+2.12,z-.15*Math.sin(a.yaw),a.yaw,0,.5)
         put(poles,x,ground+1.68,z,a.yaw,0,.5)
       }
-      if(a.detail||a.command&&leaders?.has(a.pid))continue
+      if(a.detail)continue
+      if(a.command&&leaders?.has(a.pid)){
+        if(speakers?.has(a.id))speakers.set(a.id,ground)
+        continue
+      }
       point.set(a.x,ground+1,a.z).applyMatrix4(camera.matrixWorldInverse)
       const depth=-point.z
       if(depth<.3||Math.abs(point.x)>depth*camera.aspect*.62+2||Math.abs(point.y)>depth*.62+2)continue
@@ -385,6 +389,7 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
         horses.push(a,ground,mounted+pose.row,mounted+pose.next,pose.weight)
         y+=(pack.horse.height[pose.row]-.5)*(a.hp?1:Math.max(0,1-a.frame/51))
       }
+      if(speakers?.has(a.id))speakers.set(a.id,y)
       const clip=clips[a.clip]
       const {row,next,weight}=samplePoseRows(sample,clip,a.frame,{loop:!!a.hp&&a.aim==null,
         stride:level===levels.length-1?4:1,interpolate:level<2})

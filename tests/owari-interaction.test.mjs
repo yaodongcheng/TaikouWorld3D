@@ -1,5 +1,5 @@
 import './combat.test.mjs'
-import {fieldHour} from '../src/web/shared/field-status.mjs'
+import {fieldCall,fieldHour} from '../src/web/shared/field-status.mjs'
 import {fixtureContact} from './fixture-contact.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -7,6 +7,44 @@ import {readFileSync} from 'node:fs'
 import {fighter,melee} from '../src/combat/melee.mjs'
 
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
+test('E21 follows each speaker, keeps the pointer on its owner and yields overlapping space',t=>{
+  const nodes=[]
+  const parent={clientWidth:1280,clientHeight:720,querySelector:()=>({offsetHeight:70}),append:n=>nodes.push(n)}
+  const previous=globalThis.document
+  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document})
+  globalThis.document={createElement:tag=>({
+    style:{},offsetHeight:90,offsetWidth:tag==='b'?80:300,
+    toggleAttribute(key,on){this[key]=on},
+    append(words,name){this.firstChild=words;this.lastChild=name}
+  })}
+  const draw=fieldCall(parent)
+  const calls=[{speaker:5,name:'敌将',words:'迎战'},{speaker:2,name:'近卫',words:'示警'}]
+  const paint=x=>draw(calls,id=>id===5?{x:650,y:310,locked:true}:x&&{x,y:300})
+  paint(150)
+  assert.deepEqual(nodes.map(n=>n.lastChild.textContent),['敌将','近卫'])
+  assert.ok(nodes.every(n=>!n.hidden))
+  assert.deepEqual(nodes.map(n=>n['data-locked']),[true,false])
+  paint(75)
+  assert.equal(nodes[1].style.transform,'translate(-75px,210px)')
+  assert.equal(nodes[1].firstChild.style.transform,'translateX(75px)')
+  paint(645)
+  assert.deepEqual(nodes.map(n=>n.hidden),[false,true])
+  paint(null)
+  assert.ok(nodes[1].hidden)
+  draw(calls,id=>({x:id===5?110:1170,y:120}))
+  assert.ok(nodes.every(n=>n.hidden))
+  draw(calls.slice(0,1),()=>({x:505,y:168}))
+  assert.equal(nodes[0].style.transform,'translate(355px,84px)')
+  assert.ok(!nodes[0].hidden)
+  draw(calls.slice(0,1),()=>({x:505,y:140,marked:true}))
+  assert.equal(nodes[0].firstChild.style.transform,'translateX(80px)')
+  assert.ok(!nodes[0].hidden)
+  paint(1000)
+  assert.ok(nodes.every(n=>!n.hidden))
+  draw(null)
+  assert.ok(nodes.every(n=>n.hidden))
+  assert.equal(nodes.length,2)
+})
 test('scene and campaign clocks agree across noon and midnight',()=>{
   assert.equal(fieldHour(0,8),'辰时')
   assert.equal(fieldHour(3*3600,8),'午时')

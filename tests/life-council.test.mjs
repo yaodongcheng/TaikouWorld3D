@@ -41,12 +41,19 @@ test('同一突阵换本能寺攻守双方，听见对方剧本，近卫护主�
     const {front,game}=createPersonal(g,sc,control,(...args)=>fieldArmy(...args,commandRanks))
     const chief=front.army.ranks.find(a=>a.pid===enemy)
     Object.assign(front.actors[0],{x:chief.x,y:2-chief.z})
-    for(let i=0;i<36&&!game.fieldStatus().call;i++)game.fight({x:0,y:0},fixtureContact)
+    for(const a of front.army.ranks)if(!a.team&&a.guard)
+      Object.assign(a,{x:chief.x+a.guard*3,z:chief.z+2})
+    for(let i=0;i<36&&!game.fieldStatus().calls;i++)game.fight({x:0,y:0},fixtureContact)
     const {calls,ranks}=front.army
     assert.ok(calls.every(e=>ranks[e.speaker].pid!==control))
     assert.equal(calls.find(e=>e.team===0)?.kind,'guard')
-    assert.equal(game.fieldStatus().call?.words,words)
-    assert.equal(game.fieldStatus().call.name,'敌将')
+    const heard=game.fieldStatus().calls
+    assert.deepEqual(heard.map(c=>c.name),['敌将','近卫'])
+    assert.equal(heard[0].words,words)
+    assert.equal(ranks[heard[0].speaker].pid,enemy)
+    assert.ok(ranks[heard[1].speaker].guard)
+    ranks[heard[1].speaker].hp=0
+    assert.deepEqual(game.fieldStatus().calls,[heard[0]])
   }
 })
 
@@ -738,14 +745,15 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   advance(raid,12)
   assert.ok(!raid.front.roster.includes(chief.pid))
   assert.equal(raid.game.fieldStatus().opponent,undefined)
-  assert.equal(raid.game.fieldStatus().call,undefined)
+  assert.equal(raid.game.fieldStatus().calls,undefined)
   open=true
   advance(raid,12)
   assert.equal(raid.front.roster.filter(id=>id===chief.pid).length,1)
-  if(!raid.game.fieldStatus().call)assert.equal(raid.game.fieldStatus().task.title,'迎战敌将')
+  if(!raid.game.fieldStatus().calls)assert.equal(raid.game.fieldStatus().task.title,'迎战敌将')
   assert.equal(raid.game.fieldStatus().opponent,'yoshimoto')
-  for(let i=0;i<24&&!raid.game.fieldStatus().call;i++)advance(raid,1)
-  const cry=raid.game.fieldStatus().call
+  for(let i=0;i<24&&!raid.game.fieldStatus().calls;i++)advance(raid,1)
+  const cry=raid.game.fieldStatus().calls[0]
+  assert.equal(cry.speaker,chief.id)
   assert.equal(cry?.name,'今川义元')
   assert.match(cry.words,/今川义元/)
   assert.equal(raid.game.fieldStatus().task.title,'迎战今川义元')
@@ -754,6 +762,10 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   tampered.field.front.army.heard.listener=chief.id
   assert.throws(()=>experience(survey,{...wrong,world:JSON.stringify(tampered)}),/听者/)
   const encounter=tampered.field.front.army
+  encounter.heard.listener=0
+  encounter.heard.others=[encounter.heard.index]
+  assert.throws(()=>experience(survey,{...wrong,world:JSON.stringify(tampered)}),/听者/)
+  delete encounter.heard.others
   encounter.calls[encounter.heard.index].recipient=chief.id
   assert.throws(()=>experience(survey,{...wrong,world:JSON.stringify(tampered)}),/听者/)
   delete encounter.calls[encounter.heard.index].recipient
@@ -765,12 +777,12 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   const rival=duel.front.actors.find(a=>a.id===chief.pid)
   assert.ok(rival.leader)
   assert.deepEqual(duel.front.army.calls,calls)
-  assert.deepEqual(duel.game.fieldStatus().call,cry)
+  assert.deepEqual(duel.game.fieldStatus().calls,[cry])
   assert.equal(duel.game.fieldStatus().opponent,chief.pid)
   rival.hp=0
   assert.equal(duel.game.fieldStatus().opponent,undefined)
   advance(duel,64)
-  assert.equal(duel.game.fieldStatus().call,undefined)
+  assert.equal(duel.game.fieldStatus().calls,undefined)
   const outcome=duel.game.fight({leave:true},fixtureContact).result
   assert.deepEqual(outcome.fallen,[chief.pid])
   const savedRaid=game.save(),snapshot=JSON.parse(savedRaid.world)

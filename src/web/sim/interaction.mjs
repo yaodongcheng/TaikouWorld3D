@@ -465,9 +465,25 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
       }
     }
     updateOffer()
-    ranks?.(activeFront?.army,camera)
     const status=sim.fieldStatus?.()
-    updateCall(panel.hidden&&!command?.active&&!skip&&status?.call,right)
+    const calls=panel.hidden&&!command?.active&&!skip&&status?.calls
+    const speakers=calls?.length?new Map(calls.map(c=>[c.speaker,null])):null
+    ranks?.(activeFront?.army,camera,speakers)
+    updateCall(calls,id=>{
+      const rank=activeFront.army.ranks[id]
+      if(!rank?.active||!rank.hp||site&&!site.clear({x:a.x,z:-a.y},rank))return
+      // Promotion swaps actor slots. Follow the ID through that handoff,
+      // using the interpolated body up close and the drawn mount in formation.
+      const i=rank.detail?actors.findIndex(b=>b.id===rank.pid):-1
+      const x=i<0?rank.x:visible[i].x,z=i<0?rank.z:-visible[i].y
+      const ground=i<0?speakers.get(id):height(x,z)
+      if(ground==null)return
+      const p=new T.Vector3(x,ground+2.16,z).project(camera)
+      if(Math.abs(p.x)>1||Math.abs(p.y)>1||Math.abs(p.z)>1)return
+      const tag=i>=0&&!tags[i].hidden?tags[i]:null
+      const top=tag?parseFloat(tag.style.top)-tag.offsetHeight/2:(1-p.y)*innerHeight/2
+      return {x:(1+p.x)*innerWidth/2,y:top-5,marked:!!tag,locked:!!tag&&actors[i]===target}
+    })
     const title=status?.identity||sceneLabels.identity||''
     if(identity.textContent!==title)identity.textContent=title
     hour(fieldHour(sim.time,status?.offset))

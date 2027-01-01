@@ -216,23 +216,33 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
   // A listener must be present at emission. Moving into range later, changing
   // camera or resuming the fight cannot replay another person's experience.
   function overhear(start){
-    const listener=byId.get(front.actors[0].id)
-    for(let i=start;i<(army.calls?.length??0);i++){
-      const event=army.calls[i],speaker=ranks[event.speaker]
-      if(!listener?.hp||speaker===listener||range(speaker,listener)>16||
-        site&&!site.clear(speaker,listener))continue
-      const previous=army.calls[army.heard?.index]
-      if(previous?.tick===event.tick&&previous.intruder===listener.id)continue
-      army.heard={index:i,listener:listener.id}
+    const listener=byId.get(front.actors[0].id),heard=army.heard
+    const live=new Map()
+    function keep(index,fresh){
+      const event=army.calls[index],speaker=ranks[event.speaker]
+      if(fresh&&(speaker===listener||range(speaker,listener)>16||site&&!site.clear(speaker,listener)))return
+      if(!speaker.hp||army.tick-event.tick>=84||speaker.impact?.tick>=event.tick||
+        event.intruder!=null&&!ranks[event.intruder].hp||
+        front.actors.some(a=>a.id===speaker.pid&&a.hit))return
+      if(fresh)event.recipient=listener.id
+      live.set(event.speaker,index)
     }
-    const heard=army.heard
-    if(!heard)return
-    const event=army.calls[heard.index],speaker=ranks[event.speaker]
-    const struck=front.actors.some(a=>a.id===speaker.pid&&a.hit)
-    if(!speaker.hp||!listener?.hp||struck||heard.listener!==listener.id||
-      army.tick-event.tick>=84||speaker.impact?.tick>=event.tick||
-      event.intruder!=null&&!ranks[event.intruder].hp)delete army.heard
-    else if(heard.index>=start)event.recipient=listener.id
+    if(listener?.hp){
+      if(heard?.listener===listener.id){
+        keep(heard.index,false)
+        for(const i of heard.others??[])keep(i,false)
+      }
+      for(let i=start;i<army.calls.length;i++)keep(i,true)
+    }
+    // One line per speaker. The direct challenge gets first choice of
+    // screen space, but never erases another soldier's warning.
+    const priority=i=>Number(army.calls[i].intruder===listener.id)
+    const [index,...others]=[...live.values()].sort((a,b)=>priority(b)-priority(a)||b-a)
+    if(index==null)delete army.heard
+    else{
+      army.heard={index,listener:listener.id}
+      if(others.length)army.heard.others=others
+    }
   }
   function step(combat){
     copyNear()

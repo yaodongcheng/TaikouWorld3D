@@ -217,13 +217,14 @@ test('本阵警戒服从目击与遮挡，步骑回援，远射掩护，失去�
 })
 
 test('本阵喊话按实际目击者和闯阵者选择，主将由人接管只听到近卫，换边不改判据',()=>{
-  function stage(team,player,guards=true){
+  function stage(team,player,guards=true,wall=false){
     const {front,columns,ranks}=skirmishFixture([[team,0,0,1,{command:true}],
       [team,1,0,1,{guard:1}],[1-team,3,0],[1-team,8,0]])
     columns[team].commander='s0'
     if(!guards)ranks[1].hp=0
+    if(guards==='distant')ranks[1].x=25
     commandRanks(front.army,columns,ranks[player],{
-      move:()=>{},engage:()=>{},visible:()=>true
+      move:()=>{},engage:()=>{},visible:a=>!wall||a!==ranks[1]
     }).step(1,[4,4])
     return front.army.calls
   }
@@ -235,6 +236,8 @@ test('本阵喊话按实际目击者和闯阵者选择，主将由人接管只�
     assert.equal(stage(team,0)[0].speaker,1)
     assert.equal(stage(team,0)[0].kind,'guard')
     assert.equal(stage(team,0,false),undefined)
+    assert.equal(stage(team,0,'distant'),undefined)
+    assert.equal(stage(team,0,true,true),undefined)
   }
 })
 

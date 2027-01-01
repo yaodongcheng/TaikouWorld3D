@@ -80,6 +80,7 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     const withdrawing=side.order==='withdraw'
     if(!withdrawing&&!seen)return
     const guard=!withdrawing&&own[team].find(a=>a.guard&&a.active&&a.hp&&!a.detail&&a.pid!==controlled&&
+      range2(a.x-chief.x,a.z-chief.z)<169&&(!actions.visible||actions.visible(a,seen))&&
       !groups[c.group[a.id]].state.manual&&groups[c.group[a.id]].state.order!=='withdraw')
     const speaker=chief.pid===controlled?guard:chief
     if(!speaker)return

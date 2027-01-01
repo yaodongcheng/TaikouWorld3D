@@ -130,10 +130,10 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     return calls?.some(e=>ranks[e.speaker].pid===pid&&ranks[e.recipient]?.pid===controlId&&
       lines?.[e.kind]?.includes('{name}'))
   }
-  function battleCall(){
+  function battleCall(index){
     const army=front.army,heard=army?.heard
     if(!heard||front.outcome||controlId!==g.control)return
-    const event=army.calls[heard.index],source=army.ranks[event.speaker]
+    const event=army.calls[index],source=army.ranks[event.speaker]
     const listener=army.ranks[heard.listener]
     if(listener.pid!==controlId||!source.hp||!listener.hp||army.tick-event.tick>=84)return
     if(front.actors.some(a=>a.id===source.pid&&(!a.hp||a.hit)))return
@@ -145,7 +145,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
       rally:'敌兵闯阵！速来接应！',resist:'休得近前！',
       guard:'小心！护住大将！',withdraw:'各队撤下，莫要恋战！'
     }[event.kind]
-    return {name,words:words.replace('{name}',person.name),dx:source.x-listener.x,dz:source.z-listener.z}
+    return {name,words:words.replace('{name}',person.name),speaker:event.speaker}
   }
   const sideText = side => sc.factions?.[side]?.name || side
   const game = {
@@ -192,8 +192,11 @@ export function createPersonal(g, sc, controlId, deployArmy) {
         task.detail+='\n'+companyName(file.number)+'已接令·'+action
       }
       const status={identity,offset,task}
-      const call=battleCall()
-      if(call)status.call=call
+      const heard=front.army.heard
+      if(heard){
+        const calls=[heard.index,...(heard.others??[])].map(battleCall).filter(Boolean)
+        if(calls.length)status.calls=calls
+      }
       if(command!=='withdraw'&&(led===controlId||captain)&&enemyLeader?.hp)
         status.opponent=enemyLeader.id
       return status

@@ -5,28 +5,51 @@ export function fieldHour(seconds,offset=0){
   return '子丑寅卯辰巳午未申酉戌亥'[Math.floor((hour+1)/2)%12]+'时'
 }
 
-// Vol. 02 K02 r6. A passing voice has no focus, input handler or own timer.
-// Bearing is relative to the current camera, never to the army's team.
+// E21: keep the pointer over the actual speaker, even when the text
+// has to slide inward. The simulation owns audibility and duration.
 export function fieldCall(parent){
-  const node=document.createElement('div')
-  node.className='field-call'
-  node.hidden=true
-  const bars=[14,25,15,39,25,11,5].map((h,i)=>
-    '<rect x="'+((i-3)*6-2)+'" y="'+(-h/2)+'" width="4" height="'+h+'" rx="2"/>').join('')
-  node.innerHTML='<svg aria-hidden="true" viewBox="-44 -44 88 88">'+
-    '<circle r="26.6" fill="#153848" stroke="#f3d59a" stroke-width="1.8"/>'+
-    '<path d="M0 -43L13 -27L0 -33L-13 -27Z" fill="#ffdf97" stroke="#fbe6ad"/>'+
-    '<g fill="#fff2d2">'+bars+'</g></svg><b></b><span></span>'
-  parent.append(node)
-  const arrow=node.querySelector('path'),name=node.querySelector('b'),words=node.querySelector('span')
-  return (call,right)=>{
-    node.hidden=!call
-    if(!call)return
-    if(name.textContent!==call.name)name.textContent=call.name
-    if(words.textContent!==call.words)words.textContent=call.words
-    const {dx,dz}=call
-    const angle=Math.atan2(dx*right[0]+dz*right[2],dx*right[2]-dz*right[0])
-    arrow.setAttribute('transform','rotate('+Math.round(angle*180/Math.PI)+')')
+  const pool=[]
+  return (calls,project)=>{
+    let used=0
+    if(calls?.length){
+      const width=parent.clientWidth,height=parent.clientHeight
+      const unit=Math.min(width,height*16/9)
+      // Reserve the actual H04 readings, not the transparent wash below them.
+      const crest=.34*unit,base=.066*unit
+      const task=width-.26*unit,foot=parent.querySelector('.quest')?.offsetHeight||0
+      const occupied=[]
+      for(const call of calls){
+        const point=project(call.speaker)
+        if(!point)continue
+        const {x,y}=point
+        let node=pool[used]
+        if(!node){
+          node=document.createElement('div')
+          node.className='field-call'
+          node.append(document.createElement('span'),document.createElement('b'))
+          parent.append(node)
+          pool.push(node)
+        }
+        const words=node.firstChild,name=node.lastChild
+        if(words.textContent!==call.words)words.textContent=call.words
+        if(name.textContent!==call.name)name.textContent=call.name
+        node.toggleAttribute('data-locked',!!point.locked)
+        node.hidden=false
+        const w=words.offsetWidth,h=node.offsetHeight,half=name.offsetWidth/2
+        let top=y-h
+        const ceiling=Math.max(x-w/2<crest?base:0,x+w/2>task?foot:0)
+        if(!point.marked&&top<ceiling&&ceiling-top<=unit*.012)top=ceiling
+        const min=top<base?crest:0,max=top<foot?task:width
+        const left=Math.max(min,Math.min(max-w,x-w/2))
+        if(top<2||x-half<min||x+half>max||max-min<w||top+h>height||
+          occupied.some(b=>left<b.right&&left+w>b.x&&top<b.bottom&&top+h>b.y))continue
+        occupied.push({x:left,y:top,right:left+w,bottom:top+h})
+        node.style.transform='translate('+Math.round(x-w/2)+'px,'+Math.round(top)+'px)'
+        words.style.transform='translateX('+Math.round(left+w/2-x)+'px)'
+        used++
+      }
+    }
+    for(let i=used;i<pool.length;i++)pool[i].hidden=true
   }
 }
 
