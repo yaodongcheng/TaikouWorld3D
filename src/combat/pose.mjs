@@ -53,6 +53,7 @@ export function fieldCombat(clips,parents,line=()=>true,makePresentation){
       if(b.duelPose)s.last.set(s.display?.pose??b.duelPose)
       s.px=b.x;s.py=-b.z;s.prev=b.yaw
       b.x=a.x;b.z=-a.y;b.hp=a.hp
+      b.lift=feedback.height?.(b.x,b.z)??0
       const desired=Math.PI-a.dir,turn=angleDelta(b.yaw,desired)
       b.yaw=turnTowards(b.yaw,desired,(a.cut||a.roll) ? .65 : .43)
       b.guardPose=b.bracing=a.block

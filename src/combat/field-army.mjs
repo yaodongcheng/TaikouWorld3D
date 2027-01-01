@@ -13,7 +13,7 @@ const angle=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z)
 const idle=a=>!a.cut&&!a.wind&&!a.swing&&!a.hit&&!a.roll&&!a.broken&&!a.block&&!a.push
 const armName={spear:'足轻',bow:'足轻（弓）',horse:'骑兵',gun:'铁炮'}
 
-export function fieldArmy(front,columns,people,formation,commandRanks){
+export function fieldArmy(front,columns,people,formation,commandRanks,site){
   const old=front.army
   if(!old){
     const ranks=[]
@@ -49,6 +49,15 @@ export function fieldArmy(front,columns,people,formation,commandRanks){
     front.army={ranks,tick:0,shots:[],moves:0,contacts:0}
   }
   const army=front.army,{ranks}=army
+  // An old flat-field save may put a fighter inside a cart or a curtain.
+  // Only relocate obstructed positions, never reset the encounter or timers.
+  if(site){
+    for(const a of front.actors){
+      const p=site.place(a.x,-a.y)
+      a.x=p.x;a.y=-p.z
+    }
+    for(const a of ranks)if(!a.detail)Object.assign(a,site.place(a.x,a.z))
+  }
   const byId=new Map(ranks.map(a=>[a.pid,a]))
   const focus=byId.get(front.actors[0].id)
   const squad=columns[0].rows.find(c=>c.members.includes(focus.pid))
@@ -63,13 +72,21 @@ export function fieldArmy(front,columns,people,formation,commandRanks){
   }
   copyNear()
   function move(a,x,z,s,dt){
+    if(site)({x,z}=site.steer(a,a.x,a.z,x,z,army.tick))
     const d=Math.hypot(x-a.x,z-a.z)
     if(d<.01)return
     const step=Math.min(s*dt,d)/d
     a.yaw=Math.atan2(x-a.x,z-a.z)
-    a.x+=(x-a.x)*step;a.z+=(z-a.z)*step
+    const u=a.x+(x-a.x)*step,v=a.z+(z-a.z)*step
+    if(site)Object.assign(a,site.slide(a.x,a.z,u,v))
+    else{a.x=u;a.z=v}
   }
   function engage(a,b,key){
+    if(site&&!site.clear(a,b)&&key!=='bow'&&key!=='volley'){
+      move(a,b.x,b.z,3.65,1/30)
+      a.want='run'
+      return
+    }
     a.want=key;a.yaw=angle(a,b);a.aim=b.id;a.frame=0
     if(key==='stab')ranks[b.id].lastThreat=army.tick*2
   }
@@ -99,6 +116,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks){
   function clearShot(a,b){
     const dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz
     if(len2<16)return false
+    if(site&&!site.clear(a,b,a.role===2?Math.ceil(30*Math.sqrt(len2)/25)/12:0))return false
     let clear=true
     grid.visit(a.x,a.z,4.5,p=>{
       if(p.team!==a.team&&Math.hypot(a.x-p.x,a.z-p.z)<4.5)clear=false
@@ -125,7 +143,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks){
         const life=Math.ceil(30*range(a,b)/(a.role===2?25:65))
         if(a.role===4)a.muzzle={tick:army.tick,x:a.x+Math.sin(a.yaw),z:a.z+Math.cos(a.yaw)}
         army.shots.push({source:a.id,target:b.id,targetId:b.id,x:a.x,z:a.z,tx:b.x,tz:b.z,age:0,life:Math.max(1,life),power})
-      }else if(Math.cos(angle(a,b)-a.yaw)>.35)damage(a,b,power)
+      }else if(Math.cos(angle(a,b)-a.yaw)>.35&&(!site||site.clear(a,b)))damage(a,b,power)
     }
     a.frame+=2
     if(a.frame>=end){a.clip='ready';a.frame=0;delete a.aim}
@@ -187,10 +205,14 @@ export function fieldArmy(front,columns,people,formation,commandRanks){
         const d=range(a,b),r=b.detail?1.4:a.role===3||b.role===3?1.32:.94
         if(d<r&&d>.0001){
           const k=(r/d-1)*(b.detail?.84:.36)
-          a.x+=(a.x-b.x)*k;a.z+=(a.z-b.z)*k
+          const x=a.x+(a.x-b.x)*k,z=a.z+(a.z-b.z)*k
+          if(site)Object.assign(a,site.slide(a.x,a.z,x,z))
+          else{a.x=x;a.z=z}
         }
       })
-      a.x=clamp(a.x,26);a.z=clamp(a.z,27)
+      const x=clamp(a.x,26),z=clamp(a.z,27)
+      if(site)Object.assign(a,site.place(x,z))
+      else{a.x=x;a.z=z}
     }
     if(tick%4===0&&focus.hp)nearby(combat)
   }

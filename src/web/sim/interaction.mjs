@@ -14,7 +14,6 @@ import {dojoSound,registerCues} from '@combat/sound'
 import {createAudioMixer} from '@astra/engine/audio'
 import {createDuelEffects} from '@combat/effects'
 
-const pos=a=>[a.x,a.y,0]
 function make(tag,parent,style,text){
   const el=document.createElement(tag)
   if(style)el.className=style
@@ -23,6 +22,8 @@ function make(tag,parent,style,text){
   return el
 }
 export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,fort,forest,sun,scene,assets,clock,clearance}){
+  const site=assets.site,height=site?.height??(()=>0)
+  const pos=a=>[a.x,a.y,height(a.x,-a.y)]
   const hud=make('div',host,'adventure career ow-live')
   const {tracks,cues}=assets.combatAudio
   const effects=createDuelEffects(scene)
@@ -98,7 +99,8 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   let stick=[0,0],overhead=false,ready=true
   let partner=0,padActive=false,padDevice,offered,updateKeycap
   const closeEnough=i=>i>0&&actors[i]?.hp&&actors[i].side>0&&
-    Math.hypot(actors[0].x-actors[i].x,actors[0].y-actors[i].y)<2.6
+    Math.hypot(actors[0].x-actors[i].x,actors[0].y-actors[i].y)<2.6&&
+    (!site||combat.visible(actors[0],actors[i]))
   const near=()=>closeEnough(partner)
   function updateOffer(){
     const actor=panel.hidden&&near()?actors[partner]:null
@@ -202,7 +204,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   }
   function select(direction=0){
     if(camp)return
-    const all=actors.filter(a=>a.side<0&&a.hp).map(a=>({id:a.id,position:pos(a)}))
+    const all=actors.filter(a=>a.side<0&&a.hp&&(!site||combat.visible(actors[0],a))).map(a=>({id:a.id,position:pos(a)}))
     lock=rig.select(pos(actors[0]),all,lock,direction)?.id
   }
   function navigate(action){
@@ -280,10 +282,11 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   function point(e){
     const mouse=new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight)
     ray.setFromCamera(mouse,camera)
-    const hit=ray.ray.intersectPlane(floor,new T.Vector3())
+    const hit=site?ray.intersectObject(site.surface,false)[0]?.point:ray.ray.intersectPlane(floor,new T.Vector3())
     if(!hit)return
-    const foe=actors.find(a=>a.hp&&a.side<0&&ray.ray.distanceToPoint(new T.Vector3(a.x,.95,-a.y))<.9)
-    destination=foe?{enemy:foe.id}:{x:T.MathUtils.clamp(hit.x,camp?-5:-6,camp?5:6),y:T.MathUtils.clamp(-hit.z,-8,10)}
+    const foe=actors.find(a=>a.hp&&a.side<0&&ray.ray.distanceToPoint(new T.Vector3(a.x,.95+height(a.x,-a.y),-a.y))<.9)
+    const {minX,maxX,minY,maxY}=activeFront?.bounds??{minX:-5,maxX:5,minY:-8,maxY:10}
+    destination=foe?{enemy:foe.id}:{x:T.MathUtils.clamp(hit.x,minX,maxX),y:T.MathUtils.clamp(-hit.z,minY,maxY)}
   }
   canvas.oncontextmenu=e=>e.preventDefault()
   canvas.onwheel=e=>{e.preventDefault();if(panel.hidden)rig.zoom(e.deltaY<0?.82:1.22)}
@@ -328,8 +331,9 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
       const at=destination.enemy?actors.find(b=>b.id===destination.enemy&&b.hp):destination
       if(!at)destination=null
       else{
-        const dx=at.x-player.x,dy=at.y-player.y,d=Math.hypot(dx,dy)
-        if(d>(destination.enemy?1.93:.14)){x=dx/d;y=dy/d}
+        const next=site?.steer(player,player.x,-player.y,at.x,-at.y,age)
+        const dx=(next?.x??at.x)-player.x,dy=(next?-next.z:at.y)-player.y,d=Math.hypot(dx,dy)
+        if(d>(destination.enemy&&(!site||combat.visible(player,at))?1.93:.14)){x=dx/d;y=dy/d}
         else if(destination.enemy)pursue=at.id
         else destination=null
       }
@@ -366,7 +370,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   function render(dt){
     const visible=actors.map((a,i)=>combat.read(i,clock.alpha))
     const a=actors[0]
-    if(lock&&!actors.some(b=>b.id===lock&&b.hp))select()
+    if(lock&&!actors.some(b=>b.id===lock&&b.hp&&(!site||combat.visible(a,b))))select()
     const target=actors.find(b=>b.id===lock)
     const view=rig.step(dt,pos(visible[0]),target?pos(visible[actors.indexOf(target)]):null)
     placeCharacterCamera(camera,view,Math.sin(age*2.4)*impulse)
@@ -375,7 +379,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
 
     camera.updateMatrixWorld()
     const right=camera.matrixWorld.elements
-    mixer?.listen([a.x,a.y,1],[right[0],-right[2],right[1]])
+    mixer?.listen([a.x,a.y,1+height(a.x,-a.y)],[right[0],-right[2],right[1]])
     person.hidden=true
     partner=0
     let best=Infinity
@@ -385,7 +389,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
       if(!b.hp||b.side<0||(!closeEnough(i)&&(!camp||i!==1)))continue
       if((sceneLabels.company||activeFront?.army)&&actors.some(enemy=>enemy.side<0&&enemy.hp&&
         Math.min(Math.hypot(enemy.x-b.x,enemy.y-b.y),Math.hypot(enemy.x-a.x,enemy.y-a.y))<3.2))continue
-      const ndc=new T.Vector3(v.x,1.45,-v.y).project(camera)
+      const ndc=new T.Vector3(v.x,1.45+height(v.x,-v.y),-v.y).project(camera)
       if(Math.abs(ndc.x)>.99||Math.abs(ndc.y)>1||Math.abs(ndc.z)>1)continue
       const score=Math.hypot(b.x-a.x,b.y-a.y)+.4*Math.abs(ndc.x)
       if(score<best){partner=i;best=score}
@@ -396,7 +400,8 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
       label.hidden=true
       if(!b?.hp||!panel.hidden||b.side>0&&i!==partner||!i)continue
       if(activeFront?.army&&b.side<0&&b!==target&&!b.hit)continue
-      const p=new T.Vector3(visible[i].x,2.16,-visible[i].y).project(camera)
+      if(site&&!combat.visible(a,b))continue
+      const p=new T.Vector3(visible[i].x,2.16+height(visible[i].x,-visible[i].y),-visible[i].y).project(camera)
       if(Math.abs(p.x)>1||Math.abs(p.y)>1||Math.abs(p.z)>1)continue
       const node=i===partner?person:label
       node.hidden=false
@@ -464,7 +469,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     combat.reset(actors,camp)
     for(const obj of fort)obj.visible=camp
     for(const obj of forest)obj.visible=!camp
-    scene.fog.density=camp||front?.army ? .023:.038
+    scene.fog.density=site?.014:camp||front?.army ? .023:.038
     sun.position.set(camp?-19:14,24,10)
     rig=createViewRig({distance:4.8,pitch:.29,height:1.36,shoulder:.65,overheadDistance:13.4,obstruction:clearance[+camp]})
     rig.setMode(overhead?'overhead':'follow')

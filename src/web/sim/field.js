@@ -7,7 +7,23 @@ function barrierTest(objects){
   return (x,z,r)=>objects.some(([cx,cz,w,h])=>Math.abs(x-cx)<w+r&&Math.abs(z-cz)<h+r)
 }
 const openField=!!assets.formations
+const site=assets.site
+const elevation=site?.height??(()=>0)
 const terrainGeneration=()=>{
+  if(site){
+    assets.dressApproach(T,scene,mats,site,assets.weather==='rain')
+    canvas.dataset.terrain=site.data.sha
+    fort=[];forest=[]
+    // Only dress the distant perimeter. The navigable field uses the
+    // original measured camp placements and their baked collision masks.
+    for(let j=0;j<126;j++){
+      const a=range(0,2*PI),r=range(43,63)
+      const x=r*Math.cos(a),z=r*Math.sin(a)
+      tree(x,z,range(8,16),false,elevation(x,z))
+    }
+    flush()
+    return
+  }
   origin()
   box(0,-.16,0,94,.25,100,0xa7a26b,'moss')
   box(0,-.085,0,openField?58:13,.17,67,0xc7ae8a,'soil')
@@ -86,26 +102,27 @@ if(assets.weather==='rain'){
   const attr=new T.BufferAttribute(coords,3).setUsage(T.DynamicDrawUsage)
   lines.setAttribute('position',attr)
   const shower=new T.LineSegments(lines,new T.LineBasicMaterial({
-    color:0xd1e2f1,opacity:.28,transparent:true,depthWrite:false}))
+    color:0xd1e2f1,opacity:site?.16:.28,transparent:true,depthWrite:false}))
   shower.frustumCulled=false
   shower.onBeforeRender=()=>{
     const t=performance.now()*.001
     for(let i=0;i<coords.length;i+=6){
       const h=12-(i*.617+t*13)%12
-      const x=(i*.791%28)-14-h*.19,z=(i*1.337%32)-16
-      coords[i]=x;coords[i+1]=h;coords[i+2]=z
-      coords[i+3]=x+.065;coords[i+4]=h-.34;coords[i+5]=z
+      const x=camera.position.x+(i*.791%28)-14-h*.19,z=camera.position.z+(i*1.337%32)-16
+      coords[i]=x;coords[i+1]=h+camera.position.y-4;coords[i+2]=z
+      coords[i+3]=x+.065;coords[i+4]=h+camera.position.y-4.34;coords[i+5]=z
     }
     attr.needsUpdate=true
   }
   scene.add(shower)
 }
 const blocked=barrierTest(battleBarriers)
-const {fig,combat}=await fieldFigures(scene,assets.field,tex,fieldSight(blocked))
-const clearance=[viewClearance(blocked),viewClearance(barrierTest(campBarriers))]
+const {fig,combat}=await fieldFigures(scene,assets.field,tex,site?.clear??fieldSight(blocked),elevation)
+combat.site=site
+const clearance=[viewClearance(site?((x,z,r,y)=>site.occluded(x,z,y,r)):blocked),viewClearance(barrierTest(campBarriers))]
 canvas.dataset.cast=[assets.field.oda.name,assets.field.foot.name].join(',')
 delete assets.field
-const ranks=openField?await formationFigures(scene,renderer,sun,assets.formations):null
+const ranks=openField?await formationFigures(scene,renderer,sun,assets.formations,elevation):null
 return bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,fort,forest,sun,scene,assets,clock,clearance})
 }
 import {createFixedClock} from '@astra/engine/simulation'

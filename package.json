@@ -33,7 +33,7 @@
     "check": "python -B tools/build.py --check && npm test && npm run qc",
     "release": "npm run candidate && npm test && python -I -B D:/AstraQC/Taikou3d/gate.py --publish",
     "test": "python -I -B tests/preview.py --candidate",
-    "test:life": "node --test tests/council.test.mjs tests/mission.test.mjs tests/life-council.test.mjs tests/life.test.mjs tests/life-sleeves.mjs"
+    "test:life": "node --test tests/council.test.mjs tests/mission.test.mjs tests/life-council.test.mjs tests/life.test.mjs tests/life-sleeves.mjs tests/okehazama.test.mjs"
   },
   "dependencies": {
     "@astra/engine": "file:vendor/astra-engine-0.38.0.tgz"

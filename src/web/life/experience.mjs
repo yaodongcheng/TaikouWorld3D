@@ -813,10 +813,10 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     const p=journey.column()
     return p.contact?'东丘接战':p.siteName??'随军行进'
   }
-  function engage(){
+  function engage(site){
     const d=s.council.dispatch
     if(!s.trip?.order||d.stage!=='personal'||!journey.column().contact)return null
-    const session=createPersonal(g,sc,g.control,(...args)=>fieldArmy(...args,commandRanks))
+    const session=createPersonal(g,sc,g.control,(...args)=>fieldArmy(...args,commandRanks,site))
     if(session.error){d.error=session.error;d.stage='contact';return null}
     const tick=session.game.fight
     session.game.fight=(input,combat)=>{

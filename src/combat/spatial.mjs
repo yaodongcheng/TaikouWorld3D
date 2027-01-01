@@ -26,7 +26,8 @@ export function viewClearance(blocked,limits=[]){
     for(const [i,min,high] of limits){
       if(Math.abs(d[i])>.0001)max=Math.min(max,((d[i]>0?high:min)-o[i])/d[i])
     }
-    for(let t=.05;t<max;t+=.08)if(blocked(o[0]+t*d[0],-o[1]-t*d[1],.28))return t
+    // Astra's follow boom supplies a horizontal direction, even on a slope.
+    for(let t=.05;t<max;t+=.08)if(blocked(o[0]+t*d[0],-o[1]-t*d[1],.28,o[2]+t*(d[2]??0)))return t
     return Math.max(.04,max)
   }
 }

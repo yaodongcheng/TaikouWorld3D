@@ -143,11 +143,12 @@ function grounded(geom,materials){
   }
   return {geom,materials,floor}
 }
-export async function fieldFigures(scene,pack,tex,line){
+export async function fieldFigures(scene,pack,tex,line,height=()=>0){
   const [oda,foot]=await Promise.all([model(pack.oda,tex),model(pack.foot,tex)])
   const bind=decode(pack.bind)
   for(const clip of Object.values(pack.clips))if(typeof clip.data==='string')clip.data=decode(clip.data)
   const combat=fieldCombat(pack.clips,pack.parents,line,bank=>battlePresentation(bank))
+  combat.feedback.height=height
   const sword=fieldWeapon()
   const opposing=foot.materials.map((m,i)=>{
     const mat=m.clone()
@@ -175,10 +176,10 @@ export async function fieldFigures(scene,pack,tex,line){
       draw(a,display,camp){
         root.visible=!!a
         if(!a)return
-        root.position.set(display.x,0,-display.y)
+        root.position.set(display.x,height(display.x,-display.y),-display.y)
         root.rotation.y=display.yaw
         writer.write(rig.boneMatrices,0,display.pose)
-        if(a.hp)root.position.y=floor(rig.boneMatrices)
+        if(a.hp)root.position.y+=floor(rig.boneMatrices)
         if(!hand)return
         hand.visible=!!a.hp&&(!camp||i===0)
         hand.matrix.fromArray(writer.matrices[suit.sockets.right])
@@ -229,7 +230,7 @@ export async function fieldFigures(scene,pack,tex,line){
 
 // Ranks share the same 68-joint writer, infantry atlas and instancing path
 // as the field lab. Their simulation never reads the camera or mesh tier.
-export async function formationFigures(scene,renderer,sun,pack){
+export async function formationFigures(scene,renderer,sun,pack,height=()=>0){
   const sheet=list=>makeAtlas(T,renderer,list,5120,()=>'png')
   const [fabric,relief]=await Promise.all([sheet(pack.textures),sheet(pack.normals)])
   const clips=pack.army
@@ -270,7 +271,7 @@ export async function formationFigures(scene,renderer,sun,pack){
     new T.MeshBasicMaterial({color:0xffdfa1,transparent:true,opacity:.68,depthWrite:false}),1000)
   function puff(mesh,x,y,z,size,alpha){
     if(mesh.count>=mesh.instanceMatrix.count)return
-    obj.matrix.makeScale(size,size,alpha).setPosition(x,y,z)
+    obj.matrix.makeScale(size,size,alpha).setPosition(x,y+height(x,z),z)
     mesh.setMatrixAt(mesh.count++,obj.matrix)
   }
   function missileEffects(a,tick){
@@ -311,15 +312,19 @@ export async function formationFigures(scene,renderer,sun,pack){
     const pennants=commander?army.ranks.filter(a=>a.team===0&&a.hp&&a.active&&
       a.number===commander.number&&a!==bearer&&a!==commander).slice(0,3):[]
     for(const a of army.ranks){
+      // Reserve slots have no battlefield presence until the formation
+      // admits them. Keep casualties in place after the active line moves.
+      if(!a.active)continue
       missileEffects(a,army.tick)
-      if(pennants.includes(a)&&point.set(a.x,1,a.z).distanceToSquared(camera.position)>10){
+      const ground=height(a.x,a.z)
+      if(pennants.includes(a)&&point.set(a.x,ground+1,a.z).distanceToSquared(camera.position)>10){
         const x=a.x-.24*Math.sin(a.yaw),z=a.z-.24*Math.cos(a.yaw)
         flags.setColorAt(flags.count,new T.Color(0x28649f))
-        put(flags,x+.15*Math.cos(a.yaw),2.12,z-.15*Math.sin(a.yaw),a.yaw,0,.5)
-        put(poles,x,1.68,z,a.yaw,0,.5)
+        put(flags,x+.15*Math.cos(a.yaw),ground+2.12,z-.15*Math.sin(a.yaw),a.yaw,0,.5)
+        put(poles,x,ground+1.68,z,a.yaw,0,.5)
       }
       if(a.detail)continue
-      point.set(a.x,1,a.z).applyMatrix4(camera.matrixWorldInverse)
+      point.set(a.x,ground+1,a.z).applyMatrix4(camera.matrixWorldInverse)
       const depth=-point.z
       if(depth<.3||Math.abs(point.x)>depth*camera.aspect*.62+2||Math.abs(point.y)>depth*.62+2)continue
       if(depth<4.4&&Math.abs(point.x)<1.1&&Math.abs(point.y)<1.65)continue
@@ -327,13 +332,13 @@ export async function formationFigures(scene,renderer,sun,pack){
       if(!level&&full++>=10)level=1
       lod.set(a.pid,level)
       const riding=a.role===3
-      let y=0
+      let y=ground
       if(riding){
         const running=a.clip==='pike'
         const walk=a.hp?(running?24:0):38
         const pose=samplePoseRows(sample,{first:walk,n:a.hp?(running?14:24):58},a.frame*.5,{loop:!!a.hp})
-        horses.push(a,0,mounted+pose.row,mounted+pose.next,pose.weight)
-        y=(pack.horse.height[pose.row]-.5)*(a.hp?1:Math.max(0,1-a.frame/51))
+        horses.push(a,ground,mounted+pose.row,mounted+pose.next,pose.weight)
+        y+=(pack.horse.height[pose.row]-.5)*(a.hp?1:Math.max(0,1-a.frame/51))
       }
       const clip=clips[a.clip]
       const {row,next,weight}=samplePoseRows(sample,clip,a.frame,{loop:!!a.hp&&a.aim==null,
@@ -341,7 +346,7 @@ export async function formationFigures(scene,renderer,sun,pack){
       const weapon=!a.hp?'empty':a.role===4?'gun':a.role===2?'bow':'yari'
       const pieces=clothes[weapon][level]
       for(const b of pieces)b.push(a,y,row,next,weight,b===pieces[0]&&riding&&!!a.hp)
-      put(shadows,a.x,.024,a.z,a.yaw)
+      put(shadows,a.x,ground+.024,a.z,a.yaw)
       const company=army.sides?.[a.team]?.companies.find(c=>c.number===a.number)
       const leading=company?company.leader===a.pid:a.captain
       if((a.standard||leading&&!a.detail)&&a.hp){
@@ -354,7 +359,8 @@ export async function formationFigures(scene,renderer,sun,pack){
     for(const s of army.shots){
       const gun=army.ranks[s.source].role===4
       const d=s.age/s.life,x=s.tx-s.x,z=s.tz-s.z,h=gun?0:s.life/12
-      put(gun?trace:bolts,s.x+x*d,1.35+d*(1-d)*h,s.z+z*d,Math.atan2(x,z),-Math.atan2(h*(1-2*d),Math.hypot(x,z)))
+      const y=height(s.x,s.z),rise=height(s.tx,s.tz)-y
+      put(gun?trace:bolts,s.x+x*d,y+1.35+d*(rise+(1-d)*h),s.z+z*d,Math.atan2(x,z),-Math.atan2(rise+h*(1-2*d),Math.hypot(x,z)))
     }
     for(const b of batches)b.body.needsUpdate=b.motion.needsUpdate=true
     for(const mesh of [flags,poles,bolts,shadows,flash,smoke,trace])mesh.instanceMatrix.needsUpdate=true

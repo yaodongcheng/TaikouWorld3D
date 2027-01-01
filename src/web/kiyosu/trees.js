@@ -15,8 +15,8 @@ mats.blade.map=canvasMap(64,(c,s)=>{
   c.beginPath();c.moveTo(x,s);c.lineTo(x+range(-15,15),range(1,48));c.lineTo(x+3,s);c.fill()
  }
 })
-function tree(x,z,h,willow=false){
- origin(x,z);shade(0,0,h*.96,h*.96)
+function tree(x,z,h,willow=false,height=0){
+ origin(x,z,0,height);shade(0,0,h*.96,h*.96)
  const lean=range(-.9,.9)
  pole([0,0,0],[lean,h*.64,.2],h*.062,dark,'wood')
  if(x>=14&&x<=85&&z>=-86)wall(0,0,h*.07,h*.07)

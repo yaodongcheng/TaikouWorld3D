@@ -7,6 +7,7 @@ import {taskStrip,fieldDial,fieldHour} from '@shared/field-status'
 import {fieldActions} from '../shared/field-actions.mjs'
 import {firstVolume} from './book.mjs'
 import {experience} from './experience.mjs'
+import {approach,dressApproach} from './okehazama.mjs'
 import {sunrise} from './sunrise.mjs'
 import {townScene} from './scene.mjs'
 import {councilAgenda,volunteerPaper,decreeSheet,amountPaper} from './council-view.mjs'
@@ -189,16 +190,18 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
     action:()=>({...scene.control.state(),blocked:scene.gear.blocked}),current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;keys.clear();shift.clear();press=null;anchor=null;mouse.clear();display()};return ok}
   })})
 })
-let theater,inField=false,routeKey=''
+let theater,approachSite,inField=false,routeKey=''
 async function enterBattle(){
   if(inField)return
-  const session=game.engage()
+  const site=game.itinerary().column?.site==='pass'?
+    (approachSite??=approach(data.stage.okehazama)):null
+  const session=game.engage(site)
   if(!session)return
   inField=true
   checkpoint(true)
   const host=$('#ow-theater')
   const {theater:build}=await import('@owari/theater')
-  const assets={...data.stage,actionAudio:data.actors.audio,
+  const assets={...data.stage,site,dressApproach,actionAudio:data.actors.audio,
     weather:game.itinerary().column.weather,
     field:{...data.actors,people:{...data.actors.people,[game.player.id]:data.stage.retainer}}}
   theater??=await build(host,assets)

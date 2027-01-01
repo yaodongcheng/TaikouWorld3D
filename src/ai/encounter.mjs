@@ -5,7 +5,7 @@ const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y)
 const face=(a,b)=>Math.atan2(b.x-a.x,b.y-a.y)
 
 // Both sides observe the same roster. They never receive the player's input.
-export function stepOpponents(p,others,roster,age,dt,{move,evade,nearest,visible}){
+export function stepOpponents(p,others,roster,age,dt,{move,evade,nearest,visible,site}){
   // Snapshot windups before anyone chooses a new action. A later roster
   // position must not grant an extra tick of foresight.
   for(const a of others){
@@ -52,6 +52,12 @@ export function stepOpponents(p,others,roster,age,dt,{move,evade,nearest,visible
       if(!a.wind){a.wait=1.05;a.swing=.36}
     }else if(!a.swing){
       a.dir=face(a,b)
+      if(site&&!visible(a,b)){
+        const next=site.steer(a,a.x,-a.y,b.x,-b.y,age)
+        a.dir=Math.atan2(next.x-a.x,-next.z-a.y)
+        move(a,Math.sin(a.dir)*dt*1.65,Math.cos(a.dir)*dt*1.65,true)
+        continue
+      }
       if(memory.regroup){
         if(distance(a,b)<2.12)move(a,-Math.sin(a.dir)*dt*1.65,-Math.cos(a.dir)*dt*1.65,true)
       }else if(distance(a,b)>1.55){

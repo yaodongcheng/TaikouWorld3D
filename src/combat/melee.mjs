@@ -19,6 +19,10 @@ export function melee(f,input,dt,combat){
   function move(a,x,y,drive=false){
     const px=a.x,py=a.y
     a.x=clamp(px+x,minX,maxX);a.y=clamp(py+y,minY,maxY)
+    if(combat.site){
+      const next=combat.site.slide(px,-py,a.x,-a.y)
+      a.x=next.x;a.y=-next.z
+    }
     if(drive){a.dx=a.x-px;a.dy=a.y-py}
   }
   for(const a of f.actors){
@@ -150,7 +154,7 @@ export function melee(f,input,dt,combat){
       if(c.id===5003&&c.frame>=22&&c.frame<=32)move(p,.1*Math.sin(p.dir),.1*Math.cos(p.dir))
     }
   }
-  stepOpponents(p,others,f.actors,age,dt,{move,evade,nearest,visible:combat.visible})
+  stepOpponents(p,others,f.actors,age,dt,{move,evade,nearest,visible:combat.visible,site:combat.site})
   for(const a of f.actors)for(const b of f.actors){
     if(!a.hp||!b.hp||a===b)continue
     const gap=.86-distance(a,b)
