@@ -11,9 +11,9 @@ const horseStart=rows;rows+=D.horse.height.length
 const palette=new Float32Array(58*16*rows);palette.set(dec(D.horse.palette),horseStart*58*16)
 bakeInfantry(poseWriter,palette,clips)
 const crowdTex=tex(palette,rows)
-// Physical poses use the same 56-bone source as the palette, never a
-// projected mesh or a draw call. Only soldiers in contact range need them.
-const writer=createPoseWriter(D.parents,bind),scratch=new Float32Array(writer.stride)
+// Contact samples use the same calibrated hierarchy as the crowd texture.
+const fk=createPoseWriter(standardHuman.rig.parents,standardHuman.rig.bind)
+const writer=humanWriter(D.parents,bind,[],undefined,fk),scratch=new Float32Array(writer.stride)
 const localPose=new Float32Array(392),blendPose=new Float32Array(392),rootMatrix=new M(),socketMatrix=new M()
 const metrics={samples:0,sweeps:0,hits:0,promotions:0,returns:0}
 function snapshotBody(){

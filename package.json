@@ -3,6 +3,10 @@
   "private": true,
   "version": "0.1.0",
   "imports": {
+    "#astra-human": {
+      "astra-test": "./tests/fixture-human.mjs",
+      "default": "./vendor/.local/human-2.mjs"
+    },
     "#machiya": {
       "astra-test": "./tests/fixture-kit.mjs",
       "default": "./src/web/towns/style.mjs"

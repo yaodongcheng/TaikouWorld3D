@@ -49,6 +49,7 @@ def scene_modules(root, public_entries):
     }
     for k in public_entries:
         modules['@astra/engine/'+k] = (engine/pkg['exports']['./'+k]).read_text('utf8')
+    modules['#astra-human'] = (root/'vendor/.local/human-2.mjs').read_text('utf8')
     return modules
 
 

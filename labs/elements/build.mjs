@@ -135,6 +135,7 @@ if(existsSync('ninja.local.json')){
     castData.sounds[key]=file('original/'+key+'-0.wav').toString('base64')
 }
 imports['@shared/character-control']=url(read('../../src/web/shared/character-control.mjs'))
+imports['#astra-human']=url(read('../../vendor/.local/human-2.mjs'))
 imports['@shared/character-render']=url(read('../../src/web/shared/character-render.mjs'))
 imports['@combat/weapon-mesh']=url(read('../../src/combat/weapon-mesh.mjs'))
 const cast="import {siegeWeapon as weapon} from '@combat/weapon-mesh'\n"+source('../emberfall/cast.js').replace('ANIM_URL','@astra/engine/animation')
@@ -250,7 +251,7 @@ if(castData.dojoHud){
   const glb=readFileSync(process.env.COMBAT_STUDY?resolve(process.env.COMBAT_STUDY,'KayKit/Knight.glb'):'dojo-local/KayKit-Knight.glb')
   assert.equal(createHash('sha256').update(glb).digest('hex'),'60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168')
   const addon=path=>source('node_modules/three/examples/jsm/'+path)
-  const extra={...threeImports,'@shared/character-render':imports['@shared/character-render'],
+  const extra={...threeImports,'#astra-human':imports['#astra-human'],'@shared/character-render':imports['@shared/character-render'],
     '@astra/engine/animation':imports['@astra/engine/animation'],'@astra/engine/assembly':imports['@astra/engine/assembly'],loader:url(addon('loaders/GLTFLoader.js').replaceAll('../utils/','utils/'))}
   for(const file of ['utils/BufferGeometryUtils.js','utils/SkeletonUtils.js'])extra[file]=url(addon(file))
   study=source('combat-study.html.in').replace('IMPORTS',()=>JSON.stringify({imports:extra})).replace('KNIGHT_GLB',()=>glb.toString('base64'))

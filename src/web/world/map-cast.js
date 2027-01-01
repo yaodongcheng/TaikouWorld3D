@@ -1,5 +1,5 @@
 // Offline preview. The dojo actor and cavalry keep their own rigs and poses.
-import {characterWardrobe,decodeSheet} from '@shared/character-render'
+import {characterWardrobe,decodeSheet,humanWriter,standardHuman} from '@shared/character-render'
 import {createPoseWriter,samplePose,samplePoseRows,createPosePipeline} from '@astra/engine/animation'
 
 async function mapCast(gl,needPortrait){
@@ -39,7 +39,8 @@ async function mapCast(gl,needPortrait){
     sheets([player.color,...pack.coats,player.normal,...pack.relief,...(pack.tokichiro?[pack.tokichiro.color]:[])],512,10),
     sheets(pack.materials,768,12)
   ])
-  const writer=createPoseWriter(pack.parents,decode(pack.bind))
+  const {parents,bind}=standardHuman.rig
+  const writer=humanWriter(pack.parents,decode(pack.bind),[],undefined,createPoseWriter(parents,bind))
   const rider=createPosePipeline(pack.parents,{limbs:{left:18,right:19,leftFoot:6,rightFoot:7}})
   const targets={}
   for(const side of [1,-1]){

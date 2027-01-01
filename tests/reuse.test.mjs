@@ -175,3 +175,36 @@ test('整军各档复用同一套兵器。徒手、双持、骑射不能污染�
     assert.equal(foot.empty[level].length,1)
   }
 })
+
+if(import.meta.resolve('#astra-human').endsWith('/tests/fixture-human.mjs')){
+  test('无素材环境禁止用测试矩阵替代真实骨架',async()=>{
+    const {standardHuman}=await import('../src/web/shared/character-render.mjs')
+    assert.equal(standardHuman.rig.hash,'fixture-only')
+    assert.throws(()=>standardHuman.rig.bind,/requires a local asset test/)
+    assert.throws(()=>standardHuman.native(),/requires a local asset test/)
+  })
+}else test('统一骨架校验本机资源、68 骨参考姿势、批量取帧和武器挂点',async()=>{
+  const {createHash}=await import('node:crypto')
+  const {standardHuman,humanWriter}=await import('../src/web/shared/character-render.mjs')
+  const bytes=readFileSync(new URL(import.meta.resolve('#astra-human')))
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),'4f38541545bacebfaf22ed0483ac79b961bea9754447e644e77319c198a241f3')
+  const {rig}=standardHuman
+  assert.equal(rig.hash,'56b3da7853ef0e5b0ba46ac6ae6d42776bcd7c26d6b39fe78fa2a97668a9daec')
+  assert.equal(rig.names.length,68)
+  const out=new Float32Array(68*16)
+  standardHuman.native().write(out,0,rig.rest)
+  assert.ok(out.every((x,i)=>Math.abs(x-+(i%16%5===0))<1e-5))
+  const parents=[-1,0,1,1,2,3,4,5,1,8,9,10,9,9,12,13,14,15,16,17,18,19,6,7,
+    18,19,18,19,18,19,18,19,24,25,26,27,28,29,30,31,30,31,32,33,34,35,36,37,38,39,40,41,48,49,50,51]
+  const bind=Float32Array.from({length:56*16},(_,i)=>+(i%16%5===0))
+  const writer=humanWriter(parents,bind,[20,21])
+  const rows=new Float32Array(2*writer.stride).fill(17)
+  const pose=rig.rest.slice()
+  pose[0]+=.25
+  const clip={human:rig.hash,n:1,first:1,data:pose}
+  bakeInfantry(writer,rows,{salute:clip})
+  assert.ok(rows.subarray(0,writer.stride).every(x=>x===17))
+  for(let i=0;i<58;i++)assert.ok(Math.abs(rows[writer.stride+16*i+12]+.25)<1e-5)
+  assert.throws(()=>bakeInfantry(writer,rows,{bad:{...clip,human:'wrong'}}),/Incompatible/)
+  assert.throws(()=>humanWriter(parents.with(11,1),bind),/parent/)
+})

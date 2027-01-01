@@ -164,6 +164,7 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
                                                                   './motion', './terrain', './environment', './water', './resources',
                                                                   './simulation', './geometry', './timeline')}
     imports['@shared/character-control'] = uri('text/javascript',(web.parent/'shared/character-control.mjs').read_bytes())
+    imports['#astra-human'] = uri('text/javascript',(root/'vendor/.local/human-2.mjs').read_bytes())
     imports['@shared/character-render'] = uri('text/javascript',(web.parent/'shared/character-render.mjs').read_bytes())
     if visit and '@astra/engine/flipbook' in visit[1]:
         imports['@astra/engine/flipbook'] = uri('text/javascript', (engine/pkg['exports']['./flipbook']).read_bytes())

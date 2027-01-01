@@ -1,5 +1,13 @@
 # Taikou3d 项目进度与 Astra 能力分工
 
+### 京之町与 Taikou3d 共用 UE4 小白人骨架（本机验证，未发布）
+
+- [跨项目动作复盘](CHARACTER-ASSEMBLY-LESSONS.md)对应 Astra 研究提交 `ef50491`。按用户约定，所有人形的标准骨架使用 UE4.26 Mannequin 68 骨。京之町 r161 与本项目共用标定和姿势写入逻辑。`src/web/shared/character-render.mjs` 在标准层级求姿势，保留原蒙皮索引、武器挂点和 GPU 矩阵槽。生活、骑乘、野战、攻城和烬关沿用共享角色路径。引擎仍锁 0.37.0。
+- `package.json` 的 `#astra-human` 锁定 `vendor/.local/human-2.mjs`，SHA256 为 `4f38541545bacebfaf22ed0483ac79b961bea9754447e644e77319c198a241f3`。标定产物仅本机使用。缺件时先建 vendor/.local，再在项目根运行 `node D:/Astra/tools/kyoto-actor/human-calibration.cjs vendor/.local/human-2.mjs` 和 `node --test tests/reuse.test.mjs`，禁止覆盖旧版或从引擎工作树加载运行时。
+- `src/web/life/scene.mjs` 的 previewPose 可直接播放京之町标准动作。秀吉与信长行礼初版手臂外张，保留 docs/.local/shared-salute。按服装姿态校准后见 docs/.local/salute-fit。手指接触、全体型穿插仍需单独验收。
+- 64 项专项测试、72 条对战轨迹和实验场构建复核通过。用 `python -B tests/life-browser.py human-68-kiyosu --assembly --kiyosu` 复核完整清洲，换装及复原为 56593 → 59927 → 65938 → 56593 顶点。普通 life 版本在切换后检查原角色仍可见时，新旧两版均超时，见 tests/life-browser.py 第 227 行及 docs/.local/human-68-before-swap、human-68-assembly。另测切回秀吉保留换甲并可复原。该超时仍开放。
+- [ ] [Astra] `src/combat/character-pose.mjs` 与 `src/combat/pose.mjs` 的历史输入及掩码、接触、武器判定仍用 JP56 通道。现已在播放时适配至 68 骨。清理旧通道前须重新验证 72 条轨迹、握点、接地、衣件和城战人群，避免重写战斗逻辑。
+
 ### 正式开发 04 · 热田军报至东丘首次接战（本机，未发布）
 
 当前已在同一世界打通后队会合、丸根告急、随军绕行、雨中接敌、三对三亲战和收队回写。首次验证从 A02 读取城门出阵前的真实存档。对照、控制、盲审和限制见[日轮之章](design/SUNRISE-01.md)。接下来要让归队后的阵线继续推移，验证二备领命、全军交战、战后军报和论功。暂缓其他日常扩展，不发布。
@@ -38,7 +46,7 @@
 - [大地图](.local/assembly37/worldfinal.log)复验步行、骑乘、换船再上马、渡河、六次进出聚落。[编年与军令](.local/assembly37/companyfinal.log)核过两剧本的交接、读档，二条进军破门、京都预设街道入场和尾张在途读档。编年情境及旧版技术回归均不作玩家开局。公共调用 284 条，未归类 0，见[交接检查](.local/assembly37/corefinal.log)。
 - [战斗审计](COMBAT-AUDIT.md)仍有 C03–06、C11–18 共 12/21 项未关，C01、C02、C07–10 原凭证与新包不符。见[本次复核](.local/assembly37/auditfinal.log)。下一步优先复查 C12、C17 的持物、刀轨与落脚，再逐动作核重装肩颈、袖口、躯干穿插。未做实体手柄及玩家美术签收。发行与既有暂停项保持原状。
 
-- [ ] [Astra] `src/web/shared/character-render.mjs`、`labs/elements/scene.js` 现接 JP56 与独立节点。合并的轻装仍保留整衣，不能从一体蒙皮单独卸件。需要接入京之町 68 骨分件或第二套异骨架资源时，先用同姿势逐骨核对坐标、绑定、遮盖和还原，再判断是否提炼跨骨表适配。禁止以同名部位直接换骨。
+- [ ] [Astra] `src/web/shared/character-render.mjs`、`labs/elements/scene.js` 保留 JP56 蒙皮槽与独立节点，主骨架已统一。合并的轻装仍保留整衣，不能从一体蒙皮单独卸件。后续直接互换京之町衣件或接入第二套异骨架资源时，先用同姿势逐骨核对坐标、绑定、遮盖和还原，再判断是否提炼跨骨表适配。禁止以同名部位直接换骨。
 
 复用核对 | 公共组件 | src/web/shared/character-render.mjs | src/web/life/scene.mjs、src/web/sim/actors.mjs、labs/elements/scene.js、labs/front/army.js、labs/emberfall/company.js | tests/life-browser.py、tests/owari-people.mjs、labs/elements/verify.py | 共用 Astra 装配、骨表和姿势写入，换人和军团实包通过，整衣拆件与全动作穿插待查。
 

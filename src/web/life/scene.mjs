@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {createViewRig} from '@astra/engine/controls'
 import {createFocusTracker} from '@astra/engine/focus'
-import {skinnedCharacter,decodeSheet as decode} from '../shared/character-render.mjs'
+import {samplePose} from '@astra/engine/animation'
+import {fitHumanClip,standardHuman,skinnedCharacter,decodeSheet as decode} from '../shared/character-render.mjs'
 import {placeCharacterCamera,shoulderCamera} from '../shared/character-control.mjs'
 import {districtWind} from './breeze.mjs'
 import {fitSleeves} from './sleeves.mjs'
@@ -129,6 +130,7 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
     let body=fittedModel(suit)
     const {mesh,rig,writer}=skinnedCharacter(T,parents,bind,body)
     if(skin==='0868')mesh.scale.setScalar(1/1.08)
+    const humanPose=writer.rig.rest.slice()
     const cloth=()=>fitSleeves(mesh,suit.bySlot.torso?
       suit.bySlot.torso[0].skin.name==='a01_1996'?'hero':null:skin,breeze.wind,true)
     let sleeves=cloth()
@@ -178,7 +180,20 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
       request??=preview.get(a.id)
       lastOwner=controlled
       let detail=null
-      if(!busy){
+      let humanFrame=null
+      if(!busy&&request?.human){
+        const clip=request.human
+        humanFrame=Math.min(clip.n-1,clip.cursor)
+        samplePose(humanPose,clip.data,clip.n,humanFrame)
+        writer.writeHuman(rig.boneMatrices,0,humanPose)
+        if(clip.centres){
+          clip.fit??=fitHumanClip(T,writer,parents,bind,clip.centres)
+          clip.fit(rig.boneMatrices)
+        }
+        mesh.position.y=groundAt(a)+body.floor(rig.boneMatrices)+lift
+        clip.cursor+=dt*clip.fps
+        if(clip.cursor>=clip.n)preview.delete(a.id)
+      }else if(!busy){
         // Only a speaking NPC automatically looks at the listener. Explicit
         // staging requests are transient, in Three's Y-up world coordinates.
         const target=request?.lookAt??(speaking&&!controlled?
@@ -201,7 +216,7 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
         }
       }
       gear.atRest(mesh,writer,suit,controlled)
-      states.set(a.id,{equipment:suit.selection,controlled:view.controlled,...view.state.motion,overlay:detail,
+      states.set(a.id,{rig:writer.rig.hash,bones:rig.bones.length,humanFrame,equipment:suit.selection,controlled:view.controlled,...view.state.motion,overlay:detail,
         origin:mesh.position.toArray(),yaw,scale:mesh.scale.x})
       sleeves?.(dt,fresh||step>.65)
       fresh=false
@@ -230,6 +245,20 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
   draw.preview=(id,request)=>{
     if(request==null)return preview.delete(id)
     if(!states.has(id))return false
+    // The existing local inspector can now audition a calibrated motion
+    // directly. Playback ends on a combat interruption, teleport or handoff.
+    if(request.human){
+      const {hash,data,fps,centres}=request.human
+      if(centres&&(!Array.isArray(centres)||centres.length!==68||!centres.every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))))return false
+      if(hash!==standardHuman.rig.hash||!Number.isFinite(fps)||fps<=0||fps>240||
+         !Array.isArray(data)||!data.length||data.length%476||data.length>476*3600||
+         !data.every(Number.isFinite))return false
+      const keys=Float32Array.from(data)
+      if(!keys.every(Number.isFinite))return false
+      for(let i=3;i<keys.length;i+=7)if(Math.abs(Math.hypot(...keys.subarray(i,i+4))-1)>.0001)return false
+      preview.set(id,{human:{data:keys,fps,centres:structuredClone(centres),n:keys.length/476,cursor:0}})
+      return true
+    }
     const vector=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)
     const {lookAt,left,right}=request
     if(lookAt&&!vector(lookAt))return false

@@ -1,12 +1,73 @@
-// Taikou 58-bone palette, 24-float vertex format and packed ARMH materials.
+// Shared 68-joint rig. JP56+2 is a compact material and equipment palette.
 import {createPoseWriter} from '@astra/engine/animation'
 import {compileAssembly} from '@astra/engine/assembly'
+import {humanMotion,humanCalibration} from '#astra-human'
+export const standardHuman=humanMotion(createPoseWriter,humanCalibration)
+// The two grip and two finger base channels are auxiliary socket data.
+// They have no independent entry in the human deformation skeleton.
+const jpNames=['root','pelvis',...['thigh','calf','foot'].flatMap(pair),
+  'spine_01','spine_03','neck_01','head',...['clavicle','upperarm','lowerarm','hand'].flatMap(pair),
+  null,null,...['ball','thumb_01','index_01','middle_01'].flatMap(pair),null,null,
+  ...['thumb_02','index_02','middle_02','ring_01','pinky_01','thumb_03','index_03',
+      'middle_03','ring_02','pinky_02','ring_03','pinky_03'].flatMap(pair)]
+function pair(k){return [k+'_l',k+'_r']}
+export function humanWriter(parents,bind,sockets=[],matrices,fk){
+  if(parents.length!==56||parents[20]!==18||parents[21]!==19||parents[30]!==18||parents[31]!==19)
+    throw Error('Expected JP56 source joints and sockets')
+  const motion=fk?humanMotion(()=>fk,humanCalibration):standardHuman
+  if(fk&&fk.stride!==motion.rig.n*16)throw Error('Incompatible human writer')
+  return motion.adapter({parents,bind},jpNames,true,sockets,matrices)
+}
+
+// Cross-costume playback keeps the destination segment lengths. The authoring
+// markers provide the palm and arm directions of the fitted garment. No extra
+// joint tree is evaluated. Source-native actions retain their own exact fit.
+export function fitHumanClip(T,writer,parents,bind,centres){
+  if(!Array.isArray(centres)||centres.length!==writer.rig.n||
+    !centres.every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)))throw Error('Invalid motion landmarks')
+  const {map}=writer,rest=parents.map((_,i)=>new T.Matrix4().fromArray(bind,i*16).invert())
+  const points=rest.map(m=>new T.Vector3().setFromMatrixPosition(m))
+  const goals=map.map(j=>{
+    if(j<0)return null
+    const [x,y,z]=centres[j]
+    return new T.Vector3(-x,z,y)
+  })
+  const corrections=parents.map(()=>new T.Matrix4())
+  const dir=(p,i,j)=>p[j].clone().sub(p[i]).normalize()
+  for(const side of [0,1]){
+    for(const [a,b] of [[14,16],[16,18],[18,28]]){
+      const i=a+side,j=b+side
+      const q=new T.Quaternion().setFromUnitVectors(dir(points,i,j),dir(goals,i,j))
+      corrections[i].makeRotationFromQuaternion(q)
+    }
+    for(let j=20+side;j<parents.length;j+=2)if(j!==22+side)corrections[j].copy(corrections[18+side])
+  }
+  const delta=parents.map(()=>new T.Matrix4()),origin=new T.Vector3(),position=new T.Vector3()
+  return function fit(rows){
+    for(let j=0;j<parents.length;j++){
+      const p=parents[j],m=delta[j]
+      if(map[j]<0)m.copy(delta[p])
+      else{
+        m.fromArray(rows,j*16)
+        if(j>1){
+          position.copy(points[j]).applyMatrix4(delta[p])
+          m.multiply(corrections[j]).setPosition(0,0,0)
+          origin.copy(points[j]).applyMatrix4(m)
+          m.setPosition(position.sub(origin))
+        }
+      }
+      m.toArray(rows,16*j)
+      m.multiplyMatrices(m,rest[j]).toArray(writer.matrices[j])
+      m.fromArray(rows,j*16)
+    }
+  }
+}
 
 // Wearable slots are independent of the action using the hands. A two-handed
 // katana can coexist with a bow. Only visible grips reserve the hand sockets.
 const joints=Object.freeze({waist:1,head:11,left:20,right:21})
 const slots=['mount','head','hair','face','torso','sleeves','arms','waist','legs','feet','back','body','melee','ranged','offhand','tool']
-export function characterWardrobe(catalog,{rig='JP56',sockets=joints}={}){
+export function characterWardrobe(catalog,{rig=standardHuman.rig.hash,sockets=joints}={}){
   const items=[]
   // Source meshes can share a material or atlas. Register their index ranges,
   // keeping the identity geometry inseparable from its owner's body.
@@ -84,13 +145,28 @@ export function infantryLoadouts(bodies,weapons){
 export function skinnedCharacter(T,parents,bind,skin){
   if(parents.length!==56)throw Error('Expected JP56 skeleton')
   const {geom,materials}=skin
-  const mesh=new T.SkinnedMesh(geom,materials),rig=new T.Skeleton(parents.map(()=>new T.Bone()))
+  const h=standardHuman.rig
+  const bones=h.names.map((name,i)=>{
+    const b=new T.Bone()
+    b.name=name
+    b.matrixAutoUpdate=false
+    b.matrixWorldAutoUpdate=false
+    return b
+  })
+  h.parents.forEach((p,j)=>{if(p>=0)bones[p].add(bones[j])})
+  const rig=new T.Skeleton(bones,h.parents.map((_,i)=>new T.Matrix4().fromArray(h.bind,i*16)))
+  const mesh=new T.SkinnedMesh(geom,materials)
   mesh.bind(rig,new T.Matrix4())
   mesh.bindMode=T.DetachedBindMode
   mesh.frustumCulled=false
   mesh.receiveShadow=mesh.castShadow=true
   rig.update=()=>{if(rig.boneTexture)rig.boneTexture.needsUpdate=true}
-  return {mesh,rig,writer:createPoseWriter(parents,bind)}
+  // The detached mesh addresses compressed slots. The live hierarchy
+  // and its inverse matrices always use the complete shared reference.
+  const fk=createPoseWriter(h.parents,h.bind,[],bones.map(b=>b.matrixWorld.elements))
+  const writer=humanWriter(parents,bind,[],undefined,fk)
+  mesh.userData.humanRig=writer.rig.hash
+  return {mesh,rig,writer,human:writer.rig}
 }
 
 export const decodeSheet=(s,type=Float32Array)=>new type((Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0))).buffer)
@@ -98,14 +174,23 @@ export const decodeSheet=(s,type=Float32Array)=>new type((Uint8Array.fromBase64?
 // The last two rows are equipment sockets, not additional skeleton joints.
 export function bindInfantry(pack,Matrix){
   const bind=decodeSheet(pack.bind),bones=pack.parents.map(()=>new Matrix())
-  const poseWriter=createPoseWriter(pack.parents,bind,[joints.left,joints.right],bones.map(m=>m.elements))
+  const outputs=bones.map(m=>m.elements)
+  // A disconnected collection of matrices has no skeletal topology.
+  const poseWriter=pack.parents.every(p=>p===-1)
+    ?createPoseWriter(pack.parents,bind,[joints.left,joints.right],outputs)
+    :humanWriter(pack.parents,bind,[joints.left,joints.right],outputs,
+       createPoseWriter(standardHuman.rig.parents,standardHuman.rig.bind))
   if(poseWriter.stride!==58*16)throw Error('Unexpected infantry palette layout')
-  return {bind,bones,poseWriter}
+  return {bind,bones,poseWriter,human:poseWriter.rig}
 }
 
 export function bakeInfantry(writer,rows,clips){
-  for(const c of Object.values(clips))for(let i=0;i<c.n;i++)
-    writer.write(rows,c.first+i,c.data,i*392)
+  for(const c of Object.values(clips)){
+    const native=c.human!=null
+    if(native&&(c.human!==writer.rig?.hash||c.data.length!==c.n*476))throw Error('Incompatible human clip')
+    const write=native?writer.writeHuman:writer.write
+    for(let i=0;i<c.n;i++)write(rows,c.first+i,c.data,i*(native?476:392))
+  }
 }
 
 export async function makeAtlas(T,renderer,list,height,mime){

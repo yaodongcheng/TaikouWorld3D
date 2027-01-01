@@ -23,4 +23,5 @@ def render_imports():
     bindings['imports']['@astra/engine/assembly']=url(engine('assembly'))
     bindings['imports']['@astra/engine/animation']=url(engine('animation'))
     bindings['imports']['@shared/character-render']=url(Path('../../src/web/shared/character-render.mjs'))
+    bindings['imports']['#astra-human']=url(Path('../../vendor/.local/human-2.mjs'))
     return bindings

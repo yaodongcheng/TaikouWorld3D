@@ -83,7 +83,7 @@
     "src/web/world/kiyosu.js":"characterWardrobe@kiyosu",
     "src/web/world/traveller.js":"characterWardrobe@travellerModel",
     "labs/front/gear.js":"infantryLoadouts",
-    "src/web/life/scene.mjs":"characterAudio@residents decodeSheet@residents skinnedCharacter@create fittedModel@create characterPose@create characterOverlay@create createFocusTracker@create checkCharacterClips@residents createViewRig@reset shoulderCamera@townScene placeCharacterCamera@direct rig.step@direct rig.move rig.look",
+    "src/web/life/scene.mjs":"samplePose characterAudio@residents decodeSheet@residents skinnedCharacter@create fittedModel@create characterPose@create characterOverlay@create createFocusTracker@create checkCharacterClips@residents createViewRig@reset shoulderCamera@townScene placeCharacterCamera@direct rig.step@direct rig.move rig.look",
     "labs/elements/arena.js":"coordinateAttackers@enemies partner@step createSparring@createArena assignRival@createArena assignRival@cycleRival viewClearance@createArena fieldSight@createArena queueCut@order selectOpponent@castOrAttack createViewRig@createArena createCommandBuffer@createArena",
     "labs/elements/battle.js":"createGamepadReader createDojoMeters createDuel@begin createDuelEffects registerCues@audio dojoSound@begin placeCharacterCamera@view",
     "labs/elements/check-motion.mjs":"samplePose rootDelta",
@@ -283,7 +283,7 @@
         "src/combat": "kama.mjs spatial.mjs",
         "labs/front": "rules.js court.js checks.js",
         "docs/ui/night-raid": "COMBAT-FEEL-PLAN.md COMBO-REVIEW.md",
-        "tests": "fixture-contact.mjs"
+        "tests": "fixture-contact.mjs fixture-human.mjs"
       }
     },
     "field": {
