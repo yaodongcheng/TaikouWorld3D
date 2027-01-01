@@ -1,3 +1,4 @@
+import {dispatch} from './dispatch.mjs'
 import {fieldEquipment} from '../../combat/armory.mjs'
 import {gates,day} from '../sim/scenario.mjs'
 import {chronicle} from '../sim/chronicle/runtime.mjs'
@@ -79,7 +80,8 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   const person=role=>s.people[id(role)],me=()=>s.people[g.control]
   const hero=person('retainer')
   person('merchant').careerSite='town'
-  hero.careerSite??=s.townVisited&&s.council.assignments[hero.id]?.status==='active'?'town':'kiy'
+  if(!s.trip?.order)hero.careerSite??=s.townVisited&&s.council.assignments[hero.id]?.status==='active'?'town':'kiy'
+  if(s.trip?.order&&s.phase==='travel')g.pause('dialogue',false)
   if(s.trip&&!s.trip.from){
     // A legacy trip may have no trustworthy route. Return to its point of departure.
     s.trip=null;s.phase='free';g.pause('dialogue',false)
@@ -108,7 +110,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     if(key!=='free')control?.reset()
     s.phase=key;s.focus=focus
     s.revision++
-    g.pause('dialogue',!['free','sleep'].includes(key))
+    g.pause('dialogue',!['free','sleep'].includes(key)&&!(key==='travel'&&s.trip?.order))
   }
   const show=(role,words,choices=[],key='dialogue')=>{
     s.text={speaker:role?person(role).name:'',role,words,choices}
@@ -129,9 +131,9 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     delete s.text
     phase('free')
   }
-  function seatCourt(){
+  function seatCourt(reseat=false){
     const c=s.council
-    if(c.status!=='upcoming'&&c.status!=='seated')return
+    if(!reseat&&c.status!=='upcoming'&&c.status!=='seated')return
     const seats=district?courtSeats.bridge:courtSeats.classic,lord=person('lord')
     for(const role of ['friend','elder','rival']){
       const a=person(role),p=seats[role]
@@ -139,7 +141,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       a.x=p[0];a.y=p[1];a.onStage=true;delete a.approach;turn(a,lord)
     }
     lord.onStage=true;delete lord.approach;turn(lord,{x:lord.x,y:(district?91:31)})
-    c.status='seated';c.stage='awaiting'
+    if(!reseat){c.status='seated';c.stage='awaiting'}
   }
   function awardByRole(role,missionId){
     const a=person(role),mission=missionById(missionId)
@@ -298,6 +300,8 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     :{gate:{x:-.44,y:10.2},merchant:shop,palace:{x:-.44,y:31.35},town:{x:0,y:-12},street:{x:0,y:-16}}
   const assignmentOf=a=>s.council.assignments[a.id]??null
   const activeAssignment=a=>{const record=assignmentOf(a);return record?.status==='active'?record:null}
+  const journey=dispatch({s,g,hero,me,person,home,spots:missionSpots,show,phase,resume,dist,turn,know,meet,note,release,seatCourt,control})
+  const councilDefinition=()=>journey.mayCouncil?journey.definition:MARCH_COUNCIL
   function beginTrip(){
     const a=me(),from=a.careerSite,to=from==='town'?'kiy':'town'
     if(s.phase!=='free'||!gates[from])return
@@ -308,11 +312,13 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   function itinerary(){
     const t=s.trip,a=me()
     if(!t||t.actor!==a.id)return null
+    if(t.order)return {from:gates[t.from],actor:a.id,name:a.name,money:a.money,rice:a.rice,column:g.column(t.order)}
     return {from:gates[t.from],to:gates[t.to],actor:a.id,name:a.name,money:a.money,rice:a.rice,
       position:t.position,elapsed:t.elapsed,mounted:!!a.equipment?.horse}
   }
   // Only active movement counts. The map never reads or mutates a life save.
   function navigate({actor,position,elapsed,enter}){
+    if(s.trip?.order)return false
     const t=s.trip,a=me()
     if(!t||s.phase!=='travel'||actor!==a.id||actor!==t.actor||!position||
        !Number.isFinite(position.x+position.y)||!Number.isFinite(elapsed)||elapsed<t.elapsed||
@@ -456,6 +462,8 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     return {role,kind,title,detail,action,target,ready}
   }
   function guide(){
+    const task=journey.task()
+    if(task)return task
     const cue=encounter()
     if(cue){
       if(cue.role==='courier'||cue.role==='elder'||cue.role==='neighbor'){
@@ -490,11 +498,14 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     }
   }
   function context(){
-    if(s.phase!=='free'||control?.busy)return null
+    if(s.phase!=='free'||control?.busy&&s.council.dispatch.stage!=='practice')return null
     const a=me(),where=locationOf(a),cue=encounter()
     const offer=(action,target,subject=target?.name)=>({
       id:[a.id,s.line,target?.id??subject,action].join('/'),action,subject,target
     })
+    const task=journey.task()
+    if(task?.ready)return offer(task.action,task.target.id&&task.target!==hero?task.target:null,task.subject)
+    if(task&&s.council.dispatch.stage!=='leisure')return null
     if(cue?.ready)return offer(cue.action,cue.target,cue.role==='elder'?'武士':cue.target.name)
     if(s.council.status==='seated'&&g.time>=s.appointment&&a===hero&&where==='御殿'&&dist(a,person('lord'))<3.8)
       return offer('入席',person('lord'),'评定')
@@ -520,6 +531,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     return null
   }
   function interact(){
+    if(journey.begin())return
     const a=me(),cue=encounter()
     if(cue?.ready){
       s.partner=cue.role
@@ -550,7 +562,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       s.focus=expected;return
     }
     if(p==='volunteer'){
-      const offers=missionOffers(me().id)
+      const offers=missionOffers(me().id,councilDefinition())
       if(!offers.length)return
       if(key==='pick'){
         const i=offers.findIndex(item=>item.id===expected)
@@ -561,6 +573,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
         s.focus=(s.focus+offers.length+(key==='up'?-1:1))%offers.length;s.council.notice='';return
       }
       if(key==='back'){
+        if(journey.mayCouncil)return journey.say('select')
         s.partner='lord';s.council.stage='volunteer_return';s.council.queue=[];s.council.notice=''
         return show('lord','那么，诸位，\n你们选择自己该达成的主命吧。',[],'dialogue')
       }
@@ -571,19 +584,21 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       }else if(key!=='ok')return
       const mission=offers[s.focus]
       if(!mission?.eligible){s.council.notice=mission?.reason||'';return}
-      const result=grantMission(s.council,me().id,mission.id,g.time,'self',MARCH_COUNCIL)
+      if(journey.mayCouncil&&mission.id!=='training'){s.council.notice='此项暂未开放';return}
+      const result=grantMission(s.council,me().id,mission.id,g.time,'self',councilDefinition())
       if(!result.ok){s.council.notice=result.error;return}
       const a=me(),issued=result.assignment.resources
       a.assignment=result.assignment
       if(issued.rice)a.rice=(a.rice??0)+issued.rice
       if(issued.gold)a.publicFunds=(a.publicFunds??0)+issued.gold
       note('领命 · '+mission.title);s.council.notice=''
+      if(journey.mayCouncil)return journey.say('issued')
       if(mission.grantSpeech)return queueShow('grant',[mission.grantSpeech])
       return openDecree()
     }
     if(p==='decree'){
       if(key==='list'){s.council.plain=!s.council.plain;return}
-      if(key==='ok'||key==='back')return closeDecree()
+      if(key==='ok'||key==='back')return journey.mayCouncil?journey.say('adjourn'):closeDecree()
       return
     }
     if(p==='trade-qty'){
@@ -627,6 +642,10 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     if(['up','down'].includes(key)&&list.length){
       s.focus=(s.focus+list.length+(key==='up'?-1:1))%list.length;return
     }
+    if(p==='dispatch'){
+      if(key==='ok'||key==='back')journey.advanceScene(key)
+      return
+    }
     if(key==='back'){
       if(p==='dialogue'&&s.council.active){
         if(s.council.stage==='propose')return askPolicy()
@@ -655,7 +674,8 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
         return choice==='听'?show('courier','回家后可以安心休息。记着评定的日子，别睡过了头。',[],'dismiss'):
           show('retainer',script[57]??'有劳了。这里我还熟，你去吧。',[],'dismiss')
       case 'dismiss':release('courier');return resume()
-      case 'rest':return show('retainer',script[60]??'明日得去评定，今晚早些歇下吧。',[],'reminder')
+      case 'rest':if(journey.enabled())return journey.rest()
+        return show('retainer',script[60]??'明日得去评定，今晚早些歇下吧。',[],'reminder')
       case 'reminder':{
         const visitor=person('courier')
         visitor.x=-5.45;visitor.y=3.37;visitor.onStage=true;delete visitor.approach
@@ -717,6 +737,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       }
       return
     }
+    if(journey.tick(dt))return
     s.elapsed+=dt
     if(s.elapsed>=1){const n=Math.floor(s.elapsed);g.advance(n);s.elapsed-=n}
     for(const other of Object.values(s.people)){
@@ -746,7 +767,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     }
   }
   function switchTo(target){
-    if(s.phase!=='free'||!['lord','friend','guard','retainer'].includes(s.people[target]?.role))return false
+    if(['resting','practice'].includes(s.council.dispatch.stage)||s.phase!=='free'||!['lord','friend','guard','retainer'].includes(s.people[target]?.role))return false
     const result=g.act('接管',target,true)
     if(!result.ok)return false
     control?.reset()
@@ -754,14 +775,14 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     note('接管');return true
   }
   function councilView(){
-    const c=s.council,a=me(),offers=missionOffers(a.id),assignment=c.assignments[a.id],mission=assignment?missionById(assignment.missionId):null
+    const c=s.council,a=me(),offers=missionOffers(a.id,councilDefinition()),assignment=c.assignments[a.id],mission=assignment?missionById(assignment.missionId):null
     return {
       active:!!c.active,status:c.status,stage:c.stage,agenda:{...c.agenda},
       self:{id:a.id,name:a.name,rank:officeOf(a),house:c.agenda.house},
       missions:offers,focused:offers[s.focus]?.id??null,notice:c.notice,plain:!!c.plain,
       decree:mission?{
         mission:structuredClone(mission),assignment:structuredClone(assignment),name:a.name,rank:officeOf(a),
-        issuer:person('lord').name,house:c.agenda.house,dateLabel:'永禄三年　三月初一',
+        issuer:person('lord').name,house:c.agenda.house,dateLabel:journey.mayCouncil?'永禄三年　五月初一':'永禄三年　三月初一',
         remainDays:Math.max(0,Math.ceil((assignment.dueAt-g.time)/86400))
       }:null
     }
@@ -784,9 +805,9 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   }
   if(g.time>=s.appointment&&s.council.status==='upcoming'&&hero.eligible)seatCourt()
   if(!saved)sendTo('courier')
-  return {act,tick,switchTo,navigate,itinerary,save:()=>({town:structuredClone(s),world:g.save()}),
-    snapshot:()=>({time:g.time,epoch:g.epoch,person:structuredClone(me()),location:locationOf(me()),phase:s.phase}),
-    get frame(){return frame()},get guide(){return guide()},get context(){return context()},get player(){return me()},get now(){return g.time},get place(){return locationOf(me())},
+  return {act,tick,switchTo,navigate,itinerary,advanceColumn:journey.advanceColumn,save:()=>({town:structuredClone(s),world:g.save()}),
+    snapshot:()=>({time:g.time,epoch:g.epoch,person:structuredClone(me()),location:s.trip?.order?(s.council.dispatch.stage==='halt'?'热田':'随军行进'):locationOf(me()),phase:s.phase}),
+    get frame(){return frame()},get guide(){return guide()},get context(){return context()},get player(){return me()},get now(){return g.time},get place(){return s.trip?.order?(s.council.dispatch.stage==='halt'?'热田':'随军行进'):locationOf(me())},
     get councilView(){return councilView()},get tradeView(){return tradeView()},get reportView(){return reportView()},
     get partner(){return s.partner?person(s.partner):null},get area(){return s}}
 }

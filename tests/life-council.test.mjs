@@ -10,7 +10,7 @@ import {gates,day} from '../src/web/sim/scenario.mjs'
 const roster=[]
 for(const id of Object.values(gates))roster[id-1]={id,x:id,y:1}
 const survey=process.execArgv.includes('--conditions=astra-test')
-  ?{hash:'council-test',roster,grid:{landing:({x,y})=>({x,y}),at:()=>1,afloat:()=>false,sight:()=>true}}
+  ?{hash:'council-test',roster,grid:{march:(a,b)=>({status:'found',visited:1,path:[b]}),ford:()=>false,landing:({x,y})=>({x,y}),at:()=>1,afloat:()=>false,sight:()=>true}}
   :(await import('./world-grid.cjs')).default
 
 function land(game,id,elapsed=12){
@@ -207,7 +207,7 @@ test('评定中的返回只回上一层，不签发主命；待选与对白状�
   assert.equal(sunrise(survey).sc.endAt,null)
 })
 
-test('领命后经舆图到清洲町，向米屋卖出三千石，回御殿复命实缴1722贯并恢复自由行动',()=>{
+function sellAndReport(){
   const game=experience(survey)
   arriveAtMarchFirst(game)
   toAsk(game)
@@ -310,7 +310,9 @@ test('领命后经舆图到清洲町，向米屋卖出三千石，回御殿复�
   assert.equal(world.people.hideyoshi.careerSite,'kiy')
   assert.deepEqual(world.council.accounts.hideyoshi,{issuer:'nobunaga',riceIssued:3000,fundsIssued:0,received:1722,riceSold:3000,proceeds:1722})
   assert.equal(world.council.accounts.sassa.fundsIssued,3000)
-})
+  return done
+}
+test('领命后经舆图到清洲町，向米屋卖出三千石，回御殿复命实缴1722贯并恢复自由行动',sellAndReport)
 
 test('新增米屋老板前的旧档沿用原世界、领命和钱粮，不能掩盖其他人物丢失',()=>{
   const game=experience(survey)
@@ -346,4 +348,108 @@ test('新增米屋老板前的旧档沿用原世界、领命和钱粮，不能�
   assert.equal(JSON.parse(restored.save().world).people.hideyoshi.assignment.status,'active')
   delete w.people.nobunaga
   assert.throws(()=>experience(survey,{...legacy,world:JSON.stringify(w)}),/人物缺失/)
+})
+
+test('三月旧档接续五月评定、修业落第、两次传令、亲手整装与同局行军',()=>{
+  let game=sellAndReport()
+  const restore=()=>{game=experience(survey,JSON.parse(JSON.stringify(game.save())))}
+  const go=(x,y)=>walk(game,x,y)
+  const back=()=>{go(-.44,2.8);go(-7.3,2.8)}
+  const court=()=>{go(-.44,2.8);go(-.44,31.35)}
+  const use=action=>{
+    assert.equal(game.context?.action,action,JSON.stringify([game.area.phase,game.guide,game.player.x,game.player.y]))
+    game.act('ok',game.context.id)
+  }
+  const through=()=>{
+    for(let i=0;i<12&&game.area.phase==='dispatch';i++)game.act('ok')
+  }
+  const wait=stage=>{
+    for(let i=0;i<300&&game.area.council.dispatch.stage!==stage;i++){
+      if(game.area.phase==='dispatch')through()
+      else game.tick(.1)
+    }
+    assert.equal(game.area.council.dispatch.stage,stage)
+  }
+  back();use('歇息');game.act('ok');game.tick(.3);use('起身')
+  use('歇息');game.act('ok');wait('wake')
+  assert.equal(game.now,61*day)
+  go(-5.7,2.8);use('交谈');through()
+  court();use('入席');through()
+  assert.equal(game.area.phase,'volunteer')
+  assert.equal(game.area.council.previous.accounts.hideyoshi.received,1722)
+  assert.equal(game.councilView.missions.length,8)
+  assert.deepEqual(game.player.valuables,['石见银'])
+  game.act('choose','talent')
+  assert.equal(game.area.phase,'volunteer')
+  assert.equal(game.player.assignment,null)
+  game.act('back');through();game.act('choose','training');through()
+  assert.equal(game.area.phase,'decree')
+  restore();game.act('ok');through()
+  assert.equal(game.area.people.sassa.publicFunds,3000)
+  assert.equal(game.area.council.accounts.sassa.fundsIssued,3000)
+  assert.equal(game.area.council.previous.assignments.sassa.status,'failed')
+  go(-.44,2.8);go(1.1,2.8);use('修业');through()
+  game.tick(.5);use('中止修业');restore()
+  use('修业');through();wait('report')
+  assert.equal(game.player.condition,80)
+  assert.equal(game.player.skills.奋斗,true)
+  assert.equal(game.player.assignment.progress.completed,false)
+  court();use('复命');through()
+  assert.equal(game.player.assignment.status,'failed')
+  assert.equal(game.player.merit,28)
+  assert.equal(game.player.money,20)
+  back();use('回家');go(-5.7,2.8)
+  assert.ok(!game.player.facts.includes('今川来攻'))
+  use('交谈');through()
+  assert.ok(!game.area.people.nene.facts.includes('今川来攻'))
+  assert.ok(game.switchTo('nobunaga'))
+  assert.ok(!game.guide)
+  assert.equal(game.player.facts.includes('平安归来再谈婚事'),false)
+  assert.ok(game.switchTo('hideyoshi'))
+  go(-2.6,2.8);use('交谈');through()
+  assert.equal(game.area.people.nene.relations.hideyoshi,'约定归来再议')
+  court();use('入席');through()
+  assert.ok(!game.player.facts.includes('奉命随军出阵'))
+  assert.equal(JSON.parse(game.save().world).orders.length,0)
+  back();use('回家');go(-5.7,2.8);use('交谈');through()
+  go(-7.3,2.8);use('披甲');restore()
+  assert.equal(game.player.equipment.clothes.torso,'a01_1936')
+  go(-.44,2.8);go(-.44,10.2);use('随军出阵')
+  assert.equal(game.area.phase,'travel',game.area.council.dispatch.error)
+  const started=game.now
+  for(const input of [NaN,-1,Infinity,0])game.advanceColumn(input)
+  assert.equal(game.now,started)
+  game.advanceColumn(.5);restore()
+  assert.ok(game.now>started)
+  const trip=game.itinerary()
+  assert.equal(trip.column.unit,'oda')
+  assert.equal(trip.column.arrived,false)
+  assert.equal(game.navigate({actor:game.player.id,elapsed:40,enter:81}),false)
+  for(let i=0;i<35;i++)game.advanceColumn(1)
+  restore()
+  const world=JSON.parse(game.save().world)
+  assert.equal(world.orders.length,1)
+  assert.equal(world.orders[0].issuer,'nobunaga')
+  assert.equal(world.orders[0].state,'completed')
+  assert.equal(world.units.oda.at,'atsuta')
+  assert.equal(game.player.careerSite,'atsuta')
+  assert.equal(game.place,'热田')
+})
+
+test('生涯空闲快进保留机会窗口的开启、关闭与暂停语义',async()=>{
+  const {chronicle}=await import('../src/web/sim/chronicle/runtime.mjs')
+  const spec=sunrise(survey).sc
+  spec.opportunities[0].window=[7,17]
+  const slow=chronicle({...spec,quietCalendar:false},survey,{control:'hideyoshi',mode:'career'})
+  const fast=chronicle(spec,survey,{control:'hideyoshi',mode:'career'})
+  for(const pause of [true,false]){
+    for(const g of [slow,fast]){
+      g.pause('dialogue',pause)
+      g.advance(30)
+    }
+    assert.deepEqual(fast.state(),slow.state())
+  }
+  const opportunity=fast.state().opportunities['spring-council']
+  assert.equal(opportunity.openedAt,7)
+  assert.equal(opportunity.closedAt,18)
 })

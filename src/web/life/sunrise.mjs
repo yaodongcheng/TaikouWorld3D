@@ -16,7 +16,7 @@ export function sunrise(map,script={}){
   const sc=buildOwari1560({...map,sites:{}})
   // Share geography, rosters and authority only. No May orders, alarms or victory deadline.
   Object.assign(sc,{id:'sunrise',title:'日轮之章',version:'sunrise-1',dateLabel:'永禄三年 二月三十日',
-    muster:false,objectives:{},opportunities:[{id:'spring-council',title:'清洲评定',window:[86400,5*86400],
+    quietCalendar:true,muster:false,objectives:{},opportunities:[{id:'spring-council',title:'清洲评定',window:[86400,5*86400],
       requires:[{type:'personAt',person:cast.lord[0],site:'kiy'}]}],standing:[],autonomy:[],weather:[],hostile:[],initialFacts:{},endAt:null})
   for(const unit of Object.values(sc.units)){unit.goal=unit.home;unit.prep=0}
   sc.addedResidents=[cast.merchant[0]]

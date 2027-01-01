@@ -8,7 +8,7 @@ async function mapCast(gl,needPortrait){
     if(meta.owariPlay)throw Error('缺少本机骑乘和步行动作，无法绘制尾张部队')
     return null
   }
-  const company=owari&&$('map-company')?JSON.parse($('map-company').textContent):null
+  const company=$('map-company')?JSON.parse($('map-company').textContent):null
   if(meta.owariPlay&&!company)throw Error('尾张部队模型未装配')
   const decode=decodeSheet
   // Array layers keep the four horse sheets independent across mip levels.
@@ -190,7 +190,7 @@ async function mapCast(gl,needPortrait){
   }
   function draw(actor,vp,z,scale,sun,visibility,portrait=false){
     const skin=company&&actor.company?(actor.commander==='oda'?'oda':'foot'):
-      suits.tokichiro&&document.body.dataset.traveller==='a01_1996'?'tokichiro':'regular'
+      actor.company?'regular':suits.tokichiro&&document.body.dataset.traveller==='a01_1996'?'tokichiro':'regular'
     const suit=suits[skin][+!!actor.mounted],body=suit.bySlot.body[0]
     const mount=suit.bySlot.mount?.[0],riding=!!mount,moving=!!actor.goal
     const walk=!riding&&moving, clip=clips[walk?30:0]

@@ -1296,7 +1296,25 @@ export function chronicle(sc, map, options = {}, saved = null) {
   function advance(seconds,{budget=Infinity,stop=''}={}) {
     if (stepping || fieldLock && !fieldStepping) return {elapsed:0,remaining:seconds}
     stepping = true
-    try { return advanceWorld(w,commit,seconds,{budget,stop}) }
+    try {
+      // Empty career intervals have no scheduled work except opportunity boundaries.
+      // Never coalesce an army, courier, AI decision, recovery, pause or inspection.
+      if (sc.quietCalendar && w.mode==='career' && Number.isSafeInteger(seconds) && seconds>1 &&
+          budget===Infinity && !stop && !fieldLock && !Object.keys(w.pause).length &&
+          !sc.endAt && !sc.hostile?.length && !sc.standing?.length && !sc.autonomy?.length &&
+          !w.orders.length && !w.mail.length && !Object.keys(w.skirmishes??{}).length &&
+          Object.values(w.units).every(u=>!u.path&&!u.skirmish&&!u.routed&&u.morale===100&&u.restStart==null)) {
+        const end=w.now+seconds
+        const boundaries=(sc.opportunities??[]).flatMap(o=>[o.window?.[0],o.window?.[1]+1])
+        for(const at of [w.now+1,...boundaries,end].sort((a,b)=>a-b)){
+          if(!Number.isSafeInteger(at)||at<=w.now||at>end)continue
+          w.now=at-1
+          advanceWorld(w,commit,1)
+        }
+        return {elapsed:seconds,remaining:0}
+      }
+      return advanceWorld(w,commit,seconds,{budget,stop})
+    }
     finally { stepping = false }
   }
 
@@ -1307,6 +1325,26 @@ export function chronicle(sc, map, options = {}, saved = null) {
 
   // Town and chronicle share one inventory per resident. Bind only when
   // starting or restoring a career, never while a battle owns the record.
+  function depart(issuer,to){
+    const unit=personUnit(sc,w,w.control)
+    if(w.mode!=='career'||fieldLock||!unit||!w.units[unit]?.at||
+        leaderOf(sc,w,unit)!==issuer||w.people[w.control].careerSite!==w.units[unit].at||
+        !w.people[w.control].alive||Object.keys(w.pause).length)return {error:'未在本队集结'}
+    const result=directMove(sc,map,w,true,issuer,{unit,to})
+    if(result.ok)w.people[w.control].careerSite=null
+    return result
+  }
+  function column(orderId){
+    const unit=personUnit(sc,w,w.control),u=w.units[unit]
+    const order=w.orders.find(o=>o.id===orderId&&o.unit===unit)
+    if(!order||!u||w.mode!=='career')return null
+    const point=unitPoint(sc,w,unit)
+    const next=u.path?position(u.path,Math.min(u.path.end,w.now+1)):point
+    return {x:point.x,y:point.y,heading:Math.atan2(next.y-point.y,next.x-point.x),
+      unit,issuedAt:order.issuedAt,arrival:order.arrival,now:w.now,site:u.at,
+      count:unitMembers(sc,w,unit).length,arrived:order.state==='completed'}
+  }
+
   function bindResident(a){
     const person=w.people[a.id]
     if(!person||w.mode!=='career'||fieldLock)throw Error('不能绑定现场装备')
@@ -1314,7 +1352,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
     person.weapon=person.equipment.melee
     a.equipment=person.equipment
     // Live projections keep the scene, the commander's records and the save in sync.
-    for(const key of ['money','rice','merit','publicFunds','careerSite','assignment']){
+    for(const key of ['money','rice','merit','publicFunds','careerSite','assignment','condition','skills','valuables']){
       if(!person.careerBound && a[key]!=null && key!=='assignment')person[key]=key==='merit'?Math.max(person.merit,a[key]):a[key]
       Object.defineProperty(a,key,{enumerable:true,configurable:true,
         get:()=>person[key],set:value=>{person[key]=value}})
@@ -1457,7 +1495,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       if (on) w.pause[reason] = true
       else delete w.pause[reason]
       return true
-    }, view, save, bindResident, bindCouncil, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
+    }, view, save, bindResident, bindCouncil, depart, column, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
     get paused() { return Object.keys(w.pause).length > 0 }, state() { return clone(w) },
     lockField, unlockField, syncField, switchField, commitPersonal, fieldAdvance}
 }

@@ -123,6 +123,7 @@ button{cursor:pointer;transition:filter .14s,transform .15s}
 .mission-columns{padding:.72cqw 1.2cqw .58cqw;border-bottom:.14cqw solid #7d6749;color:#20485a;font-weight:600;font-size:1.45cqw;letter-spacing:.07cqw}
 .mission-rows{display:flex;flex-direction:column;min-height:0}
 .mission-row{position:relative;width:100%;height:3.98cqw;flex:none;padding:0 1.2cqw;text-align:left;font-size:1.57cqw;letter-spacing:.025cqw;color:#322216;background:transparent;box-shadow:inset 0 -.075cqw #866d4b45}
+.mission-rows:has(>:nth-child(8)) .mission-row{height:3.16cqw}
 .mission-row.unavailable{color:#77644d}
 .mission-row:is(:hover,:focus-visible){outline:none;background:#b9a17a40;filter:none}
 .mission-row.current{color:#ffefcb;background:var(--wa-sumi);text-shadow:0 .08cqw .15cqw #00101c}

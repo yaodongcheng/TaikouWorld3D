@@ -117,4 +117,5 @@ def build_life(root,kiyosu=False,*,preview_dir=None):
     print(target.name,len(html),'characters')
     if preview_dir is None:
         from world_preview import build_world
-        build_world(root)
+        from owari_cast import map_company
+        build_world(root,career_company=map_company(actors))

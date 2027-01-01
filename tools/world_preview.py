@@ -109,7 +109,7 @@ def local_cast(root):
                            materials=materials), separators=(',', ':'))
 
 
-def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=False, owari=False):
+def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=False, owari=False, career_company=None):
     web = root/'src/web/world'
     assets = root/'assets/world'
     meta = json.loads((assets/'world.json').read_bytes())
@@ -136,6 +136,9 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
             raise ValueError('Stale world data: ' + name)
         return content
     html = (web/'world.html').read_text('utf8')
+    if career_company is not None:
+        group = json.dumps(career_company,separators=(',',':')).replace('<',r'\u003c')
+        html = html.replace('__SURFACE__','<script type="application/json" id="map-company">'+group+'</script>__SURFACE__')
     manifest = json.loads((assets/'surface/manifest.json').read_bytes())
     if tile_dir is not None:
         # Raw gzip payloads use .bin to prevent transparent HTTP decompression.
@@ -291,7 +294,7 @@ def write_preview(path, data):
     print('Built dist/'+path.name, len(data), hashlib.sha256(data).hexdigest())
 
 
-def build_world(root, split=False, owari=False):
+def build_world(root, split=False, owari=False, *, career_company=None):
     from kiyosu_preview import walking_page
     out = root/'dist'
     out.mkdir(exist_ok=True)
@@ -310,5 +313,5 @@ def build_world(root, split=False, owari=False):
         return
     catalog = (root/'src/web/world/hud-library.html').read_text('utf8')
     atlas = (root/'assets/world/hud.json').read_text('utf8').replace('<', r'\u003c')
-    write_preview(out/'world.html', page(root))
+    write_preview(out/'world.html', page(root,career_company=career_company))
     write_preview(out/'world-ui.html', catalog.replace('__ATLAS__', atlas).encode('utf8'))

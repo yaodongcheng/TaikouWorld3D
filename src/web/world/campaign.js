@@ -63,6 +63,10 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
     if(p.sailing)text=p.goal?'乘船 · '+text:'已泊船 · 点岸上继续行进'
     else if(fording)text=p.goal?'涉水 · '+text:'已抵达 · 浅滩'
     if(performance.now()<until)text=message
+    if(desk.career?.column){
+      $('walk').disabled=$('ride').disabled=true
+      text=desk.career.column.arrived?'抵达热田 · 随本队候命':(p.paused?'暂停':'随军行进')+' · 织田本队'
+    }
     if($('march').textContent!==text)$('march').textContent=text
     desk.onTravel?.(p)
     mapHud?.update(p,trip.speed(),multiplier,text,performance.now()<until)
@@ -75,6 +79,7 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
     setTimeout(report,2450)
   }
   function go(point,site){
+    if(desk.career?.column)return
     if(site?.chart)return warn('海外航行尚未开放')
     const target=site?routes.landing(site):point
     if(!target||!routes.at(target.x,target.y))return warn('请在建筑外或水面选择目的地')
@@ -121,6 +126,12 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
   }
   function tick(now){
     if(desk.suspended){previous=null;return}
+    if(desk.career?.column){
+      if(previous!==null&&!p.paused&&!desk.career.column.arrived)
+        parent.postMessage({type:'life:advance',seconds:clamp((now-previous)/1000,0,.25)*multiplier},'*')
+      previous=now
+      return
+    }
     if(previous!==null&&p.goal&&!p.paused){
       const seconds=clamp((now-previous)/1000,0,.25)*multiplier
       if(desk.career)desk.career.elapsed+=Math.min(seconds,trip.eta())
@@ -149,7 +160,7 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
       inspecting?49:innerHeight*(p.mounted?.142:.213))/unit:
       clamp(.221*unit,unit<9?8:18,55)/unit
     const height=scale*(p.sailing?2.65:p.mounted?3.04:1.92)
-    if(!clean&&p.goal&&$('debugPath').checked){
+    if(!clean&&p.goal&&!desk.career?.column&&$('debugPath').checked){
       pen.save()
       pen.beginPath();pen.moveTo(x,y)
       const stride=p.waterLeft>0?1:Math.max(1,Math.floor(8/unit))
@@ -179,6 +190,16 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
       pen.restore()
     }
     if(x<-130||y<-120||x>innerWidth+130||y>innerHeight+230)return
+    if(drawModel&&desk.career?.column){
+      gl.enable(gl.DEPTH_TEST)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+      const co=Math.cos(p.heading),si=Math.sin(p.heading)
+      for(const [along,across] of [[1.5,0],[-.6,1.25],[-.6,-1.25],[-2,1],[-2,-1]]){
+        const a=p.x+(co*along-si*across)*scale,b=p.y+(si*along+co*across)*scale
+        draw({...p,x:a,y:b,company:true,commander:along>0?'oda':null,mounted:along>0,phase:p.phase+across},matrix,ground(a,b),scale*.84,sun,light(a,b,z+scale))
+      }
+      gl.disable(gl.DEPTH_TEST)
+    }
     if(drawModel)draw(p,matrix,z,scale,sun,light(p.x,p.y,z+scale))
     const head=project(p.x,p.y,z+height)[1]
     if(mapHud&&!clean&&!document.body.classList.contains('career')){
@@ -200,6 +221,16 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
   report()
   return {go,fastForward,key,tick,paint,warn,equipHorse,get moving(){return !!p.goal&&!p.paused},
     snapshot(){return {x:p.x,y:p.y,mounted:p.mounted,heading:p.heading,id:p.arrived?.id||0,goal:p.goal,mode:multiplier,paused:p.paused,end:p.path.at(-1)}},
+    column(v){
+      const dx=v.x-p.x,dy=v.y-p.y
+      p.phase+=Math.hypot(dx,dy)*24
+      p.x=v.x;p.y=v.y
+      if(!v.arrived)p.heading=v.heading
+      p.arrived=v.arrived?{name:'热田'}:null
+      p.goal=v.arrived?null:{name:'本队'}
+      desk.career.column=v
+      report();refresh()
+    },
     resume(v){
       const site=desk.roster[v?.id-1],at=v||routes.landing(desk.roster[80])
       Object.assign(p,{x:at.x,y:at.y,heading:at.heading||0,mounted:!!at.mounted,
@@ -229,9 +260,9 @@ function connectCareerMap(desk,travel,inspect){
     window.removeEventListener('message',receive)
     const route=event.data.route
     const from=desk.roster[route.from-1],to=desk.roster[route.to-1]
-    if(!from||!to)return
+    if(!from||!to&&!route.column)return
     const origin=travel.landing(from)
-    const start=route.position??{...origin,id:from.id,mounted:route.mounted}
+    const start=route.column??route.position??{...origin,id:from.id,mounted:route.mounted}
     desk.career=route
     travel.resume(start)
     travel.equipHorse(route.mounted)
@@ -240,7 +271,7 @@ function connectCareerMap(desk,travel,inspect){
     for(const value of account.querySelectorAll('[data-stat]')){
       const key=value.dataset.stat
       if(key==='mount')continue
-      const n={coins:route.money,provisions:route.rice,company:1}[key]
+      const n={coins:route.money,provisions:route.rice,company:route.column?.count??1}[key]
       if(n==null)value.style.visibility='hidden'
       else value.querySelector('b').textContent=n
     }
@@ -249,6 +280,19 @@ function connectCareerMap(desk,travel,inspect){
     $('travelKeys').textContent='点击地面前往 · WASD 移镜 · F 跟随 · 空格暂停'
     $('walk').disabled=$('ride').disabled=true
     const entry=$('enter')
+    if(route.column){
+      const lock=()=>{entry.style.visibility='hidden';$('depart').style.display='none'}
+      desk.onSelection=desk.onTravel=lock
+      lock()
+      $('travelKeys').textContent='WASD 移镜 · F 跟随 · 空格暂停'
+      window.addEventListener('message',e=>{
+        if(e.source===parent&&e.data?.type==='life:column')travel.column(e.data.column)
+      })
+      travel.column(route.column)
+      $('locate').click()
+      post('life:ready')
+      return
+    }
     function canEnter(){
       const id=travel.arrived
       return id===desk.selected?.id&&(id===to.id||id===from.id)

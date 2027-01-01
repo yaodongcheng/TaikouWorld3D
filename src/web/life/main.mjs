@@ -107,7 +107,7 @@ function taskStrip(q){
   }
   toggle.onclick=()=>{expanded=!expanded;fold()}
   fold()
-  if(q.target)marker=make('div',field,'bearing')
+  if(q.target&&q.target!==game.player)marker=make('div',field,'bearing')
 }
 function orient(){
   if(!marker)return
@@ -133,7 +133,7 @@ function fieldInfo(a,p){
   make('b',hud,'',a.name)
   make('span',hud,'',a.role==='retainer'&&!a.eligible?'织田家':'织田家 · '+a.rank)
   make('small',hud,'','永禄三年　'+date()+'日')
-  gear.hidden=p==='awake'||p==='volunteer'||p==='decree'||p.startsWith('trade-')||p.startsWith('report-')||!!game.councilView?.active
+  gear.hidden=p==='dispatch'||p==='awake'||p==='volunteer'||p==='decree'||p.startsWith('trade-')||p.startsWith('report-')||!!game.councilView?.active
   meters.vitals(a.hp,a.max,a.stamina,a.medicine)
   if(game.councilView?.active)councilAgenda(field,game.councilView,make)
   if(p!=='free')return
@@ -159,7 +159,7 @@ function display(){
   field.replaceChildren();gear.hidden=true
   field.classList.toggle('council',!!cv?.active)
   const tradePhases=['trade-menu','trade-qty','trade-quote','trade-sold','report-ask','report-dismiss','report-amount-ask','report-amount','report-confirm','report-ack','report-praise','report-merit']
-  if(s.council?.active||p==='volunteer'||p==='decree'||tradePhases.includes(p)||['free','rest','sleep','awake'].includes(p)){
+  if(s.council?.active||p==='volunteer'||p==='decree'||tradePhases.includes(p)||['free','rest','sleep','awake','dispatch'].includes(p)){
     fieldInfo(a,p)
     if(p==='free')checkpoint()
   }
@@ -220,6 +220,12 @@ addEventListener('message',event=>{
     event.source.postMessage({type:'life:route',route:{...game.itinerary(),date:date()}},'*')
   }else if(data?.type==='life:ready'){
     travelFrame.dataset.ready='1';travelFrame.focus()
+  }else if(data?.type==='life:advance'){
+    const column=game.advanceColumn(data.seconds)
+    if(column){
+      event.source.postMessage({type:'life:column',column},'*')
+      if(column.arrived||game.now-lastSave>=120)checkpoint(true)
+    }
   }else if(data?.type==='life:position'&&game.navigate(data)){
     if(data.enter)closeMap()
     else if(data.position.id||data.position.paused||game.now>lastSave)checkpoint(true)

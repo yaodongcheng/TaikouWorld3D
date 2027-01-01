@@ -212,7 +212,7 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
     for(const a of Object.values(game.area.people)){
       if(!meshes.has(a.id))meshes.set(a.id,create(a))
       const dx=a.x-game.player.x,dy=a.y-game.player.y
-      meshes.get(a.id)(dt,dx*dx+dy*dy<(createDistrict?10000:365),a.role===game.area.text?.role&&game.area.phase==='dialogue',
+      meshes.get(a.id)(dt,dx*dx+dy*dy<(createDistrict?10000:365),a.role===game.area.text?.role&&['dialogue','dispatch'].includes(game.area.phase),
         game.player===a,pitch,requests?.get(a.id),game.player)
     }
     for(const id of preview.keys())if(!states.has(id))preview.delete(id)
@@ -344,7 +344,7 @@ export async function townScene(canvas,{craft,ground,actors},play){
       site=a.careerSite
       character=a.id
       const facing=site==='town'?(district?-.8:-Math.PI/2):
-        game.place==='自宅'?Math.PI:Math.atan2(-Math.cos(a.heading),Math.sin(a.heading))
+        game.place==='自宅'?Math.PI:game.place==='御殿'?Math.PI/2:Math.atan2(-Math.cos(a.heading),Math.sin(a.heading))
       reset(facing,a,game.place==='自宅'||game.place==='御殿')
     }
     // Keep movement camera-relative until the stick is released. A wall can compress

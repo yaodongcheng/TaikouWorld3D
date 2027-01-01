@@ -82,7 +82,7 @@ export function canTakeMission(mission, office) {
 
 export function missionOffers(actorId, definition = MARCH_COUNCIL) {
   const office = definition.offices[actorId]
-  return MARCH_MISSIONS.map(mission => ({
+  return (definition.missions??MARCH_MISSIONS).map(mission => ({
     ...mission,
     eligible: canTakeMission(mission, office),
     reason: canTakeMission(mission, office) ? '' : '身份不足'
@@ -124,7 +124,7 @@ export function grantMission(state, actorId, missionId, time = 0, source = 'self
   if (state?.status !== 'session') return {ok: false, error: '评定尚未开始'}
   if (!definition.members.includes(actorId) || actorId === definition.chair)
     return {ok: false, error: '没有领命资格'}
-  const mission = missionById(missionId)
+  const mission = (definition.missions??MARCH_MISSIONS).find(m=>m.id===missionId)
   if (!mission) return {ok: false, error: '没有这项主命'}
   if (state.assignments[actorId]) return {ok: false, error: '已有主命'}
   if (!canTakeMission(mission, definition.offices[actorId]))

@@ -1,0 +1,292 @@
+// 日轮之章 · 三月复命之后。所有游玩进度归本局评定记录，界面只消费意图。
+import {MARCH_COUNCIL,createCouncilState,grantMission,missionById} from '../sim/council.mjs'
+import {day} from '../sim/scenario.mjs'
+
+const may=61*day
+const missions=[
+  ['recruit','劝诱','金森长近','家老','辩才'],
+  ['procure','外交・朝廷','京之町','部将','算术、礼法'],
+  ['rumor','流言','长岛城','侍大将','忍术'],
+  ['fire','放火','长岛城','侍大将','忍术'],
+  ['damage','破坏','长岛城','侍大将','忍术'],
+  ['scout','调查据点','大垣城','足轻大将','忍术'],
+  ['talent','调查人才','不限','足轻组头','忍术']
+].map(([id,title,target,minimum,skills])=>({id,title,target,minimum,skills,days:60,
+  summary:title+' · '+target,publicCost:'—',...(id==='rumor'?{issue:{gold:3000}}:{})}))
+missions.push(missionById('training'))
+const session={...MARCH_COUNCIL,missions,id:'kiyosu-may-1560',agenda:{...MARCH_COUNCIL.agenda,strategy:'长岛城',policy:'计略'}}
+const dialogue={
+  rumor:[['courier','木下大人，小牧山城近来怪话四起，城里人心惶惶。']],
+  revolt:[['courier','明日评定，请大人入城。另有消息，胜瑞城的百姓已经起事了。']],
+  select:[['lord','想领哪一桩差事，自己说吧。']],
+  visit:[['friend','猴子，差事办妥了？得空再来，咱们练练带兵的本事。']],
+  wake:[['courier','木下大人，今日评定。请早些入城。']],
+  review:[['lord','猴子，三千石换来这么多军用钱，干得漂亮！这块石见银，赏你了。'],
+    ['retainer','谢主公！'],['lord','成政，清洲的治安，你可还差些火候。'],
+    ['rival','……这回算我输了，猴子。'],['lord','长岛城不好硬取。此番要在计略上用些心思。']],
+  issued:[['lord','去磨炼一门本事。下回评定前，叫我瞧瞧你的长进。']],
+  adjourn:[['lord','成政，给你三千贯，往长岛城去。'],['rival','猴子，下回可别想再赢我！']],
+  study:[['friend','想学足轻用兵？陪我操练二十日。至于能不能升段，可得看你自己了。',['开始修业','改日再来']]],
+  learned:[['friend','阵脚一乱，先叫自家弟兄振作起来。这一手「奋斗」，你已经学会了。'],
+    ['retainer','可惜足轻还没升段……这可怎么向主公交代？']],
+  report:[['retainer','还没升段，就这样复命吗？',['复命','再等等']]],
+  rebuke:[['lord','叫你去长本事，竟连一段也没长？猴子，回去好好想想！']],
+  alert:[['courier','木下大人！今川义元率大军压境，主公急召诸将入城军议！'],
+    ['retainer','今川来了？我这就去！']],
+  promise:[['neighbor','藤吉郎大人，怎么走得这么急？'],
+    ['retainer','今川打来了。宁宁，等我活着回来，你肯不肯嫁给我？'],
+    ['neighbor','这种时候还说这些……您先平安回来。到那时，我再好好想想。']],
+  council:[['elder','主公，今川大军已至。此战该如何迎敌？'],
+    ['guard','报！松平元康已经动兵，正攻打鸣海！'],
+    ['retainer','主公！再迟疑，只怕要误了战机！'],
+    [null,'村井贞胜主张固守清洲。柴田胜家当即反对，请求出城迎敌。'],
+    ['elder','若只顾缩在城里，岂不正中义元下怀？'],['lord','够了。今日到此，都回去歇着吧。']],
+  summons:[['courier','木下大人！主公有令，即刻披甲，随军出阵！'],
+    ['retainer','原来如此……主公打算在城外决一胜负！']]
+}
+export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,turn,know,meet,note,release,seatCourt,control}){
+  const c=s.council
+  const d=c.dispatch??={stage:'leisure'}
+  const current=()=>c.assignments[hero.id]
+  const enabled=()=>me()===hero&&(d.stage!=='leisure'||current()?.missionId==='sell-rice'&&current().status==='completed')
+  const yard={x:2.4,y:2.8}
+  function place(role,x,y,work){
+    const a=person(role)
+    Object.assign(a,{x,y,onStage:true,moving:false})
+    delete a.approach
+    a.duty.work=work
+    turn(a,hero)
+  }
+  function next(stage){
+    if(['practice','resting'].includes(d.stage)){
+      d.elapsed=0
+      control?.reset()
+    }
+    d.stage=stage;delete d.scene;delete d.index
+    resume()
+  }
+  function say(scene,index=0){
+    d.scene=scene;d.index=index
+    const [role,line,choices]=dialogue[scene][index]
+    if(scene==='report')s.partner='lord'
+    if(scene==='adjourn'&&index===0){
+      s.partner='rival'
+      turn(person('lord'),person('rival'));turn(person('rival'),person('lord'))
+      turn(hero,person('rival'))
+    }else if(role&&role!=='retainer'){
+      s.partner=role
+      turn(hero,person(role));turn(person(role),hero)
+      meet(hero,person(role))
+    }
+    show(role,line,choices,'dispatch')
+  }
+  function task(){
+    if(!enabled()||s.phase!=='free')return
+    const gate=spots.gate,lord=person('lord'),friend=person('friend'),messenger=person('courier'),nene=person('neighbor')
+    const step=(kind,title,detail,target,action,subject=target.name,r=2.6)=>({
+      kind,title,detail,target:target.name?target:{...target,name:subject},action,subject,ready:dist(hero,target)<r
+    })
+    switch(d.stage){
+      case 'leisure':
+        if(dist(hero,yard)<1.6&&dist(hero,friend)<2.6)return step('日程','拜访前田利家','可以与利家交谈，也可以回家歇息。',friend,'交谈')
+        return step('日程','自由行动','五月初一再次评定。可拜访利家，或回自宅歇息到评定。',home,'歇息','自宅',2.2)
+      case 'visit':return step('日程','回家歇息','五月初一再次评定。',home,'歇息','自宅',2.2)
+      case 'resting':return step('日程','歇息至五月初一','可以提前起身。',hero,'起身','自宅')
+      case 'wake':case 'alert':case 'summons':
+        return step('传话','听取来意','有人在自宅门口等候。',messenger,'交谈')
+      case 'review':return step('评定','入殿参加评定','前往御殿，听取主君评议。',lord,'入席','评定',3.8)
+      case 'study':return step('主命','向利家请教','到自宅对面的院前，向利家请教足轻用兵。',friend,'修业')
+      case 'practice':return step('修业','足轻　'+d.days+' / 20 日','中止后可以接着修业。',friend,'中止修业')
+      case 'report':return step('主命','未升段，回殿复命','学会了奋斗，足轻尚未升段。',lord,'复命',lord.name,3.8)
+      case 'home':case 'dismissed':return step('日程','返回自宅','从御殿南行，过桥回自宅。',home,'回家','自宅',2.2)
+      case 'promise':return step('军议','与宁宁交谈','出门时遇到了宁宁。',nene,'交谈')
+      case 'council':return step('军议','前往御殿','主公召集家臣商议迎敌之策。',lord,'入席','军议',3.8)
+      case 'equip':return step('出阵','回家披甲','到自宅穿戴甲胄，带上自己的兵器。',home,'披甲','自宅',2.2)
+      case 'muster':return step('出阵','到城门集结',d.error||'过木桥，在清洲城门加入本队。',gate,'随军出阵','织田本队')
+    }
+  }
+  function rest(){
+    control?.reset()
+    next('resting')
+  }
+  function begin(){
+    const t=task()
+    if(!t?.ready)return false
+    const stage=d.stage
+    note(t.action+' · '+t.subject)
+    if(stage==='leisure'&&t.action==='交谈')say('visit')
+    else if(['leisure','visit'].includes(stage))show('','五月初一　辰时',['休息到评定','返回'],'rest')
+    else if(stage==='resting')next('visit')
+    else if(stage==='home'||stage==='dismissed'){
+      place('courier',-4.2,3.25,'在门前传达主君口信')
+      next(stage==='home'?'alert':'summons')
+    }else if(stage==='practice')next('study')
+    else if(stage==='equip'){
+      const gear=hero.equipment
+      d.previousClothes=gear.clothes??{}
+      gear.clothes={...gear.clothes,head:'J2-a01_0574',torso:'a01_1936',arms:'a01_1936',legs:'a01_1936',feet:'a01_1936',back:null}
+      next('muster')
+    }else if(stage==='muster'){
+      const result=g.depart(person('lord').id,'atsuta')
+      if(!result.ok){d.error=result.error;return true}
+      d.order=result.order.id
+      d.stage='march'
+      s.trip={actor:hero.id,from:'kiy',order:d.order}
+      note('随军出阵 · 清洲')
+      phase('travel')
+    }else{
+      if(stage==='review'){
+        const previous={...c}
+        delete previous.dispatch
+        Object.assign(c,createCouncilState(session,g.time),{previous,active:true,status:'session',openedAt:g.time})
+        hero.assignment=null
+      }
+      say(stage)
+    }
+    return true
+  }
+  function advanceScene(key){
+    const scene=d.scene
+    if(key==='back'){
+      if(s.text?.choices.length)next(d.stage)
+      return
+    }
+    if(s.focus===1)return next(d.stage)
+    if(dialogue[scene][d.index+1])return say(scene,d.index+1)
+    switch(scene){
+      case 'rumor':case 'revolt':
+        know(hero,scene==='rumor'?'小牧山城流言':'胜瑞城起事')
+        release('courier');return next('resting')
+      case 'select':delete s.text;return phase('volunteer',missions.length-1)
+      case 'visit':return next('visit')
+      case 'wake':release('courier');return next('review')
+      case 'review':{
+        hero.valuables=[...(hero.valuables??[]),'石见银']
+        know(hero,'五月评定获赏石见银')
+        const order=c.previous.assignments[person('rival').id]
+        if(order){order.status='failed';order.completedAt=g.time}
+        c.stage='volunteer'
+        delete s.text
+        return phase('volunteer',missions.length-1)
+      }
+      case 'issued':delete s.text;return phase('decree')
+      case 'adjourn':{
+        const rival=person('rival')
+        const result=grantMission(c,rival.id,'rumor',g.time,'chair',session)
+        if(result.ok){
+          rival.assignment=result.assignment
+          rival.publicFunds=result.assignment.resources.gold
+        }
+        c.active=false;c.status='adjourned';c.stage='';c.adjournedAt=g.time
+        place('friend',yard.x,yard.y,'在自宅门前等候切磋')
+        release('elder');release('rival')
+        return next('study')
+      }
+      case 'study':
+        d.days??=0
+        control?.reset()
+        return next('practice')
+      case 'learned':return next('report')
+      case 'report':
+        Object.assign(current(),{status:'failed',completedAt:g.time})
+        note('修业复命 · 未升段')
+        return say('rebuke')
+      case 'rebuke':
+        know(person('lord'),'今川来攻')
+        know(person('courier'),'召集军议')
+        return next('home')
+      case 'alert':
+        know(hero,'今川来攻');know(hero,'召集军议')
+        release('courier')
+        place('neighbor',-1.45,3.3,'在门外迎面遇见藤吉郎')
+        seatCourt(true)
+        place('guard',1.8,spots.palace.y-.55,'传报前线军情')
+        return next('promise')
+      case 'promise':
+        know(person('neighbor'),'今川来攻')
+        for(const a of [hero,person('neighbor')])know(a,'平安归来再谈婚事')
+        hero.relations[person('neighbor').id]=person('neighbor').relations[hero.id]='约定归来再议'
+        release('neighbor')
+        return next('council')
+      case 'council':
+        for(const role of ['lord','friend','elder','retainer','guard','rival'])know(person(role),'军议未定，主君命散会')
+        know(hero,'鸣海军报')
+        for(const role of ['guard','friend','elder','rival'])release(role)
+        return next('dismissed')
+      case 'summons':{
+        know(hero,'奉命随军出阵')
+        release('courier')
+        const {x,y}=spots.gate
+        for(const [role,u,v] of [['lord',0,1.65],['friend',1.18,1],['guard',-1.15,.8],['elder',1.56,2.35]]){
+          place(role,x+u,y+v,'在清洲城门列队出阵')
+          know(person(role),'奉命随军出阵')
+        }
+        return next('equip')
+      }
+    }
+  }
+  function tick(dt){
+    if(!enabled())return false
+    if(d.stage==='leisure'&&!d.visiting){
+      d.visiting=true
+      person('friend').onStage=true
+      person('friend').approach={...yard}
+    }
+    if(!['practice','resting'].includes(d.stage))return false
+    hero.moving=false
+    const training=d.stage==='practice'
+    // Drill in place. The lesson does not move the player or resolve attacks on residents.
+    if(training&&control){
+      const heading=hero.heading
+      control.step(hero,()=>{},dt,0,0,{guard:d.days%5<3,heading})
+      turn(hero,person('friend'))
+    }
+    d.elapsed=(d.elapsed??0)+dt
+    if(d.elapsed<(training ? .38 : .12))return true
+    d.elapsed=0
+    const duration=training?day:Math.min(day,may-g.time)
+    if(duration>0)g.advance(duration)
+    if(training){
+      d.days++
+      hero.condition=Math.max(0,(hero.condition??100)-1)
+      current().progress.days=d.days
+      if(d.days===20){
+        control?.reset()
+        hero.skills={...hero.skills,奋斗:true}
+        current().progress.technique='奋斗'
+        note('足轻修业二十日 · 习得奋斗，未升段')
+        say('learned')
+      }
+    }else if((g.time>=25*day&&!d.rumor)||(g.time>=60*day&&!d.revolt)){
+      const report=d.rumor?'revolt':'rumor'
+      d[report]=true
+      place('courier',-5.6,report==='rumor'?3.35:2.3,'在自宅送信')
+      say(report)
+    }else if(g.time>=may){
+      seatCourt(true)
+      place('courier',-4.2,3.25,'传达评定召集')
+      next('wake')
+    }
+    return true
+  }
+  function advanceColumn(seconds){
+    if(d.stage!=='march'||!s.trip?.order||s.phase!=='travel'||!Number.isFinite(seconds)||seconds<=0)return
+    const before=g.column(d.order)
+    if(!before||before.arrived)return
+    d.fraction=(d.fraction??0)+Math.min(seconds,1)*Math.max(1,(before.arrival-before.issuedAt)/32)
+    const elapsed=Math.min(Math.floor(d.fraction),before.arrival-g.time)
+    if(!elapsed)return
+    d.fraction-=elapsed
+    g.advance(elapsed)
+    const point=g.column(d.order)
+    if(point.arrived){
+      hero.careerSite=point.site
+      note('随军抵达热田 · 候命')
+      d.stage='halt'
+    }
+    return point
+  }
+  return {task,begin,tick,rest,advanceScene,advanceColumn,enabled,
+    get mayCouncil(){return c.id===session.id},
+    get definition(){return session},say}
+}
