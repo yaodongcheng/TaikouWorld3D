@@ -19,7 +19,7 @@ const guide='docs/MANAGEMENT-HANDOFF.md'
 const registry='docs/registry.json'
 const axes={设计:'定稿 试验 废弃 提案',源码:'有 无',接入:'部分 专项 历史 待核 未接 已核',
   资源:'待核 样本 专项 缺失 已核',实机:'待核 历史 样本 专项 失败 已核',玩家:'未验 局部 未过 已核',发行:'未发 阻塞 已发'}
-const retired=words('dispatch cloth owari-launch')
+const retired=words('dispatch cloth owari-launch field-wheel')
 const required=[...words('clock history corps orders intel frontline owari-field owari-siege save travel march land dojo feedback combat field interaction book street kit study elemental army breach siege atlas gate'),...retired]
 const labs=readdirSync(resolve(root,'labs')).map(n=>'labs/'+n).filter(d=>existsSync(resolve(root,d+'/package.json')))
 const docs=['AGENTS.md','README.md',progress,guide,ledger,baseline,'docs/ARCHITECTURE.md','src/combat/README.md',

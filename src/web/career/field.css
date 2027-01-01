@@ -59,10 +59,5 @@
 .field .ability{display:none}
 .field .belt{bottom:48px}
 .field .belt section{width:auto;min-width:155px;padding:0 28px}
-.field .stanceWheel{right:41px;bottom:37px;filter:drop-shadow(0 2px 3px #100f0ce0)}
-.field.stancePick .stancePrompt{background:var(--wa-sumi);padding:11px 0}
-.field.stancePick .stancePrompt .selected{background:var(--wa-gofun);color:var(--ink);text-shadow:none}
-.field.stancePick .stancePrompt span{display:inline-block;padding:0 8px;margin:0 3px}
-.field.stancePick .stancePrompt small{color:var(--ivory)}
-/* Keep contextual feedback, the stance selector and the help screen. */
+/* Keep contextual feedback and the help screen. */
 .field :is(.fieldnav,.fieldTips,.tile kbd){display:none}

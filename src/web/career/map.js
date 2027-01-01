@@ -439,7 +439,6 @@ function careerEdition(g){
    pair('途中','空格 暂停　／　A 暂停 · LB 定位')
    pair('町内','WASD · 拖动　／　左摇杆 · 右摇杆')
    pair('办事与视角','E · Tab　／　A · Y')
-   pair('选段','按住 E 或 RB ＋ 方向键')
    pair('道馆离场','F10　／　按住 View ＋ Menu')
    break
   default:return false
@@ -621,7 +620,7 @@ function careerEdition(g){
   if(!dialog.open&&street()&&!api.atCounter()){
    if(padMode){
     stream=true
-    send({lx,ly,rx,ry,dt,arrow:tap?dpad:null,interact:a,back:b,book:x,view:y,menu,stance:down[5]})
+    send({lx,ly,rx,ry,dt,arrow:tap?dpad:null,interact:a,back:b,book:x,view:y,menu})
    }else stop()
    return
   }

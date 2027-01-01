@@ -384,7 +384,7 @@ function createAdventure(api){
      pair('舆图','点击地面赶路　拖动移镜　滚轮缩放')
      pair('途中','M 骑乘　F 定位　空格 暂停　G 据点')
      pair('步行','WASD 移动　Shift 快走　拖动转向')
-     pair('交互','轻按 E 办事　按住 E 与方向键选段')
+     pair('交互','按 E 办事')
      pair('切磋','Enter 开始　左键攻击　F10 离场')
    }else if(id==='save'||id==='load'){
      head(career?copy[16][id]:id==='save'?'保存行程':'读取行程',local?'本机档案':'仅本次有效')

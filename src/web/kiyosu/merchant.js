@@ -4,42 +4,26 @@ function merchantStreet(){
  const css=document.createElement('style')
  css.textContent=`
    .field:after{background:radial-gradient(ellipse at 52% 42%,transparent 60%,#11161a38)}
-   .field:not(.stancePick) .stanceWheel{filter:drop-shadow(0 2px 2px #100e0ab3);opacity:.87}
-   .field .stanceWheel{pointer-events:auto;cursor:pointer}
    .field .ability{color:#eee6d5;text-shadow:0 1px 4px #161616}
    .field .cross{filter:saturate(.76)}
    .field .cross .tile:not(:first-child){pointer-events:auto;cursor:pointer}
    .field .cross .tile:hover{border-color:#d3bf91}
-   .field.stancePick .cross .tile{pointer-events:none}
-   .field.stancePick .stancePrompt span{pointer-events:auto;cursor:pointer}
-   .field.stancePick .stancePrompt span:hover{color:white}
-   .field.stancePick .stanceWheel{filter:brightness(1.15) drop-shadow(0 2px 5px #100e0a)}
  `
  root.append(css)
- const current=()=>root.querySelector('main')
- const active=()=>current().classList.contains('stancePick')
- const choose=['ArrowUp','ArrowLeft','ArrowDown']
  root.addEventListener('click',e=>{
-   if(e.target.matches('.stanceWheel')){field.pick(!active());return}
-   if(e.target.matches('.stancePrompt span')){
-     field.arrow(choose[Array.from(e.target.parentNode.children).indexOf(e.target)]);field.pick(false);return
-   }
    const item=e.target.closest('.cross .tile')
-   if(item&&!active()){
+   if(item){
      const index=Array.from(item.parentNode.children).indexOf(item)
      if(index>0)field.arrow(['','ArrowLeft','ArrowRight','ArrowDown'][index])
    }
  })
- const observer=new MutationObserver(()=>document.body.classList.toggle('picking',active()))
- observer.observe(current(),{attributes:true,attributeFilter:['class']})
- canvas.addEventListener('pointerdown',()=>field.pick(false))
  const params=new URLSearchParams(location.search)
  if(!walkScene.career&&!params.get('door'))startAt(43.2,38.8,.98)
  const guideText=document.querySelector('#book .guide p')
- guideText.textContent='到靛帘前轻按 E 与弥七交易。← / → 换左右手，↓ 换道具。持打刀时长按 E，再按 ↑ / ← / ↓ 选段，也可点架势盘和段位名称。'
+ guideText.textContent='到靛帘前轻按 E 与弥七交易。← / → 换左右手，↓ 换道具。'
  if(parent!==window){
    const ask=()=>{
-     release();field.pick(false)
+     release()
      document.body.classList.add('counter','bargain')
      parent.postMessage('cloth:ask','*')
    }

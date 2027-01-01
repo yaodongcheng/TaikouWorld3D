@@ -6,9 +6,8 @@
 #ow-theater .ow-live button{pointer-events:auto}
 #ow-theater .goal{position:absolute;right:0;top:4vh;background:var(--wa-sumi);padding:.6em 2em .7em 2.8em;filter:var(--lift)}
 #ow-theater .partner,#ow-theater .duellist{position:absolute;transform:translate(-50%,-50%);filter:var(--lift)}
-#ow-theater .partner{background:var(--wa-turner);color:#fff0cd;padding:.35em 1.6em}
-#ow-theater .partner:enabled{background:var(--wa-memo);color:#2e2112}
-#ow-theater .partner:disabled{opacity:1;pointer-events:none}
+#ow-theater .partner{background:var(--wa-turner);color:#fff0cd;padding:.35em 1.6em;pointer-events:none}
+#ow-theater .ow-live{container-type:inline-size}
 #ow-theater .ow-live canvas{position:static;width:auto;height:auto;display:block}
 #ow-theater .duellist.winding{filter:drop-shadow(0 0 6px #ff8930)}
 #ow-theater .duellist .lockDot{position:absolute;inset:125% auto auto 50%;transform:translateX(-50%)}

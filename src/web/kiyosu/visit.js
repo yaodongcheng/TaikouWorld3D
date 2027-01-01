@@ -14,7 +14,7 @@ function streetReview(){
    host.insertAdjacentHTML('afterend','<aside id="taskList"><span>采买白布</span><span>明日午前</span></aside>')
  }
  const guide=document.querySelector('#book .guide')
- guide.querySelector('p').textContent='← / → 切换左右手装备，↓ 换道具。持打刀时长按 E，再按 ↑ / ← / ↓ 选上、中、下段。仅预览装备与架势显示。'
+ guide.querySelector('p').textContent='← / → 切换左右手装备，↓ 换道具。仅预览装备。'
  guide.querySelector('footer').prepend($('camera'),$('exit'))
  for(const row of guide.querySelectorAll('.map')){
    if(row.firstChild.textContent==='转向')row.children[0].textContent='拖动画面'
@@ -24,40 +24,15 @@ function streetReview(){
  }
  for(const key of guide.querySelectorAll('#camera kbd,#exit kbd'))key.remove()
  $('camera').addEventListener('click',()=>{$('closeBook').click()})
- let pressed=null
- function cancel(){
-   clearTimeout(pressed?.timer)
-   pressed=null
-   field.pick(false)
- }
- function hold(){
-   if(!pressed||pressed.held)return
-   pressed.held=true
-   field.pick(true)
- }
  window.addEventListener('keydown',e=>{
-   if(e.code==='F1'||e.code==='Escape')cancel()
    if(!book.hidden||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return
    if(e.code!=='KeyE'&&!e.code.startsWith('Arrow'))return
    e.preventDefault()
    e.stopImmediatePropagation()
    if(e.repeat)return
-   if(e.code==='KeyE'){
-     pressed={at:performance.now(),timer:setTimeout(hold,300)}
-   }else{
-     if(pressed&&!pressed.held&&performance.now()-pressed.at>=300)hold()
-     if(!pressed||pressed.held)field.arrow(e.code)
-   }
+   if(e.code==='KeyE')action?.()
+   else field.arrow(e.code)
  },true)
- window.addEventListener('keyup',e=>{
-   if(e.code!=='KeyE'||!pressed)return
-   const tap=!pressed.held&&book.hidden
-   cancel()
-   if(tap)action?.()
- },true)
- window.addEventListener('blur',cancel)
- document.addEventListener('visibilitychange',cancel)
- $('help').addEventListener('click',cancel)
  let energy=1
  // Sample actual walking distance. Stamina is local visual feedback, not a combat rule.
  let prev=performance.now(),since=metres

@@ -17,6 +17,7 @@ for(const [key,value] of Object.entries({
 for(const [module,names] of Object.entries(characterAPIs))
   for(const name of names)canonical.set(name,'@astra/engine/'+module)
 const virtual={
+  '@shared/field-actions':'src/web/shared/field-actions.mjs',
   '@shared/character-control':'src/web/shared/character-control.mjs',
   'dojo-field':'src/web/shared/visit-field.js','dojo-meters':'src/web/shared/dojo-hud.js',
   'stance-wheel':'src/web/shared/stance-wheel.js','@owari/utterance':'src/web/shared/utterance.js',

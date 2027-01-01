@@ -1,5 +1,4 @@
-import {createStanceWheel} from 'stance-wheel'
-import {order,stances} from '@combat/armory'
+import {order} from '@combat/armory'
 
 // Same shadow root, player HUD and starting equipment as a normal dojo match.
 // The scene feeds its own vitals and equipment. Never touch a dojo save.
@@ -11,8 +10,8 @@ export function mountField(host,options={}){
  const raidBridge={main:pane,sky:false,pairAvailable:true,draw:decorate}
  /* RAID_COMPONENTS */
 
- const show=createStanceWheel(),stanceCodes=['ArrowUp','ArrowLeft','ArrowDown']
- let stance=0,picking=false,energy=100,health=150,maximum=150
+ // The pose belongs to the actor. The lower right belongs to fieldActions.
+ let stance=0,energy=100,health=150,maximum=150
  if(options.katana){
    rack[0]=[-1,-1,-1]
    rack[1]=[5,-1,-1]
@@ -39,16 +38,7 @@ export function mountField(host,options={}){
    meter(0,health,maximum)
    meter(1,energy,100)
    for(const el of main.querySelectorAll('[data-cool]'))el.hidden=true
-   main.classList.toggle('stancePick',picking)
    if(primary()!==5||grip!==1)stance=0
-   show(main,stance,stances[stance]??'常规持用')
-   if(!picking)return
-   const prompt=document.createElement('div')
-   prompt.className='stancePrompt'
-   prompt.innerHTML=order.map((id,i)=>'<span class="'+(stance===id?'selected':'')+'">'+
-     ['↑','←','↓'][i]+' '+stances[id]+'</span>').join('')
-   if(grip!==1)prompt.insertAdjacentHTML('beforeend','<small>选段后双手持刀</small>')
-   main.append(prompt)
  }
  render()
  resize()
@@ -75,20 +65,10 @@ export function mountField(host,options={}){
      if(![0,1,2].includes(left)||![0,1].includes(right)||![0,1].includes(item))return
      held[0]=left;held[1]=right;itemIndex=item
      stance=right===0&&order.includes(pose)?pose:0
-     grip=stance?1:-1;picking=false;render()
-   },
-   pick(on){
-     if(picking===on||on&&primary()!==5)return
-     picking=on
-     render()
+     grip=stance?1:-1;render()
    },
    arrow(code){
-     if(picking){
-       const i=stanceCodes.indexOf(code)
-       if(i<0)return
-       stance=order[i]
-       if(grip!==1)toggleGrip(1)
-     }else if(options.katana)return // Fixed field kit has no alternate weapon or item.
+     if(options.katana)return // Fixed field kit has no alternate weapon or item.
      else if(code==='ArrowDown')itemIndex=next(occupied(quick),itemIndex)
      else if(code==='ArrowLeft'||code==='ArrowRight')cycle(Number(code==='ArrowRight'))
      else return

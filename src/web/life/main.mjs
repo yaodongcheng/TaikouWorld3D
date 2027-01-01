@@ -85,7 +85,7 @@ function make(tag,parent,cls,words){
 const gear=$('#kit'),meters=mountField(gear,{katana:true,viewport:$('main')})
 const sight=bowSight(gear,field)
 const hudStyle=document.createElement('style')
-hudStyle.textContent='.field :is(.ability,.fieldnav,.fieldTips,.gripHelp,.stanceWheel,#camp){display:none}.field .vitals{top:118px;left:173px}'
+hudStyle.textContent='.field :is(.ability,.fieldnav,.fieldTips,.gripHelp,#camp){display:none}.field .vitals{top:118px;left:173px}'
 gear.shadowRoot.append(hudStyle)
 // 专项 05 r15 J39 / J40. Disclosure changes only the presentation.
 let expanded=false,marker,shown,updateKeycap,deviceHint=null

@@ -126,6 +126,13 @@ test('尾张旧启动台限历史回归，不能移除登记或恢复为玩家�
     reject(r=>Object.assign(r[id].阶段,change),/owari-launch 废弃冲突/)
   assert.match(cli('find','直进战场'),/owari-launch/)
 })
+test('个人现场右下架势盘只能作为历史对照',()=>{
+  const id='field-wheel'
+  reject((_,d)=>{d.能力=d.能力.filter(r=>r.id!==id)},/缺能力 field-wheel/)
+  for(const change of [{设计:'试验'},{接入:'部分'},{发行:'阻塞'}])
+    reject(r=>Object.assign(r[id].阶段,change),/field-wheel 废弃冲突/)
+  assert.match(cli('find','右下常驻架势盘'),/field-wheel/)
+})
 test('专项不得删行或冒用他处的验证',()=>{
   assert.throws(()=>combatRows(ledger.replace(/^\| C01 .*$/m,'')),/专项缺行/)
   const missing=ledger.replace(/^\| C01 \| [^|]+ \|/m,'| C01 | 已核 |').replace(/^- 复核 C01 .*$/gm,'')

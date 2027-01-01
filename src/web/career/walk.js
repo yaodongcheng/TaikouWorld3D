@@ -52,7 +52,7 @@ if(intro){
  const guideNote=document.querySelector('#book .guide p')
  guideNote.textContent='向北沿街走，街西赤帘是旅宿，街东靛帘是布店。E / A 交互，Tab / Y 切换视角，J / X 手札，Esc / 菜单 暂停。'
  let controlled=false,lastPad=0
- const clear=()=>{if(controlled){joystick.fill(0);walkScene.field.pick(false);controlled=false}}
+ const clear=()=>{if(controlled){joystick.fill(0);controlled=false}}
  addEventListener('message',e=>{
   const a=e.data
   if(e.source===parent&&a?.type==='resume'){
@@ -69,7 +69,6 @@ if(intro){
   joystick[0]=a.lx;joystick[1]=-a.ly
   rig.look(a.rx*a.dt*2.24,a.ry*a.dt*1.44)
   $('talk').querySelector('kbd').textContent='A'
-  walkScene.field.pick(a.stance)
   if(a.arrow)walkScene.field.arrow(a.arrow)
   if(a.menu||a.book||a.back)dispatchEvent(new KeyboardEvent('keydown',{code:a.book?'KeyJ':'Escape'}))
   else if(a.interact)action?.()

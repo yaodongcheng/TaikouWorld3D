@@ -1,0 +1,10 @@
+.actions{position:absolute;right:3.49cqw;bottom:2.8125cqw;width:21.146cqw;padding:.16cqw 1.875cqw .78cqw .73cqw;text-align:right;background:linear-gradient(90deg,transparent,#08182277 60%,#0a151c88 90%,transparent);mask-image:linear-gradient(transparent,#000 7% 90%,transparent);text-shadow:0 .11cqw .22cqw #000,0 .05cqw .55cqw #000}
+:is(#ow-theater,#field) .actions button{padding:0;border:0;background:none;display:flex;align-items:center;justify-content:flex-end;width:100%;height:3.125cqw;font-size:1.875cqw;color:#fff4d7;text-shadow:inherit;gap:1.406cqw}
+:is(#ow-theater,#field) .actions button:is(:hover,:focus-visible){color:#ffe2a0;outline:none}
+:is(#ow-theater,#field) .actions button:active{transform:translateY(.08cqw)}
+.actions kbd{display:grid;place-items:center;width:2.135cqw;height:2.135cqw;font:1.354cqw Arial,sans-serif;filter:drop-shadow(0 .08cqw .11cqw #120d06)}
+.actions svg{width:100%;height:100%}
+.actions kbd[data-device=key]{border:max(1px,.104cqw) solid #fbe3b6;border-radius:.208cqw}
+:is(#ow-theater,#field) .actions button:is(:hover,:focus-visible) kbd[data-device=key]{color:#19262d;background:#ffe3ac;text-shadow:none}
+.actions:after{content:"";position:absolute;top:4.01cqw;right:1.04cqw;width:18.49cqw;height:.47cqw;background:var(--wa-rule-light)}
+.actions strong{display:block;margin-top:1.45cqw;line-height:2.81cqw;letter-spacing:.156cqw;font-size:1.5625cqw;color:#f9d694}

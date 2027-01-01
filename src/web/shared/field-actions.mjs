@@ -24,7 +24,7 @@ export function fieldActions(parent,offer,activate){
     key.dataset.device=next
     if(next==='key'){
       key.textContent='E'
-      button.setAttribute('aria-keyshortcuts','E Enter Space')
+      button.setAttribute('aria-keyshortcuts','E Enter')
       return
     }
     button.removeAttribute('aria-keyshortcuts')

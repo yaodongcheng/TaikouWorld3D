@@ -32,7 +32,7 @@ function connectStreet(){
  })
  const open=tab=>{
    if(parent===window){tip('从生涯入口进町后可打开手札。');return}
-   release();walkScene.field.pick(false);blocked=true
+   release();blocked=true
    document.body.classList.add('counter');post('open',{...state(),tab})
  }
  window.addEventListener('keydown',e=>{

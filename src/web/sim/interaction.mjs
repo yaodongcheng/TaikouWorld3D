@@ -3,6 +3,7 @@ import * as T from 'three'
 import {createViewRig} from '@astra/engine/controls'
 import {createGamepadReader} from '@astra/engine/input'
 import {createEventTrace} from '@astra/engine/simulation'
+import {fieldActions} from '@shared/field-actions'
 import {mountField} from 'dojo-field'
 import {createDojoMeters} from 'dojo-meters'
 import {utterance} from '@owari/utterance'
@@ -76,25 +77,38 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   const field=mountField(equipment,{katana:true})
   const shadow=equipment.shadowRoot
   make('style',shadow,'',assets.fieldCSS+
-    '.field :is(.stanceWheel,.stancePrompt span,.tile:has(b),.abilityIcon){pointer-events:auto;cursor:pointer}')
+    '.field :is(.tile:has(b),.abilityIcon){pointer-events:auto;cursor:pointer}')
   const meters=createDojoMeters(Uint8Array.from(atob(assets.hudRGB),c=>c.charCodeAt(0)))
   const tags=fig.map(()=>{const el=make('div',hud);meters.attach(el);return el})
   const pressure=make('canvas',hud,'poise')
   const goal=make('button',hud,'ink goal')
   const identity=make('div',hud,'ink captain')
-  const person=make('button',hud,'partner')
+  const person=make('div',hud,'partner')
+  const actions=make('div',hud)
   const panel=make('div',hud,'court')
   panel.setAttribute('role','dialog')
   const page=make('div',panel,'leaf')
   const answers=make('div',panel,'answers')
   const keys=new Set(),buttons=new Set(),pulse=new Set()
-  let sim,report,actors,rig,camp,start,running=false,previous,time,skip,lock,drag,cancel,modifier,sceneLabels={},activeFront
+  let sim,report,actors,rig,camp,start,running=false,previous,time,skip,lock,drag,cancel,sceneLabels={},activeFront
   let stick=[0,0],overhead=false,ready=true
-  let partner=0,padActive=false
+  let partner=0,padActive=false,padDevice,offered,updateKeycap
   const closeEnough=i=>i>0&&actors[i]?.hp&&actors[i].side>0&&
     Math.hypot(actors[0].x-actors[i].x,actors[0].y-actors[i].y)<2.6
   const near=()=>closeEnough(partner)
-  const picking=()=>shadow.querySelector('main').classList.contains('stancePick')
+  function updateOffer(){
+    const actor=panel.hidden&&near()?actors[partner]:null
+    if(offered!==actor){
+      offered=actor
+      actions.replaceChildren()
+      updateKeycap=null
+      if(actor){
+        const subject=camp?(partner===1?'队将':'足轻'):(sceneLabels.speaker||'近侍')
+        updateKeycap=fieldActions(actions,{id:actor.id,action:camp?'交谈':'询问',subject},()=>brief(actor))
+      }
+    }
+    updateKeycap?.(padActive?padDevice:null)
+  }
   let destination=null,sprint=false
   const changeView=()=>{
     destination=null
@@ -104,8 +118,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   }
   function reset(){
     mixer?.clear()
-    keys.clear();pulse.clear();drag=modifier=null;stick=[0,0]
-    field.pick(false)
+    keys.clear();pulse.clear();drag=null;stick=[0,0]
     previous=0;destination=null;sprint=false
   }
   function close(){
@@ -134,12 +147,13 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     effects.clear()
     if(camp)sim.stow(actors[0])
     running=false
+    partner=0;updateOffer()
     host.hidden=true
     sim.play('map')
     report(reason)
   }
-  function brief(){
-    if(!near()||!panel.hidden)return
+  function brief(actor=offered){
+    if(!actor||actor!==actors[partner]||!near()||!panel.hidden)return
     if(!camp){
       const standing=actors.filter(a=>a.side>0&&a.hp).length
       const foes=actors.filter(a=>a.side<0&&a.hp).length
@@ -152,9 +166,10 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   }
   function guide(){
     const resume=()=>menu(2)
+    const fieldHelp='轻击／重击　左键／Shift＋左键　　RB／RT\n格挡、弹反　右键／LB　　居合　Shift＋右键／LT\n闪避　空格／B　　伤药　R／X　　锁定　Q／按右摇杆\n询问'+(sceneLabels.speaker||'近侍')+'　E／A　　切敌　X／右摇杆　　视角　Tab／View'
     dialog('操作',camp?
-      '移动　WASD／左摇杆　　冲刺　Z／按左摇杆\n交谈　F／A　　视角　Tab／Y\n选段　长按 E／RB，再按方向键上、左、下':
-      '轻击／重击　左键／Shift＋左键　　RB／RT\n格挡、弹反　右键／LB　　居合　Shift＋右键／LT\n闪避　空格／B　　伤药　R／X　　锁定　Q／按右摇杆\n询问'+(sceneLabels.speaker||'近侍')+'　F／A　　切敌　X／右摇杆　　选段　长按 E／Y ＋ 方向键　　视角　Tab／View',
+      '移动　WASD／左摇杆　　冲刺　Z／按左摇杆\n交谈　E／A　　视角　Tab／Y':
+      fieldHelp,
       [['返回',resume]],resume)
   }
   function menu(index=0){
@@ -182,7 +197,6 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
       (r.outcome==='负伤'?(sceneLabels.speaker||'近侍')+'将你救下。'+(sceneLabels.rescue??'本队将在本轮撤离。'):'邻队仍在交锋。'),[['返回军阵',()=>leave('return')]],null)
   }
   goal.onclick=()=>menu()
-  person.onclick=brief
   function select(direction=0){
     if(camp)return
     const all=actors.filter(a=>a.side<0&&a.hp).map(a=>({id:a.id,position:pos(a)}))
@@ -199,37 +213,24 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   }
   function press(action){
     if(!panel.hidden)return navigate(action)
-    if(action==='menu'||action==='back'){
-      if(picking()){modifier=null;field.pick(false)}
-      else menu()
-    }
+    if(action==='menu'||action==='back')menu()
     else if(action==='guide')guide()
     else if(action==='view')changeView()
     else if(action==='ok')brief()
-    else if(action==='modifier')modifier={since:performance.now(),held:false}
     else if(action==='lock'){if(lock)lock=null;else select()}
     else if(action==='switch')select(1)
     else if(action==='sprint')sprint=!sprint
-    else if(['up','down','left','right'].includes(action)){
-      if(modifier){modifier.held=true;field.pick(true)}
-      field.arrow('Arrow'+action[0].toUpperCase()+action.slice(1))
-    }else if(action)pulse.add(action)
-  }
-  function releaseModifier(){
-    if(!modifier)return
-    const tap=!modifier.held&&performance.now()-modifier.since<300
-    modifier=null;field.pick(false)
-    if(tap&&camp&&panel.hidden)brief()
+    else if(action)pulse.add(action)
   }
   const map=field.inputMap
-  const keyAction=code=>code==='KeyF'?'ok':map.keys[code]||map.battle[code]||({KeyE:'modifier',KeyC:'walk'})[code]
+  const keyAction=code=>code==='KeyF'||code==='KeyE'?'ok':map.keys[code]||map.battle[code]||({KeyC:'walk'})[code]
   function key(e){
     if(!running||e.altKey||e.ctrlKey||e.metaKey)return
     unlock()
     const action=keyAction(e.code)
     if(!action)return
     e.preventDefault()
-    if(e.repeat||e.code==='KeyF'&&!panel.hidden)return
+    if(e.repeat||(e.code==='KeyF'||e.code==='KeyE')&&!panel.hidden)return
     padActive=false
     if(panel.hidden)keys.add(action)
     press(action)
@@ -237,22 +238,22 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   window.addEventListener('keyup',e=>{
     if(!running)return
     keys.delete(keyAction(e.code))
-    if(e.code==='KeyE')releaseModifier()
   })
   window.addEventListener('blur',()=>{if(running)reset()})
   document.addEventListener('visibilitychange',()=>{if(running)reset()})
   const fieldDevice=createGamepadReader()
   function pad(dt){
     const {device,changed,disconnected}=fieldDevice(navigator)
+    padDevice=device
     if(changed||disconnected){
       buttons.clear()
-      if(padActive){modifier=null;field.pick(false);stick=[0,0];padActive=false}
+      if(padActive){stick=[0,0];padActive=false}
     }
     const axis=i=>Math.abs(device?.axes[i])>.2?device.axes[i]:0
     const pressed=i=>!!device?.buttons[i]?.pressed
     const wasMenu=!panel.hidden
-    const layout=wasMenu?map.menu:camp?{0:'ok',3:'view',5:'modifier',9:'menu',10:'sprint'}:
-      {...map.field,0:'ok',3:'modifier',8:'view'}
+    const layout=wasMenu?map.menu:camp?{0:'ok',3:'view',9:'menu',10:'sprint'}:
+      {...map.field,0:'ok',8:'view'}
     for(let i=0;i<18;i++){
       if(pressed(i)===buttons.has(i))continue
       if(pressed(i)){
@@ -261,7 +262,6 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
         if(wasMenu===!panel.hidden)press(map.directions[i]||layout[i])
       }else{
         buttons.delete(i)
-        if(i===(camp?5:3))releaseModifier()
       }
     }
     if(!panel.hidden||wasMenu)return
@@ -308,12 +308,8 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   }
   shadow.addEventListener('click',e=>{
     if(!panel.hidden)return
-    const t=e.target,choice=t.closest('.stancePrompt span')
-    if(choice){
-      field.arrow(['ArrowUp','ArrowLeft','ArrowDown'][[...choice.parentNode.children].indexOf(choice)])
-      field.pick(false)
-    }else if(t.closest('.stanceWheel'))field.pick(!picking())
-    else if(t.closest('.abilityIcon'))press('ability')
+    const t=e.target
+    if(t.closest('.abilityIcon'))press('ability')
     else if(t.closest('.tile')?.querySelector('b'))press('use')
   })
   function step(dt){
@@ -383,7 +379,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     for(let i=1;i<actors.length;i++){
       const b=actors[i],v=visible[i]
       if(!b.hp||b.side<0||(!closeEnough(i)&&(!camp||i!==1)))continue
-      if(sceneLabels.company&&actors.some(enemy=>enemy.side<0&&enemy.hp&&
+      if((sceneLabels.company||activeFront?.army)&&actors.some(enemy=>enemy.side<0&&enemy.hp&&
         Math.min(Math.hypot(enemy.x-b.x,enemy.y-b.y),Math.hypot(enemy.x-a.x,enemy.y-a.y))<3.2))continue
       const ndc=new T.Vector3(v.x,1.45,-v.y).project(camera)
       if(Math.abs(ndc.x)>.99||Math.abs(ndc.y)>1||Math.abs(ndc.z)>1)continue
@@ -406,9 +402,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
       occupied.push({x,y})
       node.style.left=x+'px';node.style.top=y+'px'
       if(node===person){
-        person.disabled=!near()
-        const key=padActive?'A':'F'
-        const prompt=!camp?key+'　询问'+(sceneLabels.speaker||'近侍'):near()?(i===1?'队将':'足轻')+'　'+key+' 交谈':'队将　靠近后按 '+key+' 交谈'
+        const prompt=camp?(i===1?'队将':'足轻'):(sceneLabels.speaker||'近侍')
         if(person.textContent!==prompt)person.textContent=prompt
       }else{
         meters.paint(label.firstChild,b.hp/b.max,1-b.stamina/100,!!b.broken)
@@ -416,6 +410,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
         label.classList.toggle('winding',!!b.wind)
       }
     }
+    updateOffer()
     ranks?.(activeFront?.army,camera)
     const objective=activeFront?.army?sceneLabels.objective:camp?(partner===1&&near()?'向队将问明军情':'善照寺砦　寻找队将'):
       (sceneLabels.objective||'东丘　击退前锋')+'　'+actors.filter(b=>b.side<0&&!b.hp).length+' / 3　'+Math.max(0,activeFront.limit-Math.floor(activeFront.t))+' 秒'
@@ -433,7 +428,6 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     if(!document.hidden){
       pad(dt)
       if(!running)return
-      if(modifier&&!modifier.held&&now-modifier.since>=300){modifier.held=true;field.pick(true)}
       if(panel.hidden)clock.advance(dt,1,step)
       render(dt)
     }
