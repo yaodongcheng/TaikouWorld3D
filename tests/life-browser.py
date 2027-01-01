@@ -967,9 +967,62 @@ try:
    shot('atsuta',1)
    save=ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+"))")
    world=json.loads(save['world'])
-   assert world['units']['oda']['at']=='atsuta' and world['orders'][-1]['issuer']=='nobunaga'
+   assert world['units']['oda']['at']=='atsuta' and any(o['issuer']=='nobunaga' and o['to']=='atsuta' and o['state']=='completed' for o in world['orders'])
    assert world['people']['hideyoshi']['money']==20 and world['people']['hideyoshi']['merit']==28
    (dst/'出阵状态.json').write_text(json.dumps(world,ensure_ascii=False,indent=1),'utf8')
+   if '--contact' in sys.argv:
+    def bookmark():
+     return ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+"))")
+    def save_world():
+     return json.loads(bookmark()['world'])
+    stage="document.querySelector('#field').dataset.stage"
+    (dst/'热田存档.json').write_text(json.dumps(bookmark(),ensure_ascii=False),'utf8')
+    for step in ['halt','news','zen','naka','contact']:
+     wait_for(stage+"==="+json.dumps(step),100)
+     for seq in range(5):
+      if ev(stage)!=step:break
+      shot(step+str(seq),.7)
+      tap(delay=.7)
+     assert ev(stage)!=step
+     if step in ('news','zen','naka'):shot('march-'+step,2.5)
+    host="document.querySelector('#ow-theater')"
+    wait_for("!"+host+".hidden",90)
+    shot('front',1)
+    assert not errors,errors
+    def mouse(button,down):
+     mark([button,down])
+     c('Input.dispatchMouseEvent',type='mousePressed' if down else 'mouseReleased',x=634,y=372,button=button,clickCount=1)
+    def button(k,down):
+     mark([k,down])
+     c('Input.dispatchKeyEvent',type='keyDown' if down else 'keyUp',key=k.lower(),code='Key'+k)
+    mouse('middle',True);mouse('middle',False)
+    button('W',True);time.sleep(2);mouse('left',True);time.sleep(1.1);button('W',False)
+    shot('strike',1)
+    menu=host+".querySelector('.court')"
+    for j in range(16):
+     if ev("!"+menu+".hidden"):break
+     mouse('left',False);mouse('left',True)
+     time.sleep(.6)
+     if j in [4,10]:shot('combat'+str(j))
+    mouse('left',False)
+    if ev(menu+".hidden"):
+     tap('Escape',.8)
+     if ev(menu+".innerText.includes('收队')"):
+      shot('commands')
+      tap('ArrowUp',.4);tap()
+    wait_for(menu+".innerText.includes('返回军阵')",60)
+    shot('outcome',1)
+    tap(delay=.8)
+    wait_for(host+".hidden",15)
+    shot('regroup',1)
+    settled=save_world()
+    assert settled['field'] is None
+    fight=settled['skirmishes'][settled['units']['oda']['skirmish']]
+    result=fight['personal']['hideyoshi']
+    assert result['bodies'][0]=='hideyoshi' and len(set(fight['physical']))==6
+    assert settled['people']['hideyoshi']['money']==20 and settled['people']['hideyoshi']['merit']==28
+    (dst/'接战状态.json').write_text(json.dumps(settled,ensure_ascii=False,indent=1),'utf8')
+    print('CONTACT OK',result,flush=True)
    c('Page.stopScreencast');time.sleep(.25)
    (dst/'timing.json').write_text(json.dumps([start,time.time(),frames]))
    assert not errors,errors

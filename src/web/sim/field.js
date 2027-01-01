@@ -73,6 +73,31 @@ const terrainGeneration=()=>{
 terrainGeneration()
 sun.position.set(-19,24,10)
 scene.add(new T.HemisphereLight(0xfff5e2,0xf3e6d8,1.15))
+if(assets.weather==='rain'){
+  sky.visible=false
+  scene.background.setHex(0xa6b6bd)
+  scene.fog.color.copy(scene.background)
+  sun.intensity=1.25
+  sun.color.setHex(0xdce8f4)
+  // Short world-space streaks fall behind people and trees as well as in front.
+  const lines=new T.BufferGeometry(),coords=new Float32Array(6*1800)
+  const attr=new T.BufferAttribute(coords,3).setUsage(T.DynamicDrawUsage)
+  lines.setAttribute('position',attr)
+  const shower=new T.LineSegments(lines,new T.LineBasicMaterial({
+    color:0xd1e2f1,opacity:.28,transparent:true,depthWrite:false}))
+  shower.frustumCulled=false
+  shower.onBeforeRender=()=>{
+    const t=performance.now()*.001
+    for(let i=0;i<coords.length;i+=6){
+      const h=12-(i*.617+t*13)%12
+      const x=(i*.791%28)-14-h*.19,z=(i*1.337%32)-16
+      coords[i]=x;coords[i+1]=h;coords[i+2]=z
+      coords[i+3]=x+.065;coords[i+4]=h-.34;coords[i+5]=z
+    }
+    attr.needsUpdate=true
+  }
+  scene.add(shower)
+}
 const blocked=barrierTest(battleBarriers)
 const {fig,combat}=await fieldFigures(scene,assets.field,tex,fieldSight(blocked))
 const clearance=[viewClearance(blocked),viewClearance(barrierTest(campBarriers))]

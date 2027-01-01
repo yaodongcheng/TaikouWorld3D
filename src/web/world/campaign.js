@@ -69,7 +69,8 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
     if(performance.now()<until)text=message
     if(desk.career?.column){
       $('walk').disabled=$('ride').disabled=true
-      text=desk.career.column.arrived?'抵达热田 · 随本队候命':(p.paused?'暂停':'随军行进')+' · 织田本队'
+      const v=desk.career.column
+      text=p.paused?'本队暂停':v.arrived?(v.contact?'本队接战':'停军听令'):'随本队自动行军'
     }
     if($('march').textContent!==text)$('march').textContent=text
     desk.onTravel?.(p)
@@ -131,7 +132,7 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
   function tick(now){
     if(desk.suspended){previous=null;return}
     if(desk.career?.column){
-      if(previous!==null&&!p.paused&&!desk.career.column.arrived)
+      if(previous!==null&&!p.paused&&(!desk.career.column.arrived||desk.career.column.waiting))
         parent.postMessage({type:'life:advance',seconds:clamp((now-previous)/1000,0,.25)*multiplier},'*')
       previous=now
       return
@@ -209,12 +210,35 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
           a=p.x-co*offset;b=p.y-si*offset
           if(routes.afloat(a,b)||!routes.at(a,b))continue
         }
-        draw({...p,x:a,y:b,company:true,commander:across===0?'oda':null,mounted:across===0,
+        draw({...p,x:a,y:b,company:true,side:'oda',commander:across===0?'oda':null,mounted:across===0,
           heading:p.arrived&&across?p.heading-Math.sign(across)*Math.PI/2:p.heading,phase:(p.phase+across+Math.PI*2)%(Math.PI*2)},matrix,ground(a,b),scale*.84,sun,light(a,b,z+scale))
+      }
+      // Only the forward rank in an already witnessed contact. No hidden column coordinates.
+      if(desk.career.column.engaging){
+        for(const lane of [-1,0,1]){
+          const a=p.x+(co*4-si*lane)*scale,b=p.y+(si*4+co*lane)*scale
+          if(routes.afloat(a,b)||!routes.at(a,b))continue
+          draw({...p,x:a,y:b,company:true,side:'ima',mounted:false,heading:p.heading+Math.PI},
+            matrix,ground(a,b),scale*.86,sun,light(a,b,z+scale))
+        }
       }
       gl.disable(gl.DEPTH_TEST)
     }
     if(drawModel)draw(p,matrix,z,scale,sun,light(p.x,p.y,z+scale))
+    if(desk.career?.column?.weather==='rain'){
+      const t=performance.now()*.001
+      pen.save()
+      pen.fillStyle='rgba(35,58,78,.23)'
+      pen.fillRect(0,0,innerWidth,innerHeight)
+      pen.beginPath()
+      for(let i=0;i<460;i++){
+        const h=(i*71.749+t*720)%(innerHeight+16)
+        const a=(i*91.19+h*.19)%innerWidth
+        pen.moveTo(a,h);pen.lineTo(a+2,h+10)
+      }
+      pen.strokeStyle='rgba(205,226,245,.33)';pen.lineWidth=.9;pen.stroke()
+      pen.restore()
+    }
     const head=project(p.x,p.y,z+height)[1]
     if(mapHud&&!clean&&!document.body.classList.contains('career')){
       const plate=mapHud.label(p,x,Math.min(y-14,head-4),unit,mapSpeed())
@@ -243,7 +267,8 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
       p.phase+=Math.hypot(dx,dy)*24
       p.x=v.x;p.y=v.y
       if(!v.arrived)p.heading=v.heading
-      p.arrived=v.arrived?{name:'热田'}:null
+      p.arrived=v.arrived?{name:v.siteName}:null
+      p.columnStatus=v.siteName??'织田本队'
       p.goal=v.arrived?null:{name:'本队'}
       desk.career.column=v
       report();refresh()

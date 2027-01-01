@@ -1,0 +1,142 @@
+import {fieldEquipment} from '../../../combat/armory.mjs'
+// Bridge from a chronicle skirmish into the already-shared six-person field
+// controller. It does not own a second combat loop: stepFront/melee from
+// src/combat resolve every contact, while the campaign lock keeps the
+// strategic double ledger from also resolving the same skirmish.
+import {fighter} from '../../../combat/melee.mjs'
+import {stepFront} from '../personal.mjs'
+
+export function createPersonal(g, sc, controlId) {
+  const state = g.state()
+  const person = state.people[controlId]
+  if (!person?.alive || person.wounded) return {error:'当前无法亲自出阵'}
+  const unitId = person.unit
+  const sk = Object.values(state.skirmishes).find(s => s.status === 'active' && s.units.includes(unitId))
+  if (!sk) return {error:'尚未接敌，不能进入个人现场'}
+  if (sk.personal?.[controlId] || sk.participated?.includes(controlId)) return {error:'本场接战已亲自出阵过'}
+  if ((state.forts?.[sk.site]?.gate || 0) > 0) return {error:'城门未破，尚不能近身接战'}
+  if (state.field && (state.field.skirmish !== sk.id || state.field.controlId !== controlId))
+    return {error:'另一场亲战尚未结束'}
+  if (controlId!==g.control || state.pause.decision) return {error:'请先接管并答复军令'}
+  const saved = state.field?.skirmish === sk.id && state.field?.controlId === controlId ? state.field.front : null
+  let front
+  if (saved?.actors?.length === 6) {
+    front = JSON.parse(JSON.stringify(saved))
+  } else {
+    const own = sc.units[unitId]
+    // Keep commanders with their standards in a career vanguard. Taking the
+    // first three entries would put both daimyo within sword reach every time.
+    const rankers=u=>u.members.filter(id=>state.mode!=='career'||sc.people[id].role==='ashigaru')
+    const allyPool = rankers(own).filter(id => id !== controlId && state.people[id]?.alive && !state.people[id].wounded && !state.riders[id]).slice(0, 2)
+    const enemyUnits = sk.units.filter(id => sc.units[id].side !== own.side)
+    const enemies = enemyUnits
+      .flatMap(id => rankers(sc.units[id]).filter(pid => state.people[pid]?.alive && !state.people[pid].wounded && !state.riders[pid])).slice(0, 3)
+    if (allyPool.length < 2 || enemies.length < 3) return {error:'身边可上前的人数不足'}
+    const actors = [controlId,...allyPool,...enemies].map((id,i)=>{
+      const p=state.people[id]
+      const [x,y]=[[0,-4],[-2.6,-1],[2.6,-1],[0,6],[-3,7.5],[3,7.5]][i]
+      const a=fighter(id,i<3?1:-1,x,y,p.max)
+      a.equipment=fieldEquipment(p)
+      for(const key of ['hp','medicine','stamina','stance']) a[key]=p[key]
+      return a
+    })
+    actors[0].hero = controlId === 'nobunaga'
+    actors[3].pressLeader = true
+    actors[3].leader = enemyUnits.length > 0 && enemies[0] === sc.units[enemyUnits[0]].leader
+    const honnojiLabels = {
+      honnoji: {title:'本能寺', blurb:'明智军已入寺。守住回廊，护住主公，再寻出路。', objective:'本能寺　守住回廊'},
+      nijo: {title:'二条新御所', blurb:'门外是进逼的军势，门内还有可守的回廊与庭院。', objective:'二条新御所　争夺御所'},
+      myokakuji: {title:'妙觉寺', blurb:'信忠众宿所。守住此处，再图京都。', objective:'妙觉寺　守住宿所'},
+      kyoto_streets: {title:'京都街巷', blurb:'街巷里人马交杂，夺路者先得先机。', objective:'京都街巷　争夺街口'},
+    }
+    const labels = sk.point ? {title:'途中遭遇',blurb:'两军在行军途中接触。伤员归入本队名册。',
+      objective:sk.point.ford?'渡口　稳住阵线':'途中　稳住阵线'} : sc.id === 'honnoji1582'
+      ? {...(honnojiLabels[sk.site] || {title:sc.sites[sk.site]?.name || '接战', blurb:'此刻收队，双方伤员仍计入军阵。', objective:(sc.sites[sk.site]?.name || '接战') + '　本队接战'})}
+      : sk.site === 'pass'
+        ? {title:'东丘前线', blurb:'击退今川前锋。此刻收队，双方伤员仍计入军阵。', objective:'东丘　击退前锋'}
+        : {title:sc.sites[sk.site]?.name || '东丘前线', blurb:'此刻收队，双方伤员仍计入军阵。',
+          objective:(sc.sites[sk.site]?.name || '东丘') + '　本队接战'}
+    if(state.mode==='career'){
+      labels.objective='二备　击退前锋'
+    }
+    labels.speaker = controlId === 'nobunaga' ? '近侍' : '同伴'
+    labels.address = controlId === 'nobunaga' ? '殿下，' : ''
+    front = {
+      actors, roster:actors.map(a => a.id), battle:sk.id, round:sk.round, start:g.time, t:0, limit:55,
+      outcome:null, hits:0, parries:0, deflects:0, alliedBlocks:0, enemyBlocks:0,
+      bounds:{minX:-6, maxX:6, minY:-8, maxY:10}, deferred:null, labels,
+    }
+  }
+  const labels = front.labels || {title:'东丘前线', blurb:'击退今川前锋。此刻收队，双方伤员仍计入军阵。', objective:'东丘　击退前锋'}
+  if(state.mode==='career'){
+    labels.company=true
+    labels.rescue='同伴将你救下，本队仍在交战。'
+  }
+  const idle = actor => !!actor && actor.hp > 0 && !actor.cut && !actor.wind && !actor.swing &&
+    !actor.hit && !actor.roll && !actor.broken && !actor.block
+  g.lockField(sk.id)
+  const sync = () => g.syncField({skirmish:sk.id, controlId, front:JSON.parse(JSON.stringify(front))})
+  front.drivers ||= [controlId]
+  const available = i => idle(front.actors[i]) && !sk.participated?.includes(front.actors[i].id) && !sk.personal?.[front.actors[i].id]
+  front.canSwitch = () => state.mode==='free' && !front.stop && !front.deferred &&
+    idle(front.actors[0]) && [1,2].some(available)
+  front.switchActor = () => {
+    if (!front.canSwitch()) return false
+    const i = [1,2].find(available)
+    const next = front.actors[i]
+    if (!g.switchField(next.id)) return false
+    controlId=next.id
+    if (!front.drivers.includes(controlId)) front.drivers.push(controlId)
+    labels.speaker = controlId==='nobunaga'?'近侍':'同伴'
+    labels.address = controlId==='nobunaga'?'殿下，':''
+    front.actors[i] = front.actors[0]
+    front.actors[0] = next
+    front.roster = front.actors.map(a=>a.id)
+    front.actors[0].hero = front.actors[0].id === 'nobunaga'
+    sync()
+    return next.id
+  }
+  sync()
+  const sideText = side => sc.factions?.[side]?.name || side
+  const game = {
+    get time() { return g.time },
+    pause(reason, on) { return g.pause(reason, on) },
+    play() {},
+    fight(input, combat) {
+      if (front.outcome) return {actors:front.actors, result:front.result}
+      stepFront(front, input, combat)
+      if (Math.floor(front.t + 1e-8) > g.time - front.start) {
+        if (g.fieldAdvance) g.fieldAdvance(1)
+        else g.advance(1, {inspect:true})
+        if (g.paused && !front.outcome) front.outcome='军情有变'
+      }
+      if (front.outcome) {
+        const woundedIds = front.actors.filter(a => !a.hp).map(a => a.id)
+        const fallenIds = front.actors.slice(3).filter(a => !a.hp && a.leader).map(a => a.id)
+        const losses = {}
+        for (const id of woundedIds) {
+          const side = sc.people[id].side
+          losses[side] = (losses[side] || 0) + 1
+        }
+        const lossText = Object.entries(losses).map(([side, n]) => sideText(side) + '负伤 ' + n + ' 人').join('，') ||
+          '此战无人倒下。'
+        front.result = {
+          outcome:front.outcome, at:g.time, start:front.start, losses,
+          hits:front.hits || 0, parries:front.parries || 0, deflects:front.deflects || 0,
+          alliedBlocks:front.alliedBlocks || 0, enemyBlocks:front.enemyBlocks || 0,
+          bodies:front.roster.slice(), title:labels.title, lossText,
+        }
+        front.result.fallen = fallenIds
+        g.commitPersonal(sk.id, front.actors, front.result, front.drivers)
+      } else {
+        sync()
+      }
+      return {actors:front.actors, result:front.result}
+    },
+  }
+  if(state.mode==='career'){
+    delete front.switchActor
+    delete front.canSwitch
+  }
+  return {game, front, skirmish:sk}
+}

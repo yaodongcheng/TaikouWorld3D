@@ -144,7 +144,7 @@ function grounded(geom,materials){
 export async function fieldFigures(scene,pack,tex,line){
   const [oda,foot]=await Promise.all([model(pack.oda,tex),model(pack.foot,tex)])
   const bind=decode(pack.bind)
-  for(const clip of Object.values(pack.clips))clip.data=decode(clip.data)
+  for(const clip of Object.values(pack.clips))if(typeof clip.data==='string')clip.data=decode(clip.data)
   const combat=fieldCombat(pack.clips,pack.parents,line,bank=>battlePresentation(bank))
   const sword=fieldWeapon()
   const opposing=foot.materials.map((m,i)=>{

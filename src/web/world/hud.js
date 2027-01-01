@@ -145,7 +145,7 @@ async function loadMapHud(){
     pen.textAlign='center'
     pen.strokeText(name,0,height*1.68);pen.fillText(name,0,height*1.68)
     if(p.inColumn){
-      const status=p.arrived?p.arrived.name+' · 候命':p.paused?'本队暂停':'随军行进'
+      const status=p.paused?'本队暂停':p.columnStatus
       pen.fillStyle='#ffdd94'
       pen.strokeText(status,0,.55*height);pen.fillText(status,0,.55*height)
       pen.restore()

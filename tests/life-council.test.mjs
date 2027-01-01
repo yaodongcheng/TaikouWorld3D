@@ -1,3 +1,4 @@
+import {fixtureContact} from './fixture-contact.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 globalThis.document={documentElement:{dataset:{dwelling:'ferryman'}}}
@@ -430,12 +431,59 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   for(let i=0;i<35;i++)game.advanceColumn(1)
   restore()
   const world=JSON.parse(game.save().world)
-  assert.equal(world.orders.length,1)
+  assert.equal(world.orders.filter(o=>o.unit==='oda').length,1)
   assert.equal(world.orders[0].issuer,'nobunaga')
   assert.equal(world.orders[0].state,'completed')
   assert.equal(world.units.oda.at,'atsuta')
   assert.equal(game.player.careerSite,'atsuta')
   assert.equal(game.place,'热田')
+  assert.equal(game.briefing.stage,'halt')
+  assert.equal(game.engage(),null)
+  const at=game.now
+  game.advanceColumn(1)
+  assert.equal(game.now,at)
+  assert.equal(game.player.facts.includes('丸根砦告急'),false)
+  game.readDispatch();restore()
+  assert.equal(game.briefing.index,1)
+  game.readDispatch()
+  for(let i=0;i<18&&!game.briefing;i++)game.advanceColumn(1)
+  const mobilized=JSON.parse(game.save().world)
+  assert.ok(mobilized.orders.some(o=>o.issuer==='yoshimoto'&&o.to==='pass'))
+  assert.ok(mobilized.orders.some(o=>o.issuer==='ieyasu'&&o.to==='maru'))
+  if(survey.hash!=='council-test'){
+    assert.equal(game.area.council.dispatch.joined,true)
+    assert.equal(game.area.council.dispatch.report.site,'丸根砦')
+    assert.equal(mobilized.people.hideyoshi.knowledge.facts.owari_alarm,undefined)
+  }
+  for(const target of ['zen','naka','pass']){
+    const old=game.now
+    for(let i=0;i<5&&game.briefing;i++)assert.ok(game.readDispatch())
+    assert.equal(game.now,old)
+    if(target==='zen'&&survey.hash!=='council-test')assert.ok(game.player.facts.includes('丸根砦告急'))
+    assert.equal(game.itinerary().column.target,target)
+    game.advanceColumn(.6);restore()
+    for(let i=0;i<25&&!game.briefing;i++)game.advanceColumn(1)
+    assert.ok(game.briefing,game.place)
+  }
+  assert.equal(game.briefing.stage,'contact')
+  game.readDispatch()
+  const session=game.engage()
+  assert.ok(session)
+  assert.equal(session.front.actors[0].id,'hideyoshi')
+  assert.ok(!session.front.roster.includes('yoshimoto'))
+  const roster=session.front.roster
+  restore()
+  const replay=game.engage()
+  assert.deepEqual(replay.front.roster,roster)
+  const result=replay.game.fight({leave:true},fixtureContact)
+  assert.equal(result.result.outcome,'收队')
+  restore()
+  assert.equal(game.engage(),null)
+  const settled=JSON.parse(game.save().world)
+  assert.equal(settled.field,null)
+  assert.deepEqual(settled.skirmishes[session.skirmish.id].physical,roster)
+  assert.equal(game.player.money,20)
+  assert.equal(game.player.merit,28)
 })
 
 test('生涯空闲快进保留机会窗口的开启、关闭与暂停语义',async()=>{

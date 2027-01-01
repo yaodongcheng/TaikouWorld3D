@@ -101,7 +101,7 @@ function ownUnit(view, id) {
   return view?.units?.find(u => u.id === id && (u.source === 'self' || u.source === 'command'))
 }
 
-export function agentDecision({scenarioId, personId, view, objective, memory = {}}) {
+export function agentDecision({scenarioId, personId, view, objective, alert, memory = {}}) {
   if (!view?.you?.alive || view?.you?.wounded) return {wait: 120}
   const done = memory.done || {}
   const news = view.facts?.kyoto_news
@@ -165,14 +165,13 @@ export function agentDecision({scenarioId, personId, view, objective, memory = {
           observedAt:view.now}}
     }
   }
-  if ((scenarioId === 'owari1560' && (personId === 'maru' || personId === 'washi')) &&
-      ((personId === 'maru' && done.reportMaru == null) || (personId === 'washi' && done.reportWashi == null))) {
-    const unit = ownUnit(view, personId)
-    const sk = view.skirmishes?.find(s => s.status === 'active' && s.units.includes(personId))
-    if (unit && sk) {
-      return {rule:personId === 'maru' ? 'reportMaru' : 'reportWashi', wait:30,
-        action:{kind:'report', to:'nobunaga', topic:'owari_alarm',
-          claims:{site:unit.at, state:'under_attack', seenAt:view.now}, observedAt:view.now}}
+  const watch=alert??(scenarioId==='owari1560'&&['maru','washi'].includes(personId)?
+    {unit:personId,to:'nobunaga',topic:'owari_alarm',rule:personId==='maru'?'reportMaru':'reportWashi'}:null)
+  if(watch&&done[watch.rule]==null){
+    const unit=ownUnit(view,watch.unit)
+    if(unit?.at&&view.skirmishes?.some(s=>s.status==='active'&&s.units.includes(watch.unit))){
+      return {rule:watch.rule,wait:30,action:{kind:'report',to:watch.to,topic:watch.topic,
+        claims:{site:unit.at,state:'under_attack',seenAt:view.now},observedAt:view.now}}
     }
   }
   if (scenarioId === 'owari1560' && personId === 'nobunaga' && view.facts?.owari_alarm) {

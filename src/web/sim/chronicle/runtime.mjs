@@ -636,6 +636,8 @@ function dispatchPoint(sc,w,from,to,kind,orderId) {
     const order = w.orders.find(o => o.id === orderId)
     if (order?.reply) return order.reply
   }
+  const alert=sc.alerts?.[from]
+  if(kind==='report'&&alert?.to===to&&alert.post)return pointOfSite(sc,alert.post)
   const known = w.people[from].knowledge.units[target]
   if (known) return {x:known.x,y:known.y}
   const house=w.houses?.[sc.units[sender].side]
@@ -1089,7 +1091,20 @@ export function chronicle(sc, map, options = {}, saved = null) {
     person.weapon=person.equipment.melee
     person.merit ??= 0; person.honor ??= 0; person.rewarded ??= 0; person.deeds ||= []
   }
-  const objectives=prepareObjectives(sc,(from,to,runner)=>route(map,sc.sites[from],[sc.sites[to]],runner).time)
+  const travelTime=(from,to,runner)=>route(map,sc.sites[from],[sc.sites[to]],runner).time
+  let objectives=prepareObjectives(sc,travelTime)
+  function mobilizeCareer(){
+    if(!sc.operation||w.mode!=='career')return
+    const op=sc.operation
+    const start=w.operationStart??=w.now
+    const goals=Object.fromEntries(Object.entries(op.objectives).map(([id,o])=>
+      [id,{...o,after:start+(o.after??0)}]))
+    sc={...sc,...op,operation:null,objectives:goals,
+      weather:op.weather.map(x=>({...x,from:start+x.from,to:start+x.to}))}
+    objectives=prepareObjectives(sc,travelTime)
+  }
+  // Legacy halted columns start at the saved clock. Never simulate a missing past.
+  if(w.orders.length)mobilizeCareer()
   let forecastAt=-1, forecastCount=-1, forecast
   function projection(){
     if(forecastAt!==w.now || forecastCount!==w.events.length) {
@@ -1331,7 +1346,10 @@ export function chronicle(sc, map, options = {}, saved = null) {
         leaderOf(sc,w,unit)!==issuer||w.people[w.control].careerSite!==w.units[unit].at||
         !w.people[w.control].alive||Object.keys(w.pause).length)return {error:'未在本队集结'}
     const result=directMove(sc,map,w,true,issuer,{unit,to})
-    if(result.ok)w.people[w.control].careerSite=null
+    if(result.ok){
+      w.people[w.control].careerSite=null
+      mobilizeCareer()
+    }
     return result
   }
   function column(orderId){
@@ -1342,13 +1360,26 @@ export function chronicle(sc, map, options = {}, saved = null) {
     const next=u.path?position(u.path,Math.min(u.path.end,w.now+1)):point
     return {x:point.x,y:point.y,heading:Math.atan2(next.y-point.y,next.x-point.x),
       unit,issuedAt:order.issuedAt,arrival:order.arrival,now:w.now,site:u.at,
-      count:unitMembers(sc,w,unit).length,arrived:order.state==='completed'}
+      target:order.to,siteName:sc.sites[u.at]?.name,goalName:sc.sites[order.to]?.name,contact:u.skirmish,
+      weather:weatherAt(sc,w.now)?.kind,count:unitMembers(sc,w,unit).length,
+      arrived:order.state==='completed'||!!u.skirmish}
+  }
+  function musterReport(orderId,reinforcement,topic){
+    const point=column(orderId)
+    if(!point?.arrived||!point.site)return null
+    const issuer=leaderOf(sc,w,point.unit),ally=w.units[reinforcement]
+    const report=w.people[issuer]?.knowledge.facts[topic]
+    return {joined:!!ally&&ally.at===point.site&&!ally.routed&&
+      sc.units[reinforcement].side===sc.units[point.unit].side,
+      report:report&&{site:sc.sites[report.claims.site]?.name,state:report.claims.state,
+        mail:report.mail,at:report.arrivedAt}}
   }
 
   function bindResident(a){
     const person=w.people[a.id]
-    if(!person||w.mode!=='career'||fieldLock)throw Error('不能绑定现场装备')
-    person.equipment=fieldEquipment(a)
+    if(!person||w.mode!=='career')throw Error('不能绑定现场装备')
+    // A restored field already owns the loadout. Only relink the town projection.
+    if(!fieldLock)person.equipment=fieldEquipment(a)
     person.weapon=person.equipment.melee
     a.equipment=person.equipment
     // Live projections keep the scene, the commander's records and the save in sync.
@@ -1463,7 +1494,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       const memory = w.agency[id] ||= {next: 0, done: {}}
       memory.done ||= {}
       if (w.now < (memory.next || 0)) continue
-      const decision = agentDecision({scenarioId: sc.id, personId: id, view: view(id), objective:objectives[id], memory})
+      const decision = agentDecision({scenarioId: sc.id, personId: id, view: view(id), objective:objectives[id], alert:sc.alerts?.[id], memory})
       if (decision.plan) memory.plan={...decision.plan,atTime:w.now}
       memory.next = w.now + (decision?.wait ?? 60)
       if (!decision?.action) continue
@@ -1495,7 +1526,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       if (on) w.pause[reason] = true
       else delete w.pause[reason]
       return true
-    }, view, save, bindResident, bindCouncil, depart, column, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
+    }, view, save, bindResident, bindCouncil, depart, column, musterReport, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
     get paused() { return Object.keys(w.pause).length > 0 }, state() { return clone(w) },
     lockField, unlockField, syncField, switchField, commitPersonal, fieldAdvance}
 }

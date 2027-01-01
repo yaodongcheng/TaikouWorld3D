@@ -14,7 +14,18 @@ export const cast={
 }
 export function sunrise(map,script={}){
   const sc=buildOwari1560({...map,sites:{}})
-  // Share geography, rosters and authority only. No May orders, alarms or victory deadline.
+  // Mobilisation is relative to the actual departure, never to the February calendar.
+  // Offsets are playable scenario estimates, not dates or outcomes from a replay.
+  sc.operation={
+    hostile:sc.hostile,autonomy:['ieyasu','yoshimoto','rear','maru'],
+    objectives:{
+      ieyasu:sc.objectives.ieyasu,
+      yoshimoto:{...sc.objectives.yoshimoto,after:1200},
+      rear:{unit:'rear',goal:'atsuta',legs:[['reinforce','town','atsuta','追上本队，在热田会合']]},
+    },
+    alerts:{maru:{post:'atsuta',unit:'maru',to:'nobunaga',topic:'owari_alarm',rule:'reportMaru'}},
+    weather:[{from:9000,to:15300,kind:'rain',label:'骤雨'}]
+  }
   Object.assign(sc,{id:'sunrise',title:'日轮之章',version:'sunrise-1',dateLabel:'永禄三年 二月三十日',
     quietCalendar:true,muster:false,objectives:{},opportunities:[{id:'spring-council',title:'清洲评定',window:[86400,5*86400],
       requires:[{type:'personAt',person:cast.lord[0],site:'kiy'}]}],standing:[],autonomy:[],weather:[],hostile:[],initialFacts:{},endAt:null})

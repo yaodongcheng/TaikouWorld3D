@@ -53,13 +53,13 @@ button{cursor:pointer;transition:filter .14s,transform .15s}
 #field{font-size:2.05cqw;pointer-events:none}
 #field button{pointer-events:auto}
 #field:not([data-mode=free]){background:linear-gradient(transparent 55%,#120e051a 73%,#100c0644)}
-.utterance{position:absolute;left:4.65%;bottom:4.3%;width:61%;height:28.5%;color:#302012;animation:unroll .19s ease-out;background:#e1ccab var(--paper) 5% 12%/376% auto;border:.18cqw double #816645;box-shadow:inset 0 0 0 .37cqw #e3c89d,inset 0 0 0 .51cqw #a28357,0 .3cqw 1.3cqw #130d0599}
-.speaker{position:absolute;left:4%;top:-6%;min-width:24%;text-align:center;padding:.6cqw 1.85cqw;background:linear-gradient(90deg,#223c4d,#122b40);clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%);color:#fff0cc;font-size:1.92cqw;letter-spacing:.12em;border-left:.5cqw double #d3b884}
-.words{position:absolute;inset:29% 6% auto;line-height:1.63;letter-spacing:.055em}
-.carry{position:absolute;bottom:10%;right:5%;border-top:.7cqw solid #684d2a;border-inline:.55cqw solid transparent;animation:pulse 1.6s infinite}
-.answers{position:absolute;right:5.4%;width:24.4%;bottom:4.25%;display:grid;gap:.32cqw}
-.answers button{height:3.81cqw;position:relative;font-size:1.82cqw;font-weight:bold;color:#331e10;background:#e0c599 var(--paper) 5% 12%/376% auto;box-shadow:inset 0 0 0 .16cqw #9f8055,inset 0 0 0 .35cqw #eed5ad,0 .2cqw .45cqw #170c09}
-.answers .current{background:#1e384a;color:#fff0ca;box-shadow:inset 0 0 0 .12cqw #e2ba77,inset 0 0 0 .28cqw #243340}
+#field .utterance{position:absolute;left:4.65%;bottom:4.3%;width:61%;height:28.5%;color:#302012;animation:unroll .19s ease-out;background:#e1ccab var(--paper) 5% 12%/376% auto;border:.18cqw double #816645;box-shadow:inset 0 0 0 .37cqw #e3c89d,inset 0 0 0 .51cqw #a28357,0 .3cqw 1.3cqw #130d0599}
+#field .speaker{position:absolute;left:4%;top:-6%;min-width:24%;text-align:center;padding:.6cqw 1.85cqw;background:linear-gradient(90deg,#223c4d,#122b40);clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%);color:#fff0cc;font-size:1.92cqw;letter-spacing:.12em;border-left:.5cqw double #d3b884}
+#field .words{position:absolute;inset:29% 6% auto;line-height:1.63;letter-spacing:.055em}
+#field .carry{position:absolute;bottom:10%;right:5%;border-top:.7cqw solid #684d2a;border-inline:.55cqw solid transparent;animation:pulse 1.6s infinite}
+#field .answers{position:absolute;right:5.4%;width:24.4%;bottom:4.25%;display:grid;gap:.32cqw}
+#field .answers button{height:3.81cqw;position:relative;font-size:1.82cqw;font-weight:bold;color:#331e10;background:#e0c599 var(--paper) 5% 12%/376% auto;box-shadow:inset 0 0 0 .16cqw #9f8055,inset 0 0 0 .35cqw #eed5ad,0 .2cqw .45cqw #170c09}
+#field .answers .current{background:#1e384a;color:#fff0ca;box-shadow:inset 0 0 0 .12cqw #e2ba77,inset 0 0 0 .28cqw #243340}
 .hud{position:absolute;left:0;top:0;background:linear-gradient(90deg,#0a192ae8,#0d2035da 63%,transparent);padding:1.35cqw 6cqw 1.35cqw 2.1cqw;text-shadow:0 .14cqw .15cqw black}
 .hud{padding:.98cqw 8cqw 4.4cqw 8.97cqw;font-size:1.85cqw;mask-image:linear-gradient(transparent,#000 16% 78%,transparent)}
 .hud span{font-size:1.45cqw;margin-left:1.4cqw;color:#eac78c}
@@ -201,3 +201,15 @@ button{cursor:pointer;transition:filter .14s,transform .15s}
 body>iframe{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:120;background:#17130e}
 .amount-box input::selection{background:#234258;color:#fff1ce}
 .amount-box input{caret-color:#203e50}
+
+main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:120}
+#field[data-mode=column]{z-index:121;background:none}
+#field[data-mode=column] .utterance{bottom:15%;width:58%;height:22%;pointer-events:auto;outline:0;cursor:pointer}
+#field[data-mode=column] .words{font-size:1.8cqw}
+#ow-theater{position:fixed;inset:0;z-index:130;background:#13202a;color:#fff0cd;--sheet:var(--paper)}
+#ow-theater>canvas{touch-action:none}
+#ow-theater .ow-live canvas{height:auto;width:auto;inset:auto}
+
+#field[data-mode=column] .portrait{position:absolute;left:3.3%;top:19%;width:7cqw;height:8.3cqw;background:50% 9.5%/344% auto no-repeat;border:.16cqw solid #806338}
+#field[data-mode=column] .utterance:has(.portrait) .words{left:19%;top:23%}
+#field[data-mode=column] .utterance:has(.portrait) .speaker{left:17%}

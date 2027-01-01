@@ -276,24 +276,100 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
     }
     return true
   }
-  function advanceColumn(seconds){
-    if(d.stage!=='march'||!s.trip?.order||s.phase!=='travel'||!Number.isFinite(seconds)||seconds<=0)return
-    const before=g.column(d.order)
-    if(!before||before.arrived)return
-    d.fraction=(d.fraction??0)+Math.min(seconds,1)*Math.max(1,(before.arrival-before.issuedAt)/32)
-    const elapsed=Math.min(Math.floor(d.fraction),before.arrival-g.time)
-    if(!elapsed)return
-    d.fraction-=elapsed
-    g.advance(elapsed)
+  // Orders belong to the commander. Reading a dispatch never accepts, declines
+  // or changes it. Record only what was actually said in the player's presence.
+  function column(){
     const point=g.column(d.order)
-    if(point.arrived){
-      hero.careerSite=point.site
-      note('随军抵达热田 · 候命')
-      d.stage='halt'
-    }
+    if(!point)return null
+    const waiting=d.stage==='gather'
+    point.waiting=waiting
+    point.engaging=d.stage==='contact'
+    point.regroup=d.stage==='regroup'
+    point.status=d.stage==='regroup'?'已归队 · 原地候命':point.contact?'两军接战':
+      waiting?'热田 · 等候后队':point.arrived?point.siteName+' · 候命':'随军赴'+point.goalName
     return point
   }
-  return {task,begin,tick,rest,advanceScene,advanceColumn,enabled,
+  function briefing(){
+    if(!s.trip?.order||s.phase!=='travel')return null
+    const point=column()
+    const chief=person('lord').name
+    let lines
+    if(d.stage==='halt'){
+      lines=[[chief,'全军止步！在热田祈胜，等后队赶上来。'],
+        [hero.name,'一路跑得喘不过气来……主公倒连气儿也没乱。']]
+    }else if(d.stage==='news'){
+      lines=[]
+      if(d.joined)lines.push(['足轻','后队也到了！木下大人，快归队！'])
+      if(d.report)lines.push(['传令兵',d.report.site+'守军来报，敌军已攻到砦下！'])
+      lines.push([chief,d.report?'再去救丸根就迟了！先上善照寺砦，探清敌军本阵的去向。':'跟紧我的马，往善照寺砦去！'])
+    }else if(d.stage==='zen'){
+      lines=[[chief,point.weather==='rain'?'善照寺砦到了。好雨！借雨遮住行迹，从中岛绕过去。':'莫教鸣海的守军看见。走中岛，跟上！']]
+    }else if(d.stage==='naka'){
+      lines=[[chief,'过了中岛砦，直取义元本阵！不许为争首级掉队！'],
+        [hero.name,'（宁宁还等着我回去呢……得活着挣下这份功劳！）']]
+    }else if(d.stage==='contact'){
+      lines=[['足轻','木下大人，今川的前锋就在前面！二备跟上，护住队旗！']]
+    }else return null
+    const [speaker,words]=lines[d.read??0]
+    return {speaker,words,index:d.read??0,total:lines.length,stage:d.stage}
+  }
+  function gather(){
+    const info=g.musterReport(d.order,'rear','owari_alarm')
+    if(!info)return
+    if(info.joined&&info.report||g.time>=d.until){
+      d.joined=info.joined
+      d.report=info.report?.state==='under_attack'?info.report:null
+      d.stage='news'
+    }
+  }
+  function readDispatch(){
+    const line=briefing()
+    if(!line)return false
+    if(line.stage==='news'&&line.speaker==='传令兵')know(hero,d.report.site+'告急')
+    if(line.index+1<line.total){d.read=line.index+1;return true}
+    d.read=0
+    if(line.stage==='halt'){
+      d.stage='gather'
+      d.until=g.time+7800
+      gather()
+    }else if(line.stage==='contact'){
+      d.stage='personal'
+    }else{
+      const to={news:'zen',zen:'naka',naka:'pass'}[line.stage]
+      const order=g.depart(person('lord').id,to)
+      if(!order.ok){d.error=order.error;d.read=line.index;return false}
+      d.order=s.trip.order=order.order.id
+      d.stage='march';d.fraction=0
+      note('奉命随军赴'+column().goalName)
+    }
+    return true
+  }
+  function advanceColumn(seconds){
+    if(!s.trip?.order||s.phase!=='travel'||!Number.isFinite(seconds)||seconds<=0)return
+    if(d.stage==='gather'){
+      const ticks=Math.min(Math.ceil(Math.min(seconds,1)*600),d.until-g.time)
+      if(ticks>0)g.advance(ticks)
+      gather()
+      return column()
+    }
+    if(d.stage!=='march')return
+    const before=column()
+    if(!before||before.arrived)return
+    const speed=Math.max(1,(before.arrival-before.issuedAt)/(before.target==='atsuta'?32:12))
+    d.fraction=(d.fraction??0)+Math.min(seconds,1)*speed
+    const elapsed=Math.min(Math.floor(d.fraction),before.arrival-g.time)
+    if(!elapsed)return
+    const step=g.advance(elapsed,{stop:'skirmish_started'})
+    d.fraction-=step.elapsed
+    const point=column()
+    if(point.arrived){
+      hero.careerSite=point.site
+      d.stage=point.contact?'contact':({atsuta:'halt',zen:'zen',naka:'naka'}[point.site]??'hold')
+      note(point.contact?'本队接敌':'随军抵达'+point.siteName+' · 候命')
+    }
+    return column()
+  }
+  return {task,begin,tick,rest,advanceScene,advanceColumn,enabled,column,briefing,readDispatch,
     get mayCouncil(){return c.id===session.id},
     get definition(){return session},say}
 }

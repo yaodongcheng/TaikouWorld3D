@@ -75,7 +75,7 @@
     "src/combat/character-motion.mjs":"compileAnimationController",
     "src/combat/character-audio.mjs":"createTrackCursor@visit",
     "src/combat/character-pose.mjs":"characterMotion@battlePresentation characterMotion@characterPose compilePoseLayers compilePoseTransitions createPoseSampler@characterPose createContactIK@characterGrip createPosePipeline@characterOverlay samplePose@finishCut",
-    "src/web/life/main.mjs":"registerCues@startSound fieldActions@fieldInfo mountField travelRoutes@roads createGamepadReader utterance@display menuButton@frame radialStick@frame",
+    "src/web/life/main.mjs":"registerCues@startSound fieldActions@fieldInfo mountField travelRoutes@roads createGamepadReader utterance@display utterance@updateRoute menuButton@frame radialStick@frame",
     "src/web/life/experience.mjs":"fieldEquipment@experience",
     "src/web/life/field-gear.mjs":"characterGrip@fieldGear characterWardrobe@wardrobe",
     "src/web/life/sleeves.mjs":"createCloth@panel clothGrid@panel createCloth@hem clothGrid@hem",
@@ -124,9 +124,10 @@
     "src/web/sim/actors.mjs":"decodeSheet@model decodeSheet@fieldFigures skinnedCharacter fittedModel characterWardrobe@fieldFigures battlePresentation",
     "src/web/sim/desk.mjs":"createGamepadReader@campaignDesk game.act@back game.act@begin game.act@issue game.act@onclick game.view@draw menuButton@bookPad",
     "src/ai/chronicle.mjs":"regressGoals@prepareObjectives regressGoals@forecastObjectives searchPlan@localPlan",
-    "src/web/sim/chronicle/runtime.mjs":"fieldEquipment@chronicle fieldEquipment@bindResident deployRanks@resolveSkirmishes scanContacts@encounterColumns forecastObjectives@projection prepareObjectives@chronicle staffOrder@commandStaff staffView@view commitWounds@resolveSkirmishes commitWounds@commitPersonal decide@answerOrder advanceWorld@advance priorReceipt@request transferControl@request transferControl@switchField mobilize@muster validateCorps@checkChronicle withinReach@updateMail agentDecision@runAgency",
+    "src/web/sim/chronicle/runtime.mjs":"fieldEquipment@chronicle fieldEquipment@bindResident deployRanks@resolveSkirmishes scanContacts@encounterColumns forecastObjectives@projection prepareObjectives@chronicle prepareObjectives@mobilizeCareer staffOrder@commandStaff staffView@view commitWounds@resolveSkirmishes commitWounds@commitPersonal decide@answerOrder advanceWorld@advance priorReceipt@request transferControl@request transferControl@switchField mobilize@muster validateCorps@checkChronicle withinReach@updateMail agentDecision@runAgency",
     "src/web/sim/field.js":"fieldSight@theater viewClearance@theater",
     "src/web/sim/interaction.mjs":"createGamepadReader@bindField mountField@bindField createDojoMeters@bindField utterance@dialog registerCues@unlock characterAudio@bindSound dojoSound@bindSound createDuelEffects@bindField effects.feedback@emit effects.feedback@contact createViewRig@run placeCharacterCamera@render rig.move@step rig.step@render rig.look@pad",
+    "src/web/sim/chronicle/personal.mjs":"fieldEquipment stepFront@fight",
     "src/web/sim/personal.mjs":"fieldEquipment@bodyState fieldEquipment@leader fieldEquipment@stow fieldEquipment@deploy melee@stepFront commitWounds@settle",
     "src/web/sim/world.mjs":"mobilize@seed validateCorps@check history@evaluate decide@choose staffOrder@request staffView@project stepFront@fight signals@world mail.sign@wake mail.sign@request mail.deliver@commit mail.receipt@receive",
     "src/web/sortie/rules.mjs":"dispatchGoal@plan",
@@ -473,12 +474,12 @@
       "关闭":"node tools/audit-input.mjs 验单、双手柄选取与一次确认。两视角、按住与松开、暂停和实体手柄分别复验"
     },
     {
-      "id":"life","能力":"日轮之章 · 从开卷、卖粮到清洲出阵","目标":"life","依据":"docs/design/EVENTS-01.md","记录":"docs/design/SUNRISE-01.md",
+      "id":"life","能力":"日轮之章 · 从开卷、卖粮到热田军报与东丘接战","目标":"life","依据":"docs/design/EVENTS-01.md","记录":"docs/design/SUNRISE-01.md",
       "归属":["src/web/shared/field-actions.mjs","src/web/shared/bow-sight.mjs","src/web/life/field-gear.mjs","src/web/life/field-control.mjs","src/web/life/main.mjs","src/web/life/page.html","src/web/life/style.css","src/web/life/scene.mjs","src/web/life/sleeves.mjs","src/web/life/breeze.mjs","src/web/life/book.mjs","src/web/life/district.mjs","src/web/life/sunrise.mjs","src/web/life/experience.mjs","src/web/life/dispatch.mjs","src/web/life/council-view.mjs","src/web/sim/council.mjs","src/web/sim/mission.mjs","src/ai/household.mjs","src/web/towns/walk.mjs"],
-      "调用":["tools/life_preview.py","tools/historical_cast.py","tools/world-motion.mjs","tools/kiyosu_district.py","tools/animation-inspect.mjs","src/combat/character-audio.mjs","tools/character_audio.py","tools/build.py"],"回归":["tests/life.test.mjs","tests/life-sleeves.mjs","tests/life-council.test.mjs","tests/council.test.mjs","tests/mission.test.mjs","tests/life-browser.py"],"参照":"book field clock save kit",
+      "调用":["tools/life_preview.py","src/web/sim/chronicle/personal.mjs","src/web/sim/actors.mjs","src/web/sim/field.js","src/web/sim/interaction.mjs","src/web/sim/chronicle/runtime.mjs","src/ai/chronicle.mjs","tools/world_preview.py","tools/historical_cast.py","tools/world-motion.mjs","tools/kiyosu_district.py","tools/animation-inspect.mjs","src/combat/character-audio.mjs","tools/character_audio.py","tools/build.py"],"回归":["tests/life.test.mjs","tests/life-sleeves.mjs","tests/life-council.test.mjs","tests/council.test.mjs","tests/mission.test.mjs","tests/life-browser.py"],"参照":"book field clock save kit",
       "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"样本","实机":"样本","玩家":"未验","发行":"未发"},
-      "证据":"日轮首段共用同局时钟、人物、清洲街区、近战动作与控件。空格跳跃、Shift 轻点闪避、按住疾跑转常跑、移动鼠标转镜、连击收势、持刀与临时举弓互斥仅限本机，无城内敌对结算。2026-12-31 至 2027-01-01 从 A01 到三月初一，玩家步行入殿并完成首次评定、进言被驳、自荐卖出兵粮与主命状；从城门进已有大地图到清洲町，在米屋按每千石 574 贯卖出三千石得 1722 贯，经町口与舆图返城、步行到御殿复命实缴 1722 贯、余私财 20 贯、武士功勋 +28，恢复自由行动。NPC 同期领命，A02 读档保留。卖粮后五月再评定、二十日足轻修业未升段、两次传令、宁宁约定、军议、整装及信长领队至热田已接入，未接战",
-      "关闭":"从 A01 连续实玩到卖粮复命和自由行动，核过自宅与忍者来访、入席、进言、主命、已有舆图、米屋买卖、钱粮变化和功勋。仍要复验跪坐、主持者及其他家臣视角、NPC 自主选事、修业升段、调查人才、热田停军、任意身份与长期日常；米屋数量控件按 DX 117–129 试作，仍是待用户评阅的界面，未发行"
+      "证据":"日轮首段共用同局时钟、人物、清洲街区、近战动作与控件。空格跳跃、Shift 轻点闪避、按住疾跑转常跑、移动鼠标转镜、连击收势、持刀与临时举弓互斥仅限本机，无城内敌对结算。2026-12-31 至 2027-01-01 从 A01 到三月初一，玩家步行入殿并完成首次评定、进言被驳、自荐卖出兵粮与主命状；从城门进已有大地图到清洲町，在米屋按每千石 574 贯卖出三千石得 1722 贯，经町口与舆图返城、步行到御殿复命实缴 1722 贯、余私财 20 贯、武士功勋 +28，恢复自由行动。NPC 同期领命，A02 读档保留。卖粮后五月再评定、二十日足轻修业未升段、两次传令、宁宁约定、军议、整装及信长领队至热田已接入。A02 连续复核热田告急、善照寺与中岛、东丘六人接战和归队回写",
+      "关闭":"从 A01 连续实玩到卖粮复命和自由行动，核过自宅与忍者来访、入席、进言、主命、已有舆图、米屋买卖、钱粮变化和功勋。仍要复验跪坐、主持者及其他家臣视角、NPC 自主选事、修业升段、调查人才、二备大队指挥和全役结算、任意身份与长期日常；米屋数量控件按 DX 117–129 试作，仍是待用户评阅的界面，未发行"
     },
     {
       "id":"book","能力":"古书开卷、选人、绘札与手动存读","目标":"career","依据":"docs/design/VISUAL-LANGUAGE.md","记录":"docs/design/career.md",

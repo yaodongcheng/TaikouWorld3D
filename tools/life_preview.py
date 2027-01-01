@@ -8,7 +8,7 @@ from career_art import travel_paper
 from owari_cast import field_cast, costume, historical_armour
 from sortie_preview import town_assets
 from visit_preview import dojo_field
-from world_preview import uri, write_preview
+from world_preview import uri, write_preview, theater_inputs, theater_css
 
 
 def residents(root, include_costumes=False):
@@ -52,8 +52,12 @@ def build_life(root,kiyosu=False,*,preview_dir=None):
         modules['kiyosu-district'] = 'export const createDistrict=null'
     engine = root/'node_modules/@astra/engine'
     exports = json.loads((engine/'package.json').read_bytes())['exports']
-    for key in ['animation','focus','geometry','motion','input','timeline','audio','cloth','wind','fx']:
+    for key in ['animation','focus','geometry','motion','input','timeline','audio','cloth','wind','fx','effects']:
         modules['@astra/engine/'+key] = (engine/exports['./'+key]).read_text('utf8')
+
+    _, shared, stage_assets, sheets, stage = theater_inputs(root)
+    modules.update(shared)
+    modules['@owari/theater'] = stage
 
     def link(file):
         name = file.relative_to(root).as_posix()
@@ -67,7 +71,8 @@ def build_life(root,kiyosu=False,*,preview_dir=None):
             if key=='../sortie/quarter.mjs':
                 key = 'sortie/quarter'
             if key.startswith('@shared/') or key.startswith('@combat/'):
-                key = ('../shared/' if key.startswith('@shared/') else '../../combat/')+key.split('/')[1]+'.mjs'
+                base = web/'shared' if key.startswith('@shared/') else root/'src/combat'
+                key = link(base/(key.split('/')[1]+'.mjs'))
             if key.startswith('.'):
                 key = link((file.parent/key).resolve())
             if key not in modules:
@@ -79,6 +84,9 @@ def build_life(root,kiyosu=False,*,preview_dir=None):
                         ('shared/utterance','utterance'),('career/traveller','unpackTokichiro')]:
         modules['src/web/'+name+'.js'] = (web/(name+'.js')).read_text('utf8')+'\nexport {'+symbol+'}'
     modules['src/web/world/travel.js'] += "\nimport {createGridPlanner} from '@astra/engine/navigation'\nimport {turnTowards} from '@astra/engine/motion'"
+    modules['@owari/actors'] = "export * from '"+link(web/'sim/actors.mjs')+"'"
+    modules['@owari/interaction'] = "export * from '"+link(web/'sim/interaction.mjs')+"'"
+    modules['@combat/spatial'] = "export * from '"+link(root/'src/combat/spatial.mjs')+"'"
     entry = link(web/'life/main.mjs')
     art = {}
     for path,sha in re.findall(r'\(\.\./\.\./(\.local/.*?jpg)\).*?\x60([a-f0-9]{12})\x60',
@@ -95,7 +103,9 @@ def build_life(root,kiyosu=False,*,preview_dir=None):
     from character_audio import character_audio
     actors = residents(root, not kiyosu)
     actors['audio'] = character_audio(actors['clips'])
-    payload = dict(kiyosu=kiyosu,art=art,craft=craft,ground=ground,roads=road_data(root),actors=actors)
+    from owari_cast import pack
+    stage_assets['retainer'] = tokichiro(actors['bind'], articulated=True, field_pack=pack, model=selected_model('hideyoshi'))
+    payload = dict(stage=stage_assets,kiyosu=kiyosu,art=art,craft=craft,ground=ground,roads=road_data(root),actors=actors)
     text = json.loads((web/'career/text.json').read_bytes())
     payload['chapter'] = dict(text['2'],title=text['1']['newGame'],intro=text['3'])
     payload['chapter']['portraits'] = portraits()
@@ -109,7 +119,7 @@ def build_life(root,kiyosu=False,*,preview_dir=None):
     imports = {k:uri('text/javascript',v.encode()) for k,v in modules.items()}
     html = (web/'life/page.html').read_text('utf8').replace('__ENTRY__',entry)
     paper = travel_paper(root).replace('.career{','main{').replace('url("../assets/career/washi.webp")','var(--paper)')
-    html = html.replace('__STYLE__',paper+(web/'life/style.css').read_text('utf8'))
+    html = html.replace('__STYLE__',paper+(web/'life/style.css').read_text('utf8')+sheets+theater_css(root))
     html = html.replace('__MODULES__',json.dumps(dict(imports=imports)))
     html = html.replace('__DATA__',json.dumps(payload,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c'))
     target = out/('life-kiyosu.html' if kiyosu else 'life.html')

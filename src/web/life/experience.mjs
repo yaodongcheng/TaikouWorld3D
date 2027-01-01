@@ -1,3 +1,4 @@
+import {createPersonal} from '../sim/chronicle/personal.mjs'
 import {dispatch} from './dispatch.mjs'
 import {fieldEquipment} from '../../combat/armory.mjs'
 import {gates,day} from '../sim/scenario.mjs'
@@ -312,7 +313,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   function itinerary(){
     const t=s.trip,a=me()
     if(!t||t.actor!==a.id)return null
-    if(t.order)return {from:gates[t.from],actor:a.id,name:a.name,money:a.money,rice:a.rice,column:g.column(t.order)}
+    if(t.order)return {from:gates[t.from],actor:a.id,name:a.name,money:a.money,rice:a.rice,column:journey.column()}
     return {from:gates[t.from],to:gates[t.to],actor:a.id,name:a.name,money:a.money,rice:a.rice,
       position:t.position,elapsed:t.elapsed,mounted:!!a.equipment?.horse}
   }
@@ -805,9 +806,34 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   }
   if(g.time>=s.appointment&&s.council.status==='upcoming'&&hero.eligible)seatCourt()
   if(!saved)sendTo('courier')
-  return {act,tick,switchTo,navigate,itinerary,advanceColumn:journey.advanceColumn,save:()=>({town:structuredClone(s),world:g.save()}),
-    snapshot:()=>({time:g.time,epoch:g.epoch,person:structuredClone(me()),location:s.trip?.order?(s.council.dispatch.stage==='halt'?'热田':'随军行进'):locationOf(me()),phase:s.phase}),
-    get frame(){return frame()},get guide(){return guide()},get context(){return context()},get player(){return me()},get now(){return g.time},get place(){return s.trip?.order?(s.council.dispatch.stage==='halt'?'热田':'随军行进'):locationOf(me())},
+  function place(){
+    if(!s.trip?.order)return locationOf(me())
+    const p=journey.column()
+    return p.contact?'东丘接战':p.siteName??'随军行进'
+  }
+  function engage(){
+    const d=s.council.dispatch
+    if(!s.trip?.order||d.stage!=='personal'||!journey.column().contact)return null
+    const session=createPersonal(g,sc,g.control)
+    if(session.error){d.error=session.error;d.stage='contact';return null}
+    const tick=session.game.fight
+    session.game.fight=(input,combat)=>{
+      const frame=tick(input,combat)
+      if(frame.result&&d.stage==='personal'){
+        d.stage='regroup'
+        d.result=frame.result
+        const actor=frame.actors[0]
+        Object.assign(hero,{hp:actor.hp,stamina:actor.stamina,medicine:actor.medicine})
+        note('本队接战 · '+frame.result.outcome)
+      }
+      return frame
+    }
+    return session
+  }
+  return {engage,readDispatch:journey.readDispatch,get briefing(){return journey.briefing()},
+    act,tick,switchTo,navigate,itinerary,advanceColumn:journey.advanceColumn,save:()=>({town:structuredClone(s),world:g.save()}),
+    snapshot:()=>({time:g.time,epoch:g.epoch,person:structuredClone(me()),location:place(),phase:s.phase}),
+    get frame(){return frame()},get guide(){return guide()},get context(){return context()},get player(){return me()},get now(){return g.time},get place(){return place()},
     get councilView(){return councilView()},get tradeView(){return tradeView()},get reportView(){return reportView()},
     get partner(){return s.partner?person(s.partner):null},get area(){return s}}
 }

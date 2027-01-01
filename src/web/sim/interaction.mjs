@@ -87,7 +87,7 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
   const page=make('div',panel,'leaf')
   const answers=make('div',panel,'answers')
   const keys=new Set(),buttons=new Set(),pulse=new Set()
-  let sim,report,actors,rig,camp,start,running=false,previous,time,skip,lock,drag,cancel,modifier
+  let sim,report,actors,rig,camp,start,running=false,previous,time,skip,lock,drag,cancel,modifier,sceneLabels={},activeFront
   let stick=[0,0],overhead=false,ready=true
   let partner=0,padActive=false
   const closeEnough=i=>i>0&&actors[i]?.hp&&actors[i].side>0&&
@@ -142,7 +142,7 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
     if(!camp){
       const standing=actors.filter(a=>a.side>0&&a.hp).length
       const foes=actors.filter(a=>a.side<0&&a.hp).length
-      return dialog('近侍','殿下，我方还有 '+standing+' 人能战，眼前的敌兵还剩 '+foes+' 人。'+
+      return dialog(sceneLabels.speaker||'近侍',(sceneLabels.address??'殿下，')+'我方还有 '+standing+' 人能战，眼前的敌兵还剩 '+foes+' 人。'+
         (actors[partner].hp<=1?'我伤得重，恐怕撑不了多久了。':'我还能守住这里。'),[['继续迎战']])
     }
     if(partner===2)return dialog('善照寺砦 · 足轻','殿下，队将在门前候着。东丘路窄，前队过了路口，后队才能跟上。',[['知道了']])
@@ -153,17 +153,26 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
     const resume=()=>menu(2)
     dialog('操作',camp?
       '移动　WASD／左摇杆　　冲刺　Z／按左摇杆\n交谈　F／A　　视角　Tab／Y\n选段　长按 E／RB，再按方向键上、左、下':
-      '轻击／重击　左键／Shift＋左键　　RB／RT\n格挡、弹反　右键／LB　　居合　Shift＋右键／LT\n闪避　空格／B　　伤药　R／X　　锁定　Q／按右摇杆\n询问近侍　F／A　　切敌　X／右摇杆　　选段　长按 E／Y ＋ 方向键　　视角　Tab／View',
+      '轻击／重击　左键／Shift＋左键　　RB／RT\n格挡、弹反　右键／LB　　居合　Shift＋右键／LT\n闪避　空格／B　　伤药　R／X　　锁定　Q／按右摇杆\n询问'+(sceneLabels.speaker||'近侍')+'　F／A　　切敌　X／右摇杆　　选段　长按 E／Y ＋ 方向键　　视角　Tab／View',
       [['返回',resume]],resume)
   }
   function menu(index=0){
-    dialog(camp?'善照寺砦外':'东丘前线',camp?'向队将问明军情，决定何时进军。':'击退今川前锋。此刻收队，双方伤员仍计入军阵。',[
+    const progress=activeFront?.labels?.company?'已击退 '+actors.filter(a=>a.side<0&&!a.hp).length+
+      '/3，余 '+Math.ceil(activeFront.limit-activeFront.t)+' 秒。收队后不能再次出击。':null
+    dialog(camp?'善照寺砦外':(sceneLabels.title||'东丘前线'),camp?'向队将问明军情，决定何时进军。':(progress||sceneLabels.blurb||'击退今川前锋。此刻收队，双方伤员仍计入军阵。'),[
       ['继续'],[overhead?'第三人称':'斜俯视',changeView],['查看操作',guide],
       camp?['返回沙盘',()=>leave('return')]:['收队',()=>{skip=true}]],close,index)
   }
   function finish(r){
-    dialog('东丘前线 · '+r.outcome,'命中 '+r.hits+' 次，格挡 '+r.parries+' 次（我方 '+r.alliedBlocks+'，敌方 '+r.enemyBlocks+'），其中弹反 '+r.deflects+' 次。织田军负伤 '+r.losses.oda+' 人，今川军负伤 '+r.losses.ima+' 人。'+
-      (r.outcome==='负伤'?'近侍将你救下，本队将在本轮撤离。':'邻队仍在交锋。'),[['返回军阵',()=>leave('return')]],null)
+    const lossText=r.lossText||('织田军负伤 '+r.losses.oda+' 人，今川军负伤 '+r.losses.ima+' 人。')
+    if(sceneLabels.company){
+      const routed=actors.filter(b=>b.side<0&&!b.hp).length
+      const note=r.outcome==='负伤'?sceneLabels.rescue:'本队仍在交战。归队后原地候命。'
+      return dialog(r.title+' · '+r.outcome,'击退前锋 '+routed+'/3，命中 '+r.hits+' 次。'+lossText+'　'+note,
+        [['返回军阵',()=>leave('return')]],null)
+    }
+    dialog((r.title||'东丘前线')+' · '+r.outcome,'命中 '+r.hits+' 次，格挡 '+r.parries+' 次（我方 '+r.alliedBlocks+'，敌方 '+r.enemyBlocks+'），其中弹反 '+r.deflects+' 次。'+lossText+' '+
+      (r.outcome==='负伤'?(sceneLabels.speaker||'近侍')+'将你救下。'+(sceneLabels.rescue??'本队将在本轮撤离。'):'邻队仍在交锋。'),[['返回军阵',()=>leave('return')]],null)
   }
   goal.onclick=()=>menu()
   person.onclick=brief
@@ -367,6 +376,8 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
     for(let i=1;i<actors.length;i++){
       const b=actors[i],v=visible[i]
       if(!b.hp||b.side<0||(!closeEnough(i)&&(!camp||i!==1)))continue
+      if(sceneLabels.company&&actors.some(enemy=>enemy.side<0&&enemy.hp&&
+        Math.min(Math.hypot(enemy.x-b.x,enemy.y-b.y),Math.hypot(enemy.x-a.x,enemy.y-a.y))<3.2))continue
       const ndc=new T.Vector3(v.x,1.45,-v.y).project(camera)
       if(Math.abs(ndc.x)>.99||Math.abs(ndc.y)>1||Math.abs(ndc.z)>1)continue
       const score=Math.hypot(b.x-a.x,b.y-a.y)+.4*Math.abs(ndc.x)
@@ -389,7 +400,7 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
       if(node===person){
         person.disabled=!near()
         const key=padActive?'A':'F'
-        const prompt=!camp?key+'　询问近侍':near()?(i===1?'队将':'足轻')+'　'+key+' 交谈':'队将　靠近后按 '+key+' 交谈'
+        const prompt=!camp?key+'　询问'+(sceneLabels.speaker||'近侍'):near()?(i===1?'队将':'足轻')+'　'+key+' 交谈':'队将　靠近后按 '+key+' 交谈'
         if(person.textContent!==prompt)person.textContent=prompt
       }else{
         meters.paint(label.firstChild,b.hp/b.max,1-b.stamina/100,!!b.broken)
@@ -398,7 +409,7 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
       }
     }
     const objective=camp?(partner===1&&near()?'向队将问明军情':'善照寺砦　寻找队将'):
-      '东丘　击退前锋　'+actors.filter(b=>b.side<0&&!b.hp).length+' / 3　'+Math.max(0,55-Math.floor(time))+' 秒'
+      (sceneLabels.objective||'东丘　击退前锋')+'　'+actors.filter(b=>b.side<0&&!b.hp).length+' / 3　'+Math.max(0,activeFront.limit-Math.floor(activeFront.t))+' 秒'
     if(goal.textContent!==objective)goal.textContent=objective
     field.vitals(a.hp,a.max,Math.ceil(a.stamina),a.medicine)
     pressure.hidden=camp||!panel.hidden
@@ -420,7 +431,7 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
     requestAnimationFrame(loop)
   }
   return {key,run(game,front,done){
-    sim=game;report=done;camp=!front
+    sim=game;report=done;camp=!front;activeFront=front;sceneLabels=front?.labels||{}
     actors=front?.actors||[sim.campActor(),fighter('zen',1,0,2,4),fighter('guard',1,3,3,4)]
     effects.clear();impulse=0
     if(camp){

@@ -109,6 +109,43 @@ def local_cast(root):
                            materials=materials), separators=(',', ':'))
 
 
+def theater_inputs(root):
+    # Both entry points use the same 3D encounter, combat sounds and equipment HUD.
+    sim = root/'src/web/sim'
+    from kiyosu_preview import walking_inputs
+    from visit_preview import dojo_field
+    from career_art import travel_paper
+    street, modules, materials = walking_inputs(root, lambda _: 'null')
+    modules.update(dojo_field(root))
+    modules['dojo-meters'] = (root/'src/web/shared/dojo-hud.js').read_text('utf8')
+    modules['@owari/interaction'] = (sim/'interaction.mjs').read_text('utf8')
+    career = sim.parent/'career'
+    modules['@owari/utterance'] = 'export '+(root/'src/web/shared/utterance.js').read_text('utf8')
+    palette = (root/'labs/elements/dojo-local/hud.rgb').read_bytes()
+    if hashlib.sha256(palette).hexdigest() != '25bf7013c83ad70f8a52e4bc8e8985403e77fefe89884277528caa0459acafe2':
+        raise ValueError('Wrong dojo meter palette')
+    materials['hudRGB'] = base64.b64encode(palette).decode()
+    slices = travel_paper(root).replace('url("../assets/career/washi.webp")','var(--sheet)')
+    materials['fieldCSS'] = slices.replace('.career{',':host{') + (career/'field.css').read_text('utf8')
+    materials['combatAudio'] = json.loads(subprocess.check_output(
+        ['node','../../tools/combat-audio.mjs'],cwd=root/'labs/elements'))
+    stage = (street/'street.js').read_text('utf8')
+    stage = stage.replace('document.body.prepend(canvas)', 'host.prepend(canvas)')
+    stage = stage.replace('const assets=window.streetAssets', "const assets=provided??JSON.parse($('owari-materials').textContent)")
+    imports_end = stage.index('const $=')
+    stage = stage[:imports_end] + '\nexport async function theater(host,provided){\n' + stage[imports_end:]
+    stage += (street/'trees.js').read_text('utf8')
+    stage += (sim/'field.js').read_text('utf8')
+    return street, modules, materials, slices, stage
+
+
+def theater_css(root):
+    career = root/'src/web/career'
+    washi = (career/'washi.css').read_text('utf8')
+    return (washi[washi.index('.adventure.career .court .leaf .utterance,'):washi.index('.career .court iframe.still')]
+            + (root/'src/web/sim/field.css').read_text('utf8'))
+
+
 def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=False, owari=False, career_company=None):
     web = root/'src/web/world'
     assets = root/'assets/world'
@@ -206,29 +243,13 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
         if owari:
             checks = ['tests/owari-interaction.test.mjs', 'tests/owari-companies.test.mjs']
             subprocess.run(['node','--test',*checks],cwd=root,check=True)
-            from kiyosu_preview import walking_inputs
-            from visit_preview import dojo_field
-            from career_art import travel_paper
-            street, modules, materials = walking_inputs(root, lambda _: 'null')
-            modules.update(dojo_field(root))
-            modules['dojo-meters'] = (root/'src/web/shared/dojo-hud.js').read_text('utf8')
-            modules['@owari/interaction'] = (sim/'interaction.mjs').read_text('utf8')
-            career = web.parent/'career'
-            modules['@owari/utterance'] = 'export '+(root/'src/web/shared/utterance.js').read_text('utf8')
-            palette = (root/'labs/elements/dojo-local/hud.rgb').read_bytes()
-            if hashlib.sha256(palette).hexdigest() != '25bf7013c83ad70f8a52e4bc8e8985403e77fefe89884277528caa0459acafe2':
-                raise ValueError('Wrong dojo meter palette')
-            materials['hudRGB'] = base64.b64encode(palette).decode()
-            slices = travel_paper(root).replace('url("../assets/career/washi.webp")','var(--sheet)')
-            materials['fieldCSS'] = slices.replace('.career{',':host{') + (career/'field.css').read_text('utf8')
+            street, modules, materials, slices, stage = theater_inputs(root)
             imports.update({key: uri('text/javascript', value.encode()) for key,value in modules.items()})
             from owari_cast import field_cast, map_company, historical_company
             from character_audio import character_audio
             materials['field'] = field_cast(root)
             materials['actionAudio'] = character_audio(materials['field']['clips'])
             materials['field']['people'] = historical_company(materials['field'])
-            materials['combatAudio'] = json.loads(subprocess.check_output(
-                ['node','../../tools/combat-audio.mjs'],cwd=root/'labs/elements'))
             company = json.dumps(map_company(materials['field']), separators=(',', ':'))
             html = html.replace('__SURFACE__','<script type="application/json" id="map-company">'+company+'</script>__SURFACE__')
             # Keep binary payloads out of the import URL. Each relative module
@@ -237,19 +258,10 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
             html = html.replace('__SURFACE__','<script type="application/json" id="owari-materials">'+payload+'</script>__SURFACE__')
             imports['@owari/actors'] = uri('text/javascript',(sim/'actors.mjs').read_bytes())
             imports['@combat/weapon-mesh'] = uri('text/javascript',(combat/'weapon-mesh.mjs').read_bytes())
-            stage = (street/'street.js').read_text('utf8')
-            stage = stage.replace('document.body.prepend(canvas)', 'host.prepend(canvas)')
-            stage = stage.replace('const assets=window.streetAssets', "const assets=JSON.parse($('owari-materials').textContent)")
-            imports_end = stage.index('const $=')
-            stage = stage[:imports_end] + '\nexport async function theater(host){\n' + stage[imports_end:]
-            stage += (street/'trees.js').read_text('utf8')
-            stage += (sim/'field.js').read_text('utf8')
             imports['@owari/theater'] = uri('text/javascript',stage.encode())
         review_css = (sim/'desk.css').read_text('utf8')
         if owari:
-            washi = (career/'washi.css').read_text('utf8')
-            review_css += slices + washi[washi.index('.adventure.career .court .leaf .utterance,'):washi.index('.career .court iframe.still')]
-            review_css += (sim/'field.css').read_text('utf8')
+            review_css += slices + theater_css(root)
         paper = root/'assets/career'
         if (paper/'washi.webp').is_file():
             sheet = json.loads((paper/'washi.json').read_bytes())

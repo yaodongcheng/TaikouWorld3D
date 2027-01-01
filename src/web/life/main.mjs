@@ -18,6 +18,7 @@ import {mapSites} from '../world/settlements.js'
 const $=selector=>document.querySelector(selector)
 const data=JSON.parse($('#data').textContent)
 $('#data').remove()
+$('#ow-theater').style.setProperty('--paper','url('+data.art.paper+')')
 const book=$('#book'),field=$('#field'),canvas=$('canvas')
 for(const [key,url] of Object.entries(data.art))$('main').style.setProperty('--'+key,'url("'+url+'")')
 async function roads({hash,places,atlas,layers}){
@@ -200,6 +201,67 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
     action:()=>({...scene.control.state(),blocked:scene.gear.blocked}),current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;keys.clear();shift.clear();press=null;anchor=null;mouse.clear();display()};return ok}
   })})
 })
+let theater,inField=false,routeKey=''
+async function enterBattle(){
+  if(inField)return
+  const session=game.engage()
+  if(!session)return
+  inField=true
+  checkpoint(true)
+  const host=$('#ow-theater')
+  const {theater:build}=await import('@owari/theater')
+  const assets={...data.stage,actionAudio:data.actors.audio,
+    weather:game.itinerary().column.weather,
+    field:{...data.actors,people:{...data.actors.people,[game.player.id]:data.stage.retainer}}}
+  theater??=await build(host,assets)
+  const fight=session.game.fight
+  session.game.fight=(input,combat)=>{
+    const result=fight(input,combat)
+    if(result.result||game.now-lastSave>=2)checkpoint(true)
+    return result
+  }
+  travelFrame.blur()
+  theater.run(session.game,session.front,()=>{
+    inField=false
+    checkpoint(true)
+    updateRoute()
+  })
+}
+function updateRoute(){
+  if(!travelFrame?.dataset.ready)return
+  const line=game.briefing,stage=game.area.council.dispatch.stage
+  const p=game.itinerary().column
+  if(!p)return
+  travelFrame.contentWindow.postMessage({type:'life:column',column:p},'*')
+  const key=[stage,line?.index,p.target,p.weather].join('/')
+  if(key===routeKey)return
+  routeKey=key
+  field.replaceChildren();gear.hidden=true
+  field.dataset.mode='column'
+  field.dataset.stage=stage
+  field.classList.toggle('reading',!!line)
+  travelFrame.inert=!!line||stage==='personal'
+  if(line){
+    const slip=utterance(make('div',field,''),line.speaker,line.words,make,false,true)
+    const portrait=Object.values(data.chapter.portraits??{}).find(x=>x.names.includes(line.speaker))
+    if(portrait)make('i',slip,'portrait').style.backgroundImage='url("'+portrait.url+'")'
+    slip.tabIndex=0
+    slip.focus({preventScroll:true})
+    slip.onclick=readRoute
+  }else if(stage==='personal'){
+    enterBattle()
+  }else{
+    taskStrip({kind:'军令',title:p.status,detail:p.regroup?'本队仍在交锋。这次近战已结束，不能再次出击。':
+      '织田信长　'+(p.arrived?'在原地等候后令':'随本队自动行军，可移镜观察。')})
+    travelFrame.focus()
+  }
+}
+function readRoute(){
+  if(!inField&&game.readDispatch()){
+    checkpoint(true)
+    updateRoute()
+  }
+}
 function startWorldTrip(){
   if(travelFrame||!game.itinerary())return
   releaseMouse();keys.clear();mouse.clear();shift.clear();press=null;anchor=null
@@ -207,7 +269,12 @@ function startWorldTrip(){
   travelFrame=document.createElement('iframe')
   travelFrame.title='天下舆图'
   travelFrame.src='world.html?life=1'
-  document.body.append(travelFrame)
+  if(game.area.trip.order){
+    routeKey=''
+    field.replaceChildren()
+    gear.hidden=true
+    $('main').append(travelFrame)
+  }else document.body.append(travelFrame)
 }
 function closeMap(){
   travelFrame.remove();travelFrame=null
@@ -220,11 +287,12 @@ addEventListener('message',event=>{
     event.source.postMessage({type:'life:route',route:{...game.itinerary(),date:date()}},'*')
   }else if(data?.type==='life:ready'){
     travelFrame.dataset.ready='1';travelFrame.focus()
+    if(game.area.trip.order)updateRoute()
   }else if(data?.type==='life:advance'){
     const column=game.advanceColumn(data.seconds)
     if(column){
-      event.source.postMessage({type:'life:column',column},'*')
-      if(column.arrived||game.now-lastSave>=120)checkpoint(true)
+      updateRoute()
+      if(column.arrived&&!column.waiting||game.now-lastSave>=120)checkpoint(true)
     }
   }else if(data?.type==='life:position'&&game.navigate(data)){
     if(data.enter)closeMap()
@@ -243,6 +311,11 @@ function send(action,id){
 const binds={Enter:'ok',' ':'ok',Escape:'back',Backspace:'back',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'up',ArrowRight:'down',
   e:'ok',E:'ok',Tab:'list'}
 addEventListener('keydown',event=>{
+  if(inField){theater?.key(event);return}
+  if(travelFrame){
+    if(!event.repeat&&game.briefing&&binds[event.key]==='ok'){event.preventDefault();readRoute()}
+    return
+  }
   if(event.target.closest('.amount-paper')&&(event.key==='Tab'||event.target.matches('button')&&['Enter',' '].includes(event.key)))return
   if(event.target.matches('input,select')&&event.key!=='Escape')return
   hint(null)
@@ -287,7 +360,7 @@ addEventListener('blur',()=>{
   keys.clear();shift.clear();scene?.control.command('cancel');press=null;anchor=null;mouse.clear();releaseMouse()
 })
 addEventListener('pagehide',checkpoint)
-addEventListener('contextmenu',e=>{e.preventDefault();if(game?.area.phase!=='free')send('back')})
+addEventListener('contextmenu',e=>{e.preventDefault();if(!travelFrame&&game?.area.phase!=='free')send('back')})
 addEventListener('pointerdown',()=>hint(null),true)
 addEventListener('pointermove',e=>{if(e.movementX||e.movementY)hint(null)})
 let press=null,anchor=null,cursor=false
@@ -350,7 +423,14 @@ let held,padKeys=[]
 async function frame(t){
   // Keep the 60 Hz street simulation in real time through short render stalls.
   // Still bound catch-up on tab resume, loading and dialogue transitions.
-  if(travelFrame){requestAnimationFrame(frame);return}
+  if(travelFrame){
+    if(!inField&&game.briefing){
+      const {device}=sample(),ok=!!device?.buttons[0]?.pressed
+      if(ok&&!padKeys[0])readRoute()
+      padKeys[0]=ok
+    }
+    requestAnimationFrame(frame);return
+  }
   const cap=game?.area.phase==='free'&&!loading&&!document.hidden ? .2 : .1
   const dt=Math.max(0,Math.min(cap,(t-last)/1000));last=t
   const {device,disconnected}=sample(),button=menuButton(device).key
