@@ -235,3 +235,28 @@ test('sparring and field resolve the same contact at both edges of the parry win
     assert.equal(!!f.deflects,expected==='deflect')
   }
 })
+
+test('field pressure spaces two commitments per target and replaces a fallen lead without reading inputs',()=>{
+  const build=reverse=>{
+    const p=fighter('player',1,0,0,8)
+    const group=[-1,0,1].map((x,i)=>fighter('e'+i,-1,x,1,8))
+    const f={actors:[p,...(reverse?[...group].reverse():group)]}
+    const tick=()=>melee(f,{},1/60,{contacts(){}})
+    tick()
+    assert.deepEqual(group.map(a=>a.role),['flank','lead','flank'])
+    assert.deepEqual(group.map(a=>!!a.wind),[false,true,false])
+    for(let i=0;i<18;i++)tick()
+    assert.equal(group.filter(a=>a.wind).length,2)
+    assert.equal(group[0].wind>0,true)
+    group[1].hp=0
+    tick()
+    assert.equal(group[0].role,'lead')
+    const ally=fighter('ally',1,1,1.95,8)
+    f.actors.push(ally)
+    tick()
+    assert.equal(group[2].pursuit,'ally')
+    assert.equal(group[2].role,'lead')
+    assert.equal(group[0].pursuit,'player')
+  }
+  build(false);build(true)
+})

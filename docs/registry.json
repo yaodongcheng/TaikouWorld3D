@@ -108,7 +108,7 @@
     "labs/front/rules.js":"compileAnimationController compilePoseLayers compilePoseTransitions createCommandBuffer@fighter rootDelta@update mixPose@pose",
     "src/ai/army.mjs":"searchDue@wallAction searchDue@soldier selectOpponent@seek fieldAction@soldier siegeAction@soldier",
     "src/ai/elite.mjs":"defenseIntent@eliteDecision regrouping@eliteDecision",
-    "src/ai/encounter.mjs":"readWindup@stepOpponents regrouping@stepOpponents",
+    "src/ai/encounter.mjs":"attackRanks@stepOpponents pressureWindow@stepOpponents readWindup@stepOpponents regrouping@stepOpponents",
     "src/ai/training.mjs":"readWindup@partner regrouping@partner",
     "src/combat/duel.mjs":"consumeStrike@commit sweepBlade@check sweepSegment@sweepChain chargeStep@step evadeDirection@roll createPosePipeline@createDuel compilePoseLayers@createDuel compilePoseTransitions@createDuel samplePose@balanceArm samplePose@bake rootDelta@step",
     "src/combat/elemental.mjs":"compileAnimationController",

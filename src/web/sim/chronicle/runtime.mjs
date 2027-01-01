@@ -1132,7 +1132,8 @@ function validateArmy(sc,w,sk,front){
   for(const [i,a] of ranks.entries()){
     const spec=index.get(a.pid)
     if(a.guard!=null&&![0,-1,1].includes(a.guard)||
-        [a.evadeAfter,a.evadeUntil,a.fallBackUntil,a.rejoinUntil,a.lastThreat].some(t=>t!=null&&(!Number.isSafeInteger(t)||t<0))||
+        [a.evadeAfter,a.evadeUntil,a.fallBackUntil,a.rejoinUntil,a.lastThreat,a.readyAt,
+          a.body?.defense?.evadeAt,a.body?.defense?.guardAt].some(t=>t!=null&&(!Number.isSafeInteger(t)||t<0))||
         a.fallBackUntil!=null&&![a.coverX,a.coverZ].every(Number.isFinite)||
         [a.impact,a.muzzle].some(p=>p!=null&&(!Number.isInteger(p.tick)||p.tick<0||p.tick>tick||![p.x,p.z].every(Number.isFinite)))||
         a.impact!=null&&![a.impact.dx,a.impact.dz].every(Number.isFinite)||

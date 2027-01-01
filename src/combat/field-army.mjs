@@ -167,7 +167,8 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
       if(!out.hp){
         out.down=(out.down||0)+1
         if(out.down<25)continue
-      }else if(!idle(actor)||range(out,focus)<(challenge?4:6)||actor.hit)continue
+      }else if(!idle(actor)||range(out,focus)<(challenge?4:6)||
+        front.actors.some(q=>q.hp&&q.pursuit===out.pid&&(q.wind||q.swing)))continue
       let incoming=challenge?chief:null,nearest=out.hp?range(out,focus)-2:Infinity
       if(!challenge)for(const a of ranks){
         if(people[a.pid].weapon!=='katana'||a.standard||!a.hp||a.team!==out.team||a.detail||!a.active||a.role!==1||a.aim!=null||a.captain||!ai.canTransfer(a))continue
@@ -180,14 +181,37 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
       b.dir=Math.PI-a.yaw;b.hp=a.hp;b.equipment=fieldEquipment(p)
       if(challenge){a.active=true;b.leader=true;b.pressLeader=true}
       for(const key of ['stamina','medicine','stance'])b[key]=a.body?.[key]??p[key]
-      out.body={stamina:actor.stamina,medicine:actor.medicine,stance:actor.stance}
+      // Timers use combat ticks, never render time or a fresh local clock.
+      b.wait=Math.max(0,(a.readyAt??0)-front.combatTick)/60
+      if(a.lastThreat!=null)b.lastThreat=a.lastThreat
+      if(a.body?.defense)b.defense=a.body.defense
+      b.rank=a.body?.rank??0
+      b.rest=a.body?.rest??0
+      b.pursuit=a.body?.pursuit??null
+      delete a.body
+      out.readyAt=front.combatTick+Math.ceil(actor.wait*60)
+      if(actor.lastThreat!=null)out.lastThreat=actor.lastThreat
+      if(actor.defense?.evadeAt)out.evadeAfter=Math.max(out.evadeAfter??0,Math.ceil(actor.defense.evadeAt/2))
+      out.body={stamina:actor.stamina,medicine:actor.medicine,stance:actor.stance,
+        rank:actor.rank??0,rest:actor.rest??0,pursuit:actor.pursuit??null,
+        defense:actor.defense?{...actor.defense,readAttack:null}:null}
       out.detail=false;out.clip=out.hp?'ready':'fallBack';out.frame=out.hp?0:50
       a.detail=true;a.mark=null;delete a.intent;delete a.evadeUntil;army.moves++
       front.actors[i]=b;front.roster[i]=b.id
       combat.replace?.(front.actors,i)
     }
   }
-  const ai=commandRanks(army,columns,focus,{move,engage,clearShot,visible:site?.clear,blocked:site?.blocked})
+  const ai=commandRanks(army,columns,focus,{move,engage,clearShot,visible:site?.clear,blocked:site?.blocked,
+    winding:a=>a.frame<strikes[a.clip][0]})
+  function syncOrders(){
+    for(const b of front.actors){
+      const a=byId.get(b.id)
+      if(a===focus)continue
+      b.formation=ai.directive(a)
+      b.formation.evadeAt=(a.evadeAfter??0)*2
+    }
+  }
+  syncOrders()
   function step(combat){
     copyNear()
     if(front.combatTick%2)return
@@ -228,6 +252,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
       else{a.x=x;a.z=z}
     }
     if(tick%4===0&&focus.hp)nearby(combat)
+    syncOrders()
   }
   return {step,copyNear}
 }

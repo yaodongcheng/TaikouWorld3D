@@ -491,6 +491,8 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
     w=>w.companies.oda.push(w.companies.oda[1]),
     w=>w.companies.ima[0].leader='hideyoshi',
     w=>w.field.front.army.ranks[8].fallBackUntil=3,
+    w=>w.field.front.army.ranks[8].readyAt=-1,
+    w=>w.field.front.army.ranks[8].body={defense:{guardAt:.5}},
     w=>w.field.front.army.behaviour[1].fire=-1,
     w=>w.field.front.army.sides[1].companies[0].leader='hideyoshi',
     w=>w.field.front.army.sides[0].companies[0].arm='invented',

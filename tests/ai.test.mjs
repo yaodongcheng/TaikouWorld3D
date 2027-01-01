@@ -230,11 +230,113 @@ test('本阵两列步兵和骑兵分用两翼，避开营具和中间的退路�
   assert.deepEqual(reserve(1),reserve(64))
 })
 
+function jointBattle(stance='常',terrain=false){
+  const actors=[fighter('p',1,0,0,8),fighter('a',-1,0,1,8),fighter('b',-1,1,1,8)]
+  const front={actors,roster:actors.map(a=>a.id),labels:{},start:0,t:0,combatTick:0}
+  const columns=[['p'],['chief','a','b']].map((members,team)=>({
+    team,unit:'u'+team,width:3,stance:team?stance:'常',
+    rows:[{arm:'spear',number:1,leader:members[0],members}]
+  }))
+  const people=Object.fromEntries(['p','a','b','chief'].map(pid=>[pid,{max:8,hp:8,weapon:'katana'}]))
+  const site=terrain?{place:(x,z)=>({x,z}),slide:(x,z,u,v)=>({x:u,z:v}),
+    clear:()=>true,blocked:()=>false,steer:(a,x,z,u,v)=>({x:u,z:v})}:undefined
+  const combat={contacts(){},visible:()=>true,site}
+  const mount=f=>fieldArmy(f,columns,people,()=>3,commandRanks,site)
+  const army=mount(front)
+  function run(n){
+    const strikes=[]
+    for(let i=0;i<n;i++){
+      const before=actors.map(a=>a.wind)
+      melee(front,{},1/60,combat)
+      army.step(combat)
+      for(const [j,a] of actors.entries())if(!before[j]&&a.wind)strikes.push([front.combatTick,a.id])
+    }
+    return strikes
+  }
+  return {front,run,mount,army,combat}
+}
+
+test('备队撤退在首帧和追击中均能约束近战，已起手的刀完成后才脱离',()=>{
+  for(const terrain of [false,true]){
+    const retreat=jointBattle('撤退',terrain)
+    assert.deepEqual(retreat.run(60),[])
+    assert.equal(retreat.front.army.sides[1].companies[0].order,'withdraw')
+    assert.ok(retreat.front.actors[1].y>1)
+    assert.equal(retreat.front.actors[0].y,0)
+    const {front,run}=jointBattle('常',terrain)
+    assert.deepEqual(run(12),[[1,'a']])
+    front.army.sides[1].stance='撤退'
+    assert.deepEqual(run(38),[])
+    assert.ok(front.actors[1].swing>0)
+    assert.deepEqual(run(125),[])
+    assert.ok(front.actors[1].y>2)
+  }
+})
+
+test('起手后原目标倒下仍按原朝向挥完，不能把同一刀预约给新目标',()=>{
+  for(const spare of [false,true]){
+    const {front,run}=jointBattle()
+    const [p,a,b]=front.actors
+    run(1)
+    p.hp=0
+    if(spare)b.side=1
+    const dir=a.dir
+    run(42)
+    assert.equal(a.wind,0)
+    assert.ok(a.swing>0)
+    assert.equal(a.pursuit,p.id)
+    assert.equal(a.dir,dir)
+  }
+})
+
+test('同一备队换地形适配器不改变出手节奏，低气力也不重复预约',()=>{
+  const trace=terrain=>{
+    const {front,run}=jointBattle('常',terrain)
+    front.actors[0].stamina=5
+    const result=run(70)
+    assert.equal(result[0][0],1)
+    assert.equal(result[1][1],'b')
+    assert.ok(result[1][0]>40)
+    return result
+  }
+  assert.deepEqual(trace(false),trace(true))
+})
+
+test('近战换回军阵后按战斗时钟保留冷却和防御记忆，中途读档不丢失',()=>{
+  const {front,army,mount,combat}=jointBattle()
+  const rank=(f,id)=>f.army.ranks.find(r=>r.pid===id)
+  const a=front.actors[1],b=rank(front,'b')
+  Object.assign(a,{x:9,wait:.8,stamina:66,lastThreat:4,defense:{...defenseMemory(1),reads:2,guardAt:96,evadeAt:90}})
+  Object.assign(b,{detail:false,x:2,z:1})
+  front.actors.pop();front.roster.pop()
+  function step(f,driver){
+    for(let i=0;i<4;i++){f.combatTick+=2;driver.step(combat)}
+  }
+  step(front,army)
+  assert.equal(front.actors[1].id,'b')
+  const saved=JSON.parse(JSON.stringify(front))
+  for(const f of [front,saved]){
+    const driver=f===front?army:mount(f)
+    f.actors[1].x=9
+    Object.assign(rank(f,'a'),{x:2,z:1})
+    step(f,driver)
+    const returned=f.actors[1]
+    assert.equal(returned.id,'a')
+    assert.ok(Math.abs(returned.wait-40/60)<1e-6)
+    assert.equal(returned.lastThreat,4)
+    assert.equal(returned.stamina,66)
+    assert.equal(returned.defense.reads,2)
+    assert.equal(returned.defense.guardAt,96)
+    assert.equal(returned.defense.evadeAt,90)
+  }
+})
+
 test('营内同一目标的第二把刀等待前一人挥出，首人受击后可以立刻接替',()=>{
-  const p=fighter('p',1,0,0,8),lead=fighter('a',-1,0,1,8),flank=fighter('b',-1,1,1,8)
+  const {front,combat}=jointBattle('常',true)
+  const [p,lead,flank]=front.actors
   p.stamina=5
-  const front={actors:[p,flank,lead]}
-  const combat={site:{slide:(x,z,u,v)=>({x:u,z:v})},visible:()=>true,contacts(){}}
+  front.actors=[p,flank,lead]
+  front.roster=front.actors.map(a=>a.id)
   const tick=()=>melee(front,{},1/60,combat)
   tick()
   assert.ok(lead.wind>0&&!flank.wind)
@@ -336,6 +438,21 @@ test('同一目标留出攻击间隔，旁边的枪兵掩护，个人战目标�
   assert.equal(ranks[5].aim,undefined)
 })
 
+test('外围枪兵等同伴刺出才接替，换层冷却尚未到期时继续掩护',()=>{
+  function decide(frame,readyAt){
+    const {front,ranks,run}=skirmishFixture([[0,12,12,1,{detail:true}],
+      [0,0,1.55,1,{clip:'stab',frame,aim:3}],[0,-1.1,1.65,1,{readyAt}],
+      [1,0,0,1,{evadeAfter:100,hp:20}]])
+    front.army.tick=20;front.combatTick=40
+    ranks[3].lastThreat=40-frame
+    run(front,1)
+    return ranks[2]
+  }
+  assert.equal(decide(20,0).intent,'support')
+  assert.equal(decide(36,44).intent,'support')
+  assert.equal(decide(36,42).aim,3)
+})
+
 test('可见枪刺才会引发闪身，回避中存读保持同一伤情和冷却',()=>{
   function attempt(yaw){
     const f=skirmishFixture([[0,9,8,1,{detail:true}],[0,0,1.95,1,{yaw}],
@@ -365,7 +482,9 @@ test('受伤者脱离后归阵，原伤情保留，撤退军令打断再接敌',
   assert.equal(ranks[1].hp,2)
   assert.notEqual(ranks[1].intent,'recover')
   front.army.sides[0].stance='撤退'
-  run(front,70)
+  run(front,1)
+  assert.equal(front.army.sides[0].companies[0].order,'withdraw')
+  run(front,69)
   assert.equal(ranks[1].mark,null)
   assert.equal(ranks[1].intent,'withdraw')
 })

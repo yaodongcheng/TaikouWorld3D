@@ -48,6 +48,8 @@ export function attackRanks(active,target,range){
       actor,rank,role:rank===0?'lead':rank<3?'flank':'reserve'
     }))
 }
-export function pressureWindow(slots,defender,age){
-  return slots.available && (!slots.used || defender.stamina<18 || age-(defender.lastThreat??0)>=18)
+export function pressureWindow(slots,defender,age,winding=false){
+  // In formation, keep the lane until the leading weapon has swung.
+  // Training and standalone duels may deliberately overlap telegraphs.
+  return !winding && slots.available && (!slots.used || defender.stamina<18 || age-(defender.lastThreat??0)>=18)
 }

@@ -245,14 +245,28 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       c.atX[k]=clamp(x,-25,25);c.atZ[k]=clamp(z,-26,26);c.speed[k]=speed
     }
   }
-  function radius(k){
-    const {order}=groups[c.group[k]].state,a=ranks[k]
-    if(a===chiefs[a.team])return 0
+  function reach(a,order){
     if(order==='withdraw'||order==='regroup'||order==='flank')return 0
     if(a.guard&&chiefs[a.team]?.hp||order==='rescue')return 4.5
     if(a.role===4)return 38
     if(a.role===2)return 42
     return order==='escort'?4.5:order==='hold'?4:order==='charge'?16:10
+  }
+  function radius(k){
+    const a=ranks[k]
+    return a===chiefs[a.team]?0:reach(a,groups[c.group[k]].state.order)
+  }
+  // Publish the same company restrictions to the close solver. The first
+  // personal frame precedes the first 30 Hz command pass.
+  function directive(a){
+    const {side,state}=groups[c.group[a.id]]
+    const order=side.stance==='撤退'||side.morale<=20||side.order==='withdraw'?'withdraw':
+      state.order==='form'&&side.stance==='坚守'?'hold':state.order
+    const sign=direction(a.team)
+    const point=order==='rescue'?side.alarm:order==='escort'?focus:null
+    const x=point?.x??a.home
+    const z=order==='withdraw'?-sign*22:order==='regroup'?-sign*9:point?.z??a.z
+    return {order,reach:reach(a,order),x,y:-z}
   }
   function score(k,j,r){
     if(c.team[k]===c.team[j]||(flags[j]&(Alive|Line|Personal))!==(Alive|Line))return Infinity
@@ -327,16 +341,19 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
         if(j<0||!points[j]?.hp||points[j].detail||a.fallBackUntil>tick||a.evadeUntil>tick)continue
         let pair=pairs.get(j)
         if(!pair){
-          pair={slots:createSlots(2),free:[]}
+          pair={slots:createSlots(2),free:[],winding:false}
           pairs.set(j,pair)
         }
-        if(a.aim!=null)pair.slots.reserve(k)
+        if(a.aim!=null){
+          pair.slots.reserve(k)
+          if(actions.winding?.(a))pair.winding=true
+        }else if(a.readyAt>tick*2)c.rank[k]=2
         else pair.free.push(points[k])
       }
     })
-    for(const [j,{slots,free}] of pairs){
+    for(const [j,{slots,free,winding}] of pairs){
       const target=points[j]
-      const open=pressureWindow(slots,target,tick*2)
+      const open=pressureWindow(slots,target,tick*2,winding)
       for(const {actor,rank} of attackRanks(free,target,measure)){
         // If an ally is already winding up, leave room for his weapon.
         c.rank[actor.id]=rank+(open?slots.used:2)
@@ -473,7 +490,8 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     return true
   }
   function step(tick,available){
-    if(!stats.commands||tick%15===0){
+    const urgent=sides.some(s=>s.order!=='withdraw'&&(s.stance==='撤退'||s.morale<=20))
+    if(!stats.commands||urgent||tick%15===0){
       command(tick)
       fillFrontage(available)
     }
@@ -536,5 +554,5 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     const s=groups[c.group[a.id]].state
     return a.clip!=='hurt'&&!(a.fallBackUntil>now||a.evadeUntil>now)&&s.leader!==a.pid&&s.order!=='withdraw'
   }
-  return {step,canTransfer}
+  return {step,canTransfer,directive}
 }
