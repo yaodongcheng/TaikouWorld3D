@@ -118,9 +118,11 @@ async function loadMapHud(){
     write(controls.mount.lastChild,speed.toFixed(2))
     write($('wayfarer'),mode+'　'+speed.toFixed(2)+' 格/秒　×'+multiplier+
       (p.goal?'　剩余 '+p.remaining.toFixed(1)+' 格':''))
-    const state=p.paused?'pause':!p.goal?'idle':multiplier===1?'play':'speed'
+    const state=p.paused||p.inColumn&&p.arrived?'pause':!p.goal?'idle':multiplier===1?'play':'speed'
     if($('clockBar').dataset.state!==state)$('clockBar').dataset.state=state
-    if(controls.traveller.disabled!==p.sailing)controls.traveller.disabled=p.sailing
+    const locked=p.sailing||!!p.inColumn
+    if(controls.traveller.disabled!==locked)controls.traveller.disabled=locked
+    if(p.inColumn)controls.speed.disabled=!!p.arrived
     if(controls.speed.dataset.rate!==String(multiplier)){
       controls.speed.title='行进倍率 ×'+multiplier+' · 点击切换'
       controls.speed.dataset.rate=String(multiplier)
@@ -142,6 +144,13 @@ async function loadMapHud(){
     const name=p.name||'旅人'
     pen.textAlign='center'
     pen.strokeText(name,0,height*1.68);pen.fillText(name,0,height*1.68)
+    if(p.inColumn){
+      const status=p.arrived?p.arrived.name+' · 候命':p.paused?'本队暂停':'随军行进'
+      pen.fillStyle='#ffdd94'
+      pen.strokeText(status,0,.55*height);pen.fillText(status,0,.55*height)
+      pen.restore()
+      return {left:x-3*height,right:x+3*height,top:top-2,bottom:y+2}
+    }
     pen.drawImage(pieces.mount,-1.53*height,0,height*1.18,height*1.15)
     pen.textAlign='left'
     const amount=p.paused&&p.goal?'暂停':(Math.round(speed*10)/10).toFixed(1)

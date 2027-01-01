@@ -69,6 +69,7 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
     d.scene=scene;d.index=index
     const [role,line,choices]=dialogue[scene][index]
     if(scene==='report')s.partner='lord'
+    if(scene==='council'&&!role)s.partner='elder'
     if(scene==='adjourn'&&index===0){
       s.partner='rival'
       turn(person('lord'),person('rival'));turn(person('rival'),person('lord'))
@@ -185,7 +186,11 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
       case 'study':
         d.days??=0
         control?.reset()
-        return next('practice')
+        next('practice')
+        // Retain the teacher's two-shot until the lesson ends. A free follow
+        // camera can otherwise sit directly behind the teacher's helmet.
+        s.partner='friend'
+        return
       case 'learned':return next('report')
       case 'report':
         Object.assign(current(),{status:'failed',completedAt:g.time})
@@ -260,7 +265,9 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
     }else if((g.time>=25*day&&!d.rumor)||(g.time>=60*day&&!d.revolt)){
       const report=d.rumor?'revolt':'rumor'
       d[report]=true
-      place('courier',-5.6,report==='rumor'?3.35:2.3,'在自宅送信')
+      // Speak from the street beyond the lintel, including when the listener
+      // stopped at the first valid interaction position just inside the door.
+      place('courier',-4.15,report==='rumor'?3.25:2.8,'在自宅送信')
       say(report)
     }else if(g.time>=may){
       seatCourt(true)

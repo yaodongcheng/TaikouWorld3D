@@ -192,7 +192,7 @@ async function mapCast(gl,needPortrait){
     const skin=company&&actor.company?(actor.commander==='oda'?'oda':'foot'):
       actor.company?'regular':suits.tokichiro&&document.body.dataset.traveller==='a01_1996'?'tokichiro':'regular'
     const suit=suits[skin][+!!actor.mounted],body=suit.bySlot.body[0]
-    const mount=suit.bySlot.mount?.[0],riding=!!mount,moving=!!actor.goal
+    const mount=suit.bySlot.mount?.[0],riding=!!mount,moving=!!actor.goal&&!(actor.inColumn&&actor.paused)
     const walk=!riding&&moving, clip=clips[walk?30:0]
     const frame=walk?actor.phase*clip.n/(2*Math.PI):0
     samplePose(pose,clip.data,clip.n,frame,true)

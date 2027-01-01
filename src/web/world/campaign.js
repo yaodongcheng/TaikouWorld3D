@@ -48,6 +48,10 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
     $('locate').setAttribute('aria-pressed',String(on))
     $('focusState').textContent=on?'跟随':'聚焦'
   }
+  function mapSpeed(){
+    if(!desk.career?.column)return trip.speed()
+    return p.goal&&!p.paused?p.marchSpeed??0:0
+  }
   function report(){
     if(desk.career)p.name=desk.career.name
     const fording=routes.ford(p.x,p.y)
@@ -69,7 +73,7 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
     }
     if($('march').textContent!==text)$('march').textContent=text
     desk.onTravel?.(p)
-    mapHud?.update(p,trip.speed(),multiplier,text,performance.now()<until)
+    mapHud?.update(p,mapSpeed(),multiplier,text,performance.now()<until)
     canvas.dataset.traveller=JSON.stringify({x:p.x,y:p.y,mounted:p.mounted,sailing:p.sailing,fording,waterLeft:p.waterLeft,paused:p.paused,
       multiplier,remaining:p.remaining,goal:p.goal?.id??p.goal?.name??null,arrived:p.arrived?.id??p.arrived?.name??null})
   }
@@ -194,16 +198,26 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
       gl.enable(gl.DEPTH_TEST)
       gl.clear(gl.DEPTH_BUFFER_BIT)
       const co=Math.cos(p.heading),si=Math.sin(p.heading)
-      for(const [along,across] of [[1.5,0],[-.6,1.25],[-.6,-1.25],[-2,1],[-2,-1]]){
-        const a=p.x+(co*along-si*across)*scale,b=p.y+(si*along+co*across)*scale
-        draw({...p,x:a,y:b,company:true,commander:along>0?'oda':null,mounted:along>0,phase:p.phase+across},matrix,ground(a,b),scale*.84,sun,light(a,b,z+scale))
+      const formation=p.arrived
+        ? [[1.45,0],[.4,1.15],[.4,-1.15],[-1.25,1.15],[-1.25,-1.15]]
+        : [[1.5,0],[-.6,1.25],[-.6,-1.25],[-2,1],[-2,-1]]
+      for(const [along,across] of formation){
+        let a=p.x+(co*along-si*across)*scale,b=p.y+(si*along+co*across)*scale
+        // Shore-side files fall behind on the road, never stand in the bay.
+        if(routes.afloat(a,b)||!routes.at(a,b)){
+          const offset=(along>0?2.5:3.7)*scale
+          a=p.x-co*offset;b=p.y-si*offset
+          if(routes.afloat(a,b)||!routes.at(a,b))continue
+        }
+        draw({...p,x:a,y:b,company:true,commander:across===0?'oda':null,mounted:across===0,
+          heading:p.arrived&&across?p.heading-Math.sign(across)*Math.PI/2:p.heading,phase:(p.phase+across+Math.PI*2)%(Math.PI*2)},matrix,ground(a,b),scale*.84,sun,light(a,b,z+scale))
       }
       gl.disable(gl.DEPTH_TEST)
     }
     if(drawModel)draw(p,matrix,z,scale,sun,light(p.x,p.y,z+scale))
     const head=project(p.x,p.y,z+height)[1]
     if(mapHud&&!clean&&!document.body.classList.contains('career')){
-      const plate=mapHud.label(p,x,Math.min(y-14,head-4),unit,trip.speed())
+      const plate=mapHud.label(p,x,Math.min(y-14,head-4),unit,mapSpeed())
       return {x,y,head:plate?.top??head,plate}
     }
     if(!clean){
@@ -223,6 +237,9 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
     snapshot(){return {x:p.x,y:p.y,mounted:p.mounted,heading:p.heading,id:p.arrived?.id||0,goal:p.goal,mode:multiplier,paused:p.paused,end:p.path.at(-1)}},
     column(v){
       const dx=v.x-p.x,dy=v.y-p.y
+      const elapsed=v.now-desk.career.column.now
+      if(elapsed>0)p.marchSpeed=Math.hypot(dx,dy)*(v.arrival-v.issuedAt)/(32*elapsed)
+      p.inColumn=true
       p.phase+=Math.hypot(dx,dy)*24
       p.x=v.x;p.y=v.y
       if(!v.arrived)p.heading=v.heading

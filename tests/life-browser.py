@@ -9,7 +9,7 @@ assert dst.resolve().parent==(root/'docs/.local').resolve()
 dst.mkdir()
 prof=tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
 chrome=os.environ.get("CHROME_PATH",r"C:\Program Files\Google\Chrome\Application\chrome.exe")
-proc=subprocess.Popen([chrome,'--headless','--no-first-run','--no-default-browser-check','--disable-background-networking','--window-size=1280,720','--remote-debugging-port=0','--user-data-dir='+prof.name,'about:blank'],creationflags=subprocess.CREATE_NO_WINDOW,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+proc=subprocess.Popen([chrome,'--headless',*(['--use-angle=d3d11-warp'] if '--warp' in sys.argv else []),'--no-first-run','--no-default-browser-check','--disable-background-networking','--window-size=1280,720','--remote-debugging-port=0','--user-data-dir='+prof.name,'about:blank'],creationflags=subprocess.CREATE_NO_WINDOW,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 try:
  for _ in range(900):
   port=Path(prof.name)/'DevToolsActivePort'
@@ -238,7 +238,7 @@ try:
  # A wall can push the visible camera past the character. The movement
  # axes still use the free camera yaw. Read it without changing controls.
  def look_yaw():return ev('taikouInspect.moveYaw()')
- def axis_walk(axis,target,limit=100,tolerance=.28):
+ def axis_walk(axis,target,limit=125,tolerance=.28,action=None):
   mark(['沿街步行',axis,target])
   heldKey=None;begin=time.time();last=time.time()
   cross='y' if axis=='x' else 'x'
@@ -247,6 +247,8 @@ try:
   while time.time()-begin<limit:
    p=ev('taikouInspect.current().person')
    cur=p[axis]
+   # Approach an interaction volume, not a point behind a collision surface.
+   if action and ev("document.querySelector('.actions button span')?.textContent")==action:break
    if abs(target-cur)<=tolerance:break
    direction=1 if target>cur else -1
    a=look_yaw()
@@ -269,11 +271,11 @@ try:
     heldKey=None
    else:time.sleep(.09)
    now=time.time()
-   if now-last>3:
+   if now-last>3 and '--sortie' not in sys.argv:
     last=now;shot('council-walk-'+axis+'-'+str(round(target)),.01)
   if heldKey:c('Input.dispatchKeyEvent',type='keyUp',key=heldKey,code='Key'+heldKey.upper())
   time.sleep(.2)
-  if time.time()-begin>=limit:raise Exception(['步行超时',axis,target,ev('taikouInspect.current().person')])
+  if time.time()-begin>=limit and not (action and ev("document.querySelector('.actions button span')?.textContent")==action):raise Exception(['步行超时',axis,target,ev('taikouInspect.current().person')])
  def walk(k,condition):
   mark('按下 '+k)
   c('Input.dispatchKeyEvent',type='keyDown',key=k,code='Key'+k.upper())
@@ -693,7 +695,7 @@ try:
   if abs(north-2.8)<.24:break
   key('w' if north>2.8 else 's',.04)
  assert abs(ev('taikouInspect.current().person.y')-2.8)<.32
- if '--sortie' in sys.argv:axis_walk('x',-6.86,tolerance=.34)
+ if '--sortie' in sys.argv:axis_walk('x',-6.15,tolerance=.27,action='交谈')
  else:walk('d','x<=-7.15')
  ready();shot('home',.85)
  tap('e');phase('tutorial');tap('ArrowDown');shot('tutorial',1.3);tap();shot('decline',1.2);tap()
@@ -917,10 +919,10 @@ try:
   assert world['council']==record['council']
   mark(['复命完成',record['council']['assignments']['hideyoshi']])
   if '--sortie' in sys.argv:
-   def route_home():
+   def route_home(action='回家'):
     axis_walk('x',-.44)
     axis_walk('y',2.8,tolerance=.21)
-    axis_walk('x',-6.9,tolerance=.34)
+    axis_walk('x',-6.15,tolerance=.27,action=action)
    def to_lord():
     axis_walk('x',-.44)
     axis_walk('y',31.35)
@@ -937,7 +939,7 @@ try:
      if i==0 or label=='war' and i==3:shot(label+str(i),.95)
      tap(delay=.78)
     raise AssertionError(label)
-   route_home()
+   route_home('歇息')
    proceed('歇息');phase('rest');shot('may-rest',.7);tap()
    speak('komaki');speak('shozui')
    wait_for("document.querySelector('.quest')?.innerText.includes('听取来意')",20)
@@ -955,11 +957,13 @@ try:
    axis_walk('x',-2.65);shot('nene',.6);proceed('交谈');speak('promise')
    to_lord();proceed('入席');speak('war')
    route_home();proceed('回家');axis_walk('x',-5.65);proceed('交谈');speak('summons')
-   axis_walk('x',-6.9,tolerance=.34);proceed('披甲');shot('armour',1)
+   axis_walk('x',-6.15,tolerance=.27,action='披甲');proceed('披甲');shot('armour',1)
    axis_walk('x',-.44);axis_walk('y',10.2)
    shot('muster',1.2);proceed('随军出阵')
    phase('travel');wait_for("document.querySelector('iframe')?.dataset.ready==='1'",90)
-   shot('march',3);wait_for("taikouInspect.current().location==='热田'",135)
+   shot('march',3)
+   assert not errors,errors
+   wait_for("taikouInspect.current().location==='热田'",135)
    shot('atsuta',1)
    save=ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+"))")
    world=json.loads(save['world'])
@@ -1023,5 +1027,5 @@ finally:
    proc.wait(timeout=10)
   except (subprocess.TimeoutExpired,OSError,websocket.WebSocketException):
    if proc.poll() is None:proc.terminate()
-   proc.wait(timeout=15)
+   proc.wait(timeout=90)
  prof.cleanup()
