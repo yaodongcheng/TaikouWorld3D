@@ -5,6 +5,7 @@
 // inputs to these choices.
 
 import {searchPlan,regressGoals} from './owari.mjs'
+export {casualtyShock} from './tactics.mjs'
 
 // Field coordinates expire when combat returns to campaign time. Reconcile
 // casualties even on the last exchange, when no new front will be selected.

@@ -54,6 +54,7 @@ export function melee(f,input,dt,combat){
     const exchange=resolveContact(a,b,act,{
       guard:b.block,angle:face(b,a)-b.dir,guardTicks:Math.round(b.guardTime*60),exposed:!!b.broken
     })
+    if(before>0&&b.hp===0)b.downedBy=a.id
     if(a.cut)a.cut.spent=true
     f.stop=Math.max(f.stop||0,exchange.stop)
     if(hit)Object.assign(hit,{result:exchange.result,execution:exchange.execution,charged:exchange.charged})

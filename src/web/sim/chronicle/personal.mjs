@@ -140,10 +140,12 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     const person=sc.people[source.pid],same=source.team===listener.team
     const recognized=same||knownEnemy(source.pid)
     const guard=event.kind==='guard'
-    const name=guard?(same?'近卫':'敌方近卫'):recognized?person.name:'敌将'
+    const name=event.kind==='loss'?(source.guard?(same?'近卫':'敌方近卫'):(same?'友军':'敌兵')):
+      guard?(same?'近卫':'敌方近卫'):recognized?person.name:'敌将'
     const words=person.battleLines?.[event.kind]??{
       rally:'敌兵闯阵！速来接应！',resist:'休得近前！',
-      guard:'小心！护住大将！',withdraw:'各队撤下，莫要恋战！'
+      guard:'小心！护住大将！',withdraw:'各队撤下，莫要恋战！',
+      loss:event.retreat?'大将倒下了！快撤！':'大将倒下了！稳住阵脚！'
     }[event.kind]
     return {name,words:words.replace('{name}',person.name),speaker:event.speaker}
   }
@@ -181,7 +183,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
       const enemyLeader=front.actors.find(a=>a.side<0&&a.leader)
       const foe=enemyLeader&&knownEnemy(enemyLeader.id)?sc.people[enemyLeader.id].name:'敌将'
       const title=command==='withdraw'?'撤回后阵':enemyLeader?
-        (enemyLeader.hp?'迎战'+foe:foe+'倒下，收队'):
+        (enemyLeader.hp?'迎战'+foe:'可收队归阵'):
         command==='hold'?'坚守阵位':sk.site==='pass'&&front.actors[0].y>5?'穿过阵门，突入本阵':'击退前锋'
       const task=led===controlId?{kind:'目标',title,detail:labels.arm}:
         !captain?{kind:'随队',title:'跟随'+companyName(row.number)+'队旗',detail:sc.people[row.leader]?.name||post}:
@@ -217,8 +219,14 @@ export function createPersonal(g, sc, controlId, deployArmy) {
         army?.copyNear()
         const deployed=front.army?.ranks.filter(a=>a.active&&!a.detail)??[]
         const woundedIds = [...front.actors.filter(a=>!a.hp).map(a=>a.id),...deployed.filter(a=>!a.hp).map(a=>a.pid)]
-        const fallenIds = front.actors.slice(3).filter(a => !a.hp && a.leader &&
-          sk.units.some(id=>sc.units[id].leader===a.id)).map(a => a.id)
+        const fallen = front.actors.slice(3).filter(a => !a.hp && a.leader &&
+          sk.units.some(id=>sc.units[id].leader===a.id))
+        const fallenIds=fallen.map(a=>a.id)
+        const downed=fallen.filter(a=>a.downedBy===controlId).map(a=>a.id)
+        const report=army?fallenIds.map(id=>{
+          const name=knownEnemy(id)?sc.people[id].name:'敌将'
+          return downed.includes(id)?'你击倒了'+name+'。':name+'已倒下。'
+        }).join(''):''
         const losses = {}
         for (const id of woundedIds) {
           const side = sc.people[id].side
@@ -231,7 +239,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
           hits:front.hits || 0, parries:front.parries || 0, deflects:front.deflects || 0,
           alliedBlocks:front.alliedBlocks || 0, enemyBlocks:front.enemyBlocks || 0,
           bodies:[...front.roster,...deployed.map(a=>a.pid)], title:labels.title,
-          lossText:army&&fallenIds.length?fallenIds.map(id=>sc.people[id].name).join('、')+'已倒下。'+lossText:lossText,
+          lossText:report+lossText,downed,
         }
         front.result.fallen = fallenIds
         sync()

@@ -10,7 +10,7 @@ import {bodyState} from '../personal.mjs'
 import {withinReach} from '../signals.mjs'
 import {mobilize, validateCorps, staffActions, staffOrder, staffView} from '../corps.mjs'
 import {decide} from '../../../ai/owari.mjs'
-import {agentDecision,prepareObjectives,forecastObjectives,companyFront,relieveCompanies} from '../../../ai/chronicle.mjs'
+import {agentDecision,prepareObjectives,forecastObjectives,companyFront,relieveCompanies,casualtyShock} from '../../../ai/chronicle.mjs'
 import {createRandom} from '@astra/engine/simulation'
 
 const clone = value => structuredClone(value)
@@ -340,6 +340,28 @@ function rankRoster(sc,w,sk,id,at) {
   return unitMembers(sc,w,id).slice(0,arrived).filter(pid=>!excluded.has(pid))
 }
 
+// A front-line soldier can report a visible change of formation. Keep one
+// dispatch per returning participant. Only deliverMail grants its contents.
+function reportFront(sc,map,w,sk){
+  if(!map||!sk.personal||!sk.fieldCommands)return
+  const topic='front:'+sk.id
+  for(const to of Object.keys(sk.personal)){
+    const unit=personUnit(sc,w,to),own=sc.units[unit]?.side
+    if(!w.people[to]?.alive||!sk.units.includes(unit)||w.mail.some(m=>m.to===to&&m.topic===topic))continue
+    const from=sk.ranks[unit]?.find(pid=>pid!==to&&w.people[pid].alive&&!w.people[pid].wounded&&
+      sc.people[pid].role==='ashigaru')
+    if(!from)continue
+    const holding=sk.units.filter(id=>{
+      const line=sk.fieldCommands[id]
+      return line?.order==='hold'&&line.morale<40&&sk.ranks[id]?.some(pid=>!w.people[pid].wounded)
+    })
+    // Do not identify an opposing unit or disclose its strength or morale.
+    const ours=holding.includes(unit)
+    if(!ours&&!holding.some(id=>sc.units[id].side!==own))continue
+    sendMail(sc,map,w,true,{from,to,kind:'report',topic,claims:{ours,round:sk.round}})
+  }
+}
+
 function resolveSkirmishes(sc, w, emitted, locked = null, map = null) {
   for (const sk of Object.values(w.skirmishes)) {
     if (sk.status !== 'active' || w.now < sk.next || sk.id === locked) continue
@@ -524,7 +546,7 @@ function resolveSkirmishes(sc, w, emitted, locked = null, map = null) {
       // this side at the beginning of the exchange. Include both volleys.
       const present=sk.units.filter(id=>sc.units[id].side===side && sk.entry[id]<=began)
         .reduce((n,id)=>n+unitMembers(sc,w,id).length,0)
-      const shock=Math.ceil(100*losses[side]/Math.max(1,present+losses[side]))
+      const shock=casualtyShock(losses[side],present+losses[side])
       sk.morale[side] = Math.max(0, (sk.morale[side] ?? 100) -
         shock - (power[side] < power[other] ? 1 : 0) - (sk.stances[side] === '强攻' ? 1 : 0))
     }
@@ -541,6 +563,7 @@ function resolveSkirmishes(sc, w, emitted, locked = null, map = null) {
       endSkirmish(sc, w, emitted, sk, winner, broken, map)
     } else {
       if(wounded.length||arrows.length)refreshCaptains(sc,w,sk,new Set(Object.values(tally).flat()))
+      reportFront(sc,map,w,sk)
       sk.next = w.now + 120
       if (emitted) pushEvent(w, 'skirmish_round', null, sk.id, allWitnesses,
         {skirmish:sk.id, site:sk.site, round:sk.round, losses, survivors, before, wounded, volleys})
@@ -1131,6 +1154,7 @@ function validateArmy(sc,w,sk,front){
       const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<=27&&Math.abs(p.z)<=27
       if(side?.unit!==u||!percent(side.morale)||!percent(side.pressure)||
           side.post!=null&&!point(side.post)||
+          side.lostAt!=null&&(!count(side.lostAt)||side.lostAt>tick)||
           side.alarm!=null&&(!point(side.alarm)||!count(side.alarm.tick)||side.alarm.tick>tick)||
           !phase(side,['advance','assault','hold','withdraw'])||side.companies?.length!==rows.length)
         throw Error('备队军令损坏')
@@ -1150,14 +1174,18 @@ function validateArmy(sc,w,sk,front){
   }
   const near=new Map(front.actors.map(a=>[a.id,a]))
   const {calls=[],heard}=front.army,spoken=new Set()
-  if(!Array.isArray(calls)||calls.length>units.length*4)throw Error('备队喊话记录损坏')
+  if(!Array.isArray(calls)||calls.length>units.length*5)throw Error('备队喊话记录损坏')
   for(const [i,e] of calls.entries()){
     const who=ranks[e?.speaker],key=e?.team+'/'+e?.kind
+    const down=e?.kind==='loss',chief=ranks[e?.commander]
     if(!who||!Number.isInteger(e.speaker)||who.team!==e.team||!who.active||
       !Number.isSafeInteger(e.tick)||e.tick<(calls[i-1]?.tick??0)||e.tick>tick||
-      !['rally','guard','resist','withdraw'].includes(e.kind)||spoken.has(key)||
-      (e.kind==='guard'?!who.guard:who.pid!==(w.units[who.unit]?.acting??sc.units[who.unit]?.leader))||
-      (e.kind==='withdraw'?e.intruder!==null:!Number.isInteger(e.intruder)||
+      !['rally','guard','resist','withdraw','loss'].includes(e.kind)||spoken.has(key)||
+      (down?(!Number.isInteger(e.commander)||!chief?.active||chief.hp!==0||chief===who||
+        chief.unit!==who.unit||chief.pid!==leaderOf(sc,w,who.unit)||sides?.[who.team]?.lostAt!==e.tick||
+        typeof e.retreat!=='boolean'):
+        e.kind==='guard'?!who.guard:who.pid!==leaderOf(sc,w,who.unit))||
+      (down||e.kind==='withdraw'?e.intruder!==null:!Number.isInteger(e.intruder)||
         !ranks[e.intruder]?.active||ranks[e.intruder].team===e.team))throw Error('备队喊话记录损坏')
     if(e.recipient!=null&&(!Number.isInteger(e.recipient)||e.recipient===e.speaker||
       !front.drivers?.includes(ranks[e.recipient]?.pid)))throw Error('备队听者记录损坏')
@@ -1514,6 +1542,13 @@ export function chronicle(sc, map, options = {}, saved = null) {
     if(!person)return null
     return person.role==='ashigaru'&&/兵 \d+$/.test(person.name)?'同备的足轻':person.name
   }
+  function frontReport(id){
+    const sk=w.skirmishes[id]
+    if(sk?.status!=='active'||!sk.personal?.[w.control])return null
+    const fact=w.people[w.control].knowledge.facts['front:'+id]
+    if(!fact?.mail||!Number.isInteger(fact.claims?.round)||typeof fact.claims.ours!=='boolean')return null
+    return {mail:fact.mail,round:fact.claims.round,ours:fact.claims.ours}
+  }
   function battleReport(id){
     const record=w.aftermath?.find(r=>r.skirmish===id)
     const unit=personUnit(sc,w,w.control),a=w.people[w.control]
@@ -1650,6 +1685,16 @@ export function chronicle(sc, map, options = {}, saved = null) {
     }
     const woundedIds=actors.filter(a=>!a.hp).map(a=>a.id)
     const fallenIds=result.fallen
+    // Campaign morale stayed frozen during personal control. Derive its
+    // one debit from the same casualties, never debit the preview as well.
+    if(ranks)for(const side of w.field.front.army.sides){
+      const faction=sc.units[side.unit].side
+      const present=activeSide(sc,w,sk,faction).length
+      const losses=woundedIds.filter(pid=>personUnit(sc,w,pid)===side.unit).length
+      const commander=leaderOf(sc,w,side.unit)
+      const shock=casualtyShock(losses,present,Number(woundedIds.includes(commander)))
+      side.morale=sk.morale[faction]=Math.max(0,(sk.morale[faction]??100)-shock)
+    }
     commitWounds(w,sk,woundedIds,sc.units)
     actors.forEach((actor,i)=>Object.assign(w.people[actor.id],states[i]))
     const witnesses = battleWitnesses(sc,w,sk)
@@ -1662,7 +1707,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       w.people[id].alive = false
       const side = sc.people[id].side
       sk.morale ||= {}
-      sk.morale[side] = Math.max(0, (sk.morale[side] ?? 100) - 30)
+      if(!ranks)sk.morale[side] = Math.max(0, (sk.morale[side] ?? 100) - casualtyShock(0,0,1))
       pushEvent(w, 'fallen', id, personUnit(sc, w, id), witnesses,
         {skirmish:sk.id, site:sk.site, side, personal:true, morale:sk.morale[side]})
     }
@@ -1740,7 +1785,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       if (on) w.pause[reason] = true
       else delete w.pause[reason]
       return true
-    }, view, save, bindResident, bindCouncil, depart, column, musterReport, battleReport, disbandAtHome, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
+    }, view, save, bindResident, bindCouncil, depart, column, musterReport, frontReport, battleReport, disbandAtHome, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
     get paused() { return Object.keys(w.pause).length > 0 }, state() { return clone(w) },
     lockField, unlockField, syncField, switchField, commitPersonal, fieldAdvance}
 }

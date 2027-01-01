@@ -207,6 +207,19 @@ test('exhausted infantry step back, recover their reserve and pay once per visib
     }
   }
 })
+test('近战只记录让体力归零的那一次实际接触，不以主控或前一次命中代领',()=>{
+  const p=fighter('p',1,0,0,8),ally=fighter('ally',1,1,0,8),foe=fighter('foe',-1,0,1,2)
+  const f={actors:[p,ally,foe],hits:0,parries:0}
+  melee(f,{},1/60,{contacts(_,resolve){
+    resolve(p,foe,{damage:1})
+    assert.equal(foe.downedBy,undefined)
+    resolve(ally,foe,{damage:1})
+  }})
+  assert.equal(f.hits,1)
+  assert.equal(foe.hp,0)
+  assert.equal(foe.downedBy,ally.id)
+})
+
 test('sparring and field resolve the same contact at both edges of the parry window, on break and behind',()=>{
   for(const [ticks,stamina,behind,expected] of [[8,100,false,'deflect'],[9,100,false,'block'],[9,10,false,'break'],[9,100,true,'hit']]){
     const p=fighter('p',1,0,0,8),a=fighter('a',-1,0,behind?-1:1,8)

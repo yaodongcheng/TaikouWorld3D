@@ -1,5 +1,10 @@
 // Angles and visibility belong to the observer. Only a committed, visible
 // action can be read. Times are 60 Hz simulation ticks, not render frames.
+// Apply to the opening strength of ONE interval. A failed commander
+// costs the same 30 points on site and when the campaign takes over.
+export function casualtyShock(losses,present,commanders=0){
+  return Math.ceil(100*losses/Math.max(1,present))+30*commanders
+}
 export const rivals=[
   {label:'足轻',hp:110,delay:74,pace:.86,guard:5,initiative:1.18,reserve:26},
   {label:'师范',hp:150,delay:58,pace:1,guard:3,initiative:1,reserve:37},

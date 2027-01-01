@@ -580,7 +580,10 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
     assert.equal(result.relief.label,'二备')
     assert.deepEqual(injuredWorld.companies,companies)
     const recovering=experience(survey,injurySave)
-    for(let i=0;i<100&&!recovering.briefing;i++)recovering.advanceColumn(1)
+    for(let i=0;i<100&&recovering.briefing?.stage!=='reportBattle';i++){
+      if(recovering.briefing?.stage==='frontNews')recovering.readDispatch()
+      recovering.advanceColumn(1)
+    }
     assert.equal(recovering.briefing?.stage,'reportBattle')
     const end=recovering.save(),final=JSON.parse(end.world),battleEnd=final.skirmishes[battleId]
     const current=battleEnd.fieldCommands.oda.companies[1]
@@ -691,7 +694,22 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   restore()
   assert.equal(game.itinerary().column.waiting,true)
   for(let i=0;i<100&&!game.briefing;i++)game.advanceColumn(1)
+  assert.equal(game.briefing?.stage,'frontNews')
+  const note=game.area.council.dispatch.frontNews
+  const pending=JSON.parse(game.save().world)
+  const msg=pending.mail.find(m=>m.id===note.mail)
+  assert.equal(msg.status,'delivered')
+  assert.equal(msg.to,game.player.id)
+  assert.ok(msg.arrived>=msg.sent)
+  assert.equal(pending.skirmishes[session.skirmish.id].status,'active')
+  assert.equal(pending.people[msg.to].knowledge.facts[msg.topic].mail,msg.id)
+  const text=game.briefing.words
+  restore()
+  assert.equal(game.briefing.words,text)
+  assert.ok(game.readDispatch())
+  for(let i=0;i<100&&!game.briefing;i++)game.advanceColumn(1)
   assert.equal(game.briefing?.stage,'reportBattle')
+  assert.equal(JSON.parse(game.save().world).mail.filter(m=>m.topic===msg.topic&&m.to===msg.to).length,1)
   const after=game.area.council.dispatch.after
   const report=JSON.parse(game.save().world).aftermath.find(r=>r.id===after.id)
   const fought=JSON.parse(game.save().world).skirmishes[after.skirmish]
@@ -782,14 +800,51 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   rival.hp=0
   assert.equal(duel.game.fieldStatus().opponent,undefined)
   advance(duel,64)
-  assert.equal(duel.game.fieldStatus().calls,undefined)
+  assert.equal(duel.game.fieldStatus().task.title,'可收队归阵')
+  const warning=duel.game.fieldStatus().calls
+  assert.ok(warning?.length)
+  assert.ok(warning.every(c=>c.speaker!==chief.id))
+  assert.match(warning[0].words,/大将倒下/)
+  const shaken=duel.front.army.sides[1].morale
+  assert.ok(shaken<=70)
+  const injured=game.save()
+  const loaded=experience(survey,injured).engage(terrain)
+  assert.deepEqual(loaded.game.fieldStatus().calls,warning)
+  assert.equal(loaded.front.army.sides[1].morale,shaken)
+  const bad=JSON.parse(injured.world)
+  bad.field.front.army.calls.find(c=>c.kind==='loss').commander=0
+  assert.throws(()=>experience(survey,{...injured,world:JSON.stringify(bad)}),/喊话/)
   const outcome=duel.game.fight({leave:true},fixtureContact).result
   assert.deepEqual(outcome.fallen,[chief.pid])
+  assert.deepEqual(outcome.downed,[])
+  assert.doesNotMatch(outcome.lossText,/你击倒/)
   const savedRaid=game.save(),snapshot=JSON.parse(savedRaid.world)
   assert.equal(snapshot.people.yoshimoto.alive,false)
+  assert.equal(snapshot.skirmishes[raid.skirmish.id].morale.ima,shaken)
   assert.equal(snapshot.skirmishes[raid.skirmish.id].status,'active')
-  // A commander loss alone is not a victory. Exercise the existing
-  // withdrawal rule separately, including reload on the award line.
+  // The encounter stays live. Let both forces fight on with their actual orders.
+  game=experience(survey,savedRaid)
+  for(let i=0;i<100&&!game.briefing;i++)game.advanceColumn(1)
+  assert.equal(game.briefing?.stage,'frontNews')
+  assert.equal(game.area.council.dispatch.frontNews.ours,false)
+  game.readDispatch()
+  for(let i=0;i<100&&!game.briefing;i++)game.advanceColumn(1)
+  assert.equal(game.briefing?.stage,'reportBattle')
+  const victory=game.area.council.dispatch.after
+  assert.equal(victory.won,true)
+  assert.ok(victory.rounds>1)
+  // The synthetic grid and the career terrain have different timings.
+  // Verify the roll, never assume that the captain survived the later exchanges.
+  const endRaid=JSON.parse(game.save().world)
+  const ledger=endRaid.aftermath.find(entry=>entry.id===victory.id)
+  const hurt=ledger.wounded.includes(game.player.id)
+  assert.equal(victory.wounded,hurt)
+  assert.equal(victory.credit,hurt?null:ledger.id+':'+game.player.id)
+  assert.equal(game.player.merit,hurt?28:29)
+  assert.equal(endRaid.people[game.player.id].deeds.filter(d=>d.record===ledger.id).length,hurt?0:1)
+
+  // Separate fixture for an immediate enemy withdrawal and a surviving
+  // captain. Reload on the award line to check that credit is not duplicated.
   snapshot.skirmishes[raid.skirmish.id].stances.ima='撤退'
   game=experience(survey,{...savedRaid,world:JSON.stringify(snapshot)})
   game.advanceColumn(1)

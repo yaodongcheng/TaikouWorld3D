@@ -471,6 +471,28 @@ test('二备护卫按来向留在各翼，前列伤亡不会让后列穿过队�
   assert.deepEqual(orders,[1,2,3,4,3,4])
 })
 
+test('主将倒下当刻由目击者报信，受阻时不补喊，读档不重扣士气',()=>{
+  for(const clear of [true,false]){
+    const {front,columns,ranks}=skirmishFixture([[0,0,0],[1,1,0],[1,2,0],[1,4,0],[1,5,0]])
+    columns[1].commander='s1'
+    const actions={move:()=>{},engage:()=>{},visible:()=>clear}
+    const ai=commandRanks(front.army,columns,ranks[0],actions)
+    ai.step(1,[1,4])
+    assert.equal(front.army.sides[1].order,clear?'hold':'advance')
+    ranks[1].hp=0
+    ai.step(2,[1,4])
+    const state=structuredClone(front.army)
+    const losses=()=>state.calls?.filter(c=>c.kind==='loss')??[]
+    assert.equal(state.sides[1].morale,45)
+    assert.equal(state.sides[1].lostAt,2)
+    assert.equal(losses().length,Number(clear))
+    if(clear)assert.equal(losses()[0].speaker,2)
+    commandRanks(state,columns,state.ranks[0],{...actions,visible:()=>true}).step(15,[1,4])
+    assert.equal(state.sides[1].morale,45)
+    assert.equal(losses().length,Number(clear))
+  }
+})
+
 function skirmishFixture(positions){
   const ranks=positions.map(([team,x,z,role=1,extra],id)=>({
     pid:'s'+id,id,team,role,number:role,active:true,detail:false,home:x-3*(role===3?1.58:1.24),

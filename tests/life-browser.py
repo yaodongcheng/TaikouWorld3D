@@ -1028,7 +1028,12 @@ try:
      assert set(fight['fieldCommands'])==set(fight['units'])
     if not manual:
      assert result['outcome'] in ('负伤','击退','收队')
-     wait_for(stage+"==='reportBattle'",150)
+     wait_for("['frontNews','reportBattle'].includes("+stage+")",150)
+     if ev(stage)=='frontNews':
+      assert save_world()['skirmishes'][fight['id']]['status']=='active'
+      shot('frontNews')
+      tap(delay=.7)
+      wait_for(stage+"==='reportBattle'",150)
      end=save_world()['skirmishes'][fight['id']]
      assert end['status']=='ended' and end['round']>0
      shot('battleReport')

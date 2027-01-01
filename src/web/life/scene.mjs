@@ -470,6 +470,9 @@ export async function townScene(canvas,{craft,ground,actors},play){
     rig.look(x*.48,0)
   }
   return {breeze,bearing,district,control,gear,inspectAnimation:draw.inspect,previewPose:draw.preview,outfit:draw.outfit,move:(x,y)=>rig.move(x,y),look,zoom:k=>rig.zoom(k),
+    // Street rendering sleeps while the map is open. A round trip can
+    // return to the same site without rendering any intermediate position.
+    leaveSite(){site=null},
     get heading(){return Math.PI/2+rig.yaw},
     get returning(){return shoulderView.weight>0&&!control.aiming},
     shot:()=>({eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),fov:camera.fov,weight:shoulderView.weight}),

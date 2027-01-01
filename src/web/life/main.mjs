@@ -268,6 +268,7 @@ function startWorldTrip(){
   travelFrame.title='天下舆图'
   travelFrame.src='world.html?life=1'
   if(game.area.trip.order){
+    scene.leaveSite()
     routeKey=''
     field.replaceChildren()
     gear.hidden=true

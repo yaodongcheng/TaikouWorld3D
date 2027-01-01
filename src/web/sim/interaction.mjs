@@ -192,7 +192,8 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
       [['返回',resume]],resume)
   }
   function menu(index=0){
-    const progress=activeFront?.army?sceneLabels.identity+'　'+sceneLabels.arm+'。'+sceneLabels.objective+'。收队后归入本阵。':
+    const task=activeFront?.army&&sim.fieldStatus?.().task
+    const progress=activeFront?.army?sceneLabels.identity+'　'+sceneLabels.arm+'。'+(task?.title||sceneLabels.objective)+'。收队后归入本阵。':
       activeFront?.labels?.company?'已击退 '+actors.filter(a=>a.side<0&&!a.hp).length+
       '/3，余 '+Math.ceil(activeFront.limit-activeFront.t)+' 秒。收队后不能再次出击。':null
     dialog(camp?'善照寺砦外':(sceneLabels.title||'东丘前线'),camp?'向队将问明军情，决定何时进军。':(progress||sceneLabels.blurb||'击退今川前锋。此刻收队，双方伤员仍计入军阵。'),[

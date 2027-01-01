@@ -1,7 +1,7 @@
 import {createMassBatch} from '@astra/engine/mass'
 import {createSpatialGrid} from '@astra/engine/navigation'
 import {createSlots} from '@astra/engine/motion'
-import {attackRanks,defenseIntent,pressureWindow} from './tactics.mjs'
+import {attackRanks,defenseIntent,pressureWindow,casualtyShock} from './tactics.mjs'
 import {formationStep} from './army.mjs'
 
 // One epoch per encounter. Campaign IDs survive saves. Only row numbers
@@ -75,9 +75,24 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
   // or the remembered location of a contact behind a curtain.
   function call(team,seen,tick){
     const chief=chiefs[team],side=sides[team]
-    if(!chief?.active||!chief.hp)return
+    if(!chief?.active)return
     const controlled=actions.controlled?.()??focus.pid
     const withdrawing=side.order==='withdraw'
+    if(!chief.hp){
+      if(side.lostAt!=null)return
+      side.lostAt=tick
+      // The closest surviving witness speaks, never the fallen commander.
+      let witness,nearest=13*13
+      for(const a of own[team]){
+        if(!a.active||!a.hp||a.pid===controlled||a.clip==='hurt')continue
+        const d=range2(a.x-chief.x,a.z-chief.z)
+        if(d>=nearest||actions.visible&&!actions.visible(a,chief))continue
+        witness=a;nearest=d
+      }
+      if(witness)(army.calls??=[]).push({team,kind:'loss',tick,speaker:witness.id,
+        intruder:null,commander:chief.id,retreat:withdrawing})
+      return
+    }
     if(!withdrawing&&!seen)return
     const guard=!withdrawing&&own[team].find(a=>a.guard&&a.active&&a.hp&&!a.detail&&a.pid!==controlled&&
       range2(a.x-chief.x,a.z-chief.z)<169&&(!actions.visible||actions.visible(a,seen))&&
@@ -172,7 +187,12 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       const deployed=members.reduce((n,a)=>n+Number(a.active),0)
       s.pressure=Math.round(100*down/Math.max(1,deployed))
       const chief=chiefs[col.team]
-      const retreat=s.stance==='撤退'||s.morale<=20||chief&&!chief.hp&&s.pressure>=30
+      // Recompute from the sealed roster, not the survivors of each tick.
+      // Local pressure still depends only on deployed fighters.
+      const lostChief=!!chief?.active&&!chief.hp
+      const shock=casualtyShock(down,members.length,Number(lostChief))
+      s.morale=Math.min(s.morale,Math.max(0,(col.morale??100)-shock))
+      const retreat=s.stance==='撤退'||s.morale<=20||lostChief&&s.pressure>=30
       const hold=s.alarm||chief&&!chief.hp||s.stance==='坚守'||s.pressure>=(s.order==='hold'?25:40)
       phase(s,retreat?'withdraw':hold?'hold':s.stance==='强攻'?'assault':'advance',tick)
       stats.commands++
@@ -588,7 +608,8 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     return true
   }
   function step(tick,available){
-    const urgent=sides.some(s=>s.order!=='withdraw'&&(s.stance==='撤退'||s.morale<=20))
+    const urgent=sides.some((s,i)=>s.order!=='withdraw'&&(s.stance==='撤退'||s.morale<=20)||
+      chiefs[i]?.active&&!chiefs[i].hp&&s.lostAt==null)
     if(!stats.commands||urgent||tick%15===0){
       command(tick)
       fillFrontage(available)
