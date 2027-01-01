@@ -318,6 +318,7 @@ function endSkirmish(sc, w, emitted, sk, winner, broken, map = null) {
   }
   w.aftermath ||= []
   w.aftermath.push(record)
+  if(emitted&&map&&w.mode==='career')notifyDetachments(sc,map,w,record)
   if (winner) {
     for (const id of sk.units) if (sc.units[id].side === winner) for (const pid of unitMembers(sc, w, id)) {
       const person = w.people[pid]
@@ -329,6 +330,41 @@ function endSkirmish(sc, w, emitted, sk, winner, broken, map = null) {
   if (emitted) pushEvent(w, 'skirmish_ended', winner, sk.id, witnesses,
     {skirmish:sk.id, site:sk.site, winner, broken:[...broken], rounds:sk.round, record:record.id})
   return record
+}
+
+// A company on a separate front learns what happened only by contact.
+// Use two survivors on different roads. Their accounts freeze at departure.
+function notifyDetachments(sc,map,w,record){
+  const hq=sc.sites[record.site]?.headquarters?.unit
+  const company=record.units.find(row=>row.id===hq)
+  if(!company)return
+  const chief=sc.units[hq].leader
+  for(const [unit,plan] of Object.entries(sc.detachments??{})){
+    if(sc.units[unit].boss!==hq||sc.units[unit].side!==company.side||
+       record.units.some(row=>row.id===unit))continue
+    const to=leaderOf(sc,w,unit)
+    if(!w.people[to]?.alive)continue
+    const point=pointOfSite(sc,plan.post)
+    const start=unitPoint(sc,w,hq)
+    const topic='camp:'+record.skirmish
+    const claims={site:record.site,retreated:company.routed}
+    for(const reserve of [false,true]){
+      if(reserve&&(!company.routed||!plan.via))continue
+      const from=freeRunners(sc,w,hq).at(-1)
+      if(!from||!record.witnesses.includes(from))break
+      const way=reserve?[pointOfSite(sc,plan.via),point]:[point]
+      const prepared=route(map,start,way,true)
+      const account={...claims}
+      if(reserve){
+        const fell=w.events.some(e=>e.kind==='fallen'&&e.actor===chief&&
+          e.detail.skirmish===record.skirmish&&e.witnesses.includes(from))
+        account.leader=sc.people[chief].name
+        account.condition=fell?'fallen':record.witnesses.includes(chief)&&w.people[chief].alive?
+          w.people[chief].wounded?'wounded':'alive':'unknown'
+      }
+      sendMail(sc,map,w,true,{from,to,kind:'report',topic,claims:account,prepared})
+    }
+  }
 }
 
 // A reinforcement may join and be seen immediately. Its first full
@@ -1558,6 +1594,24 @@ export function chronicle(sc, map, options = {}, saved = null) {
     if(!person)return null
     return person.role==='ashigaru'&&/兵 \d+$/.test(person.name)?'同备的足轻':person.name
   }
+  function detachmentReports(id){
+    if(w.mode!=='career'||!sc.detachments?.[personUnit(sc,w,w.control)])return []
+    return Object.entries(w.people[w.control].knowledge.messages)
+      .filter(([,m])=>m.kind==='report'&&m.topic==='camp:'+id)
+      .map(([mail,m])=>({mail,from:m.from,at:m.arrivedAt,site:sc.sites[m.claims.site].name,
+        retreated:m.claims.retreated,leader:m.claims.leader,condition:m.claims.condition}))
+  }
+  function holdDetachment(id){
+    const unit=personUnit(sc,w,w.control),post=sc.detachments?.[unit]?.post
+    if(!post||w.units[unit].at!==post||leaderOf(sc,w,unit)!==w.control||
+       w.skirmishes[id]?.status!=='ended')return false
+    const memory=w.agency[w.control]??={next:w.now,done:{}}
+    // Releasing control must not let the planner undo an explicit order
+    // on the same news. A later battle has a different topic.
+    memory.done['camp:'+id]=w.now
+    pushEvent(w,'hold_position',w.control,unit,unitMembers(sc,w,unit),{site:post})
+    return true
+  }
   function frontReport(id){
     const sk=w.skirmishes[id]
     if(sk?.status!=='active'||!sk.personal?.[w.control])return null
@@ -1821,7 +1875,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       if (on) w.pause[reason] = true
       else delete w.pause[reason]
       return true
-    }, view, save, bindResident, bindCouncil, depart, column, musterReport, frontReport, battleReport, disbandAtHome, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
+    }, view, save, bindResident, bindCouncil, depart, column, musterReport, detachmentReports, holdDetachment, frontReport, battleReport, disbandAtHome, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
     get paused() { return Object.keys(w.pause).length > 0 }, state() { return clone(w) },
     lockField, unlockField, syncField, switchField, commitPersonal, fieldAdvance}
 }

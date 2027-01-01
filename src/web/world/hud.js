@@ -118,7 +118,8 @@ async function loadMapHud(){
     write(controls.mount.lastChild,speed.toFixed(2))
     write($('wayfarer'),mode+'　'+speed.toFixed(2)+' 格/秒　×'+multiplier+
       (p.goal?'　剩余 '+p.remaining.toFixed(1)+' 格':''))
-    const state=p.paused||p.inColumn&&p.arrived?'pause':!p.goal?'idle':multiplier===1?'play':'speed'
+    const state=p.paused||p.inColumn&&p.arrived&&!p.columnWaiting?'pause':
+      !p.goal&&!p.columnWaiting?'idle':multiplier===1?'play':'speed'
     if($('clockBar').dataset.state!==state)$('clockBar').dataset.state=state
     const locked=p.sailing||!!p.inColumn
     if(controls.traveller.disabled!==locked)controls.traveller.disabled=locked

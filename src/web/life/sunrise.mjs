@@ -23,6 +23,9 @@ export function sunrise(map,script={}){
       yoshimoto:{...sc.objectives.yoshimoto,after:1200},
       rear:{unit:'rear',goal:'atsuta',legs:[['reinforce','town','atsuta','追上本队，在热田会合']]},
     },
+    // The flank's agreed rendezvous and reserve courier road. No tracking
+    // a moving commander. The historical homeward destination is optional.
+    detachments:{matsu:{post:'maru',via:'look',refuge:'oka'}},
     alerts:{maru:{post:'atsuta',unit:'maru',to:'nobunaga',topic:'owari_alarm',rule:'reportMaru'}},
     weather:[{from:9000,to:15300,kind:'rain',label:'骤雨'}]
   }

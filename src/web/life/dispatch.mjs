@@ -51,7 +51,7 @@ const dialogue={
     ['retainer','答应了你要回来，便是爬，我也得爬回清洲呀！'],
     ['neighbor','嗯。我等您。咱们说好的事，宁宁还记着呢。']]
 }
-export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,turn,know,meet,note,release,seatCourt,control}){
+export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dist,turn,know,meet,note,release,seatCourt,control}){
   const c=s.council
   const d=c.dispatch??={stage:'leisure'}
   const current=()=>c.assignments[hero.id]
@@ -312,12 +312,99 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
     point.status=point.regroup?(d.result?.outcome==='负伤'?'负伤归队':'本队交锋')+' · 第'+(point.round+1)+'合':d.stage==='returning'?
       (d.after.won?'班师':'撤回')+' · '+point.goalName:point.contact?'两军接战':
       waiting?'热田 · 等候后队':point.arrived?point.siteName+' · 候命':'随军赴'+point.goalName
-    if(d.stage==='station')point.status=point.siteName+' · 整队'
+    if(d.stage==='station')point.status=(point.siteName??'野外')+' · 整队'
+    if(s.trip.post?.detached){
+      point.waiting=d.stage==='awaitNews'||d.stage==='flankFight'
+      if(point.waiting)point.status=me().reports?.length?'等候续报':'等候本阵军报'
+      if(point.contact){
+        point.engaging=true
+        point.status='途中接战'
+      }
+      if(d.stage==='station'&&!point.moving)point.arrived=true
+      if(d.stage==='fallback')point.status='撤往'+point.goalName
+    }
     return point
+  }
+  // Statements must come from local witnesses or delivered mail.
+  function flankBriefing(point){
+    const a=me(),plan=sc.operation.detachments[a.unit]
+    const line=(speaker,words,choices)=>({speaker,words,choices,stage:d.stage,index:d.read??0})
+    const last=a.reports?.at(-1)
+    if(d.stage==='localVictory'){
+      const won=g.battleReport(a.local)
+      return d.read?line(a.name,'好！把伤员安顿下来。主公那边，可有消息？'):
+        line('备大将',point.siteName+'拿下了！我军尚有'+won.fit+'人能战。')
+    }
+    if(d.stage==='flankNews'){
+      if(!last.retreated)return line('传令兵',last.site+'来报！本阵守住了！')
+      if(!last.condition)return line('传令兵',last.site+'的本阵已退！小人离阵时，没见着主公。')
+      const word={fallen:'亲眼见主公阵亡了！',alive:'撤阵时，主公尚在人世。此后的事，小人不知。',
+        wounded:'撤阵时，主公负了伤。此后的事，小人不知。',unknown:'只见本队后撤，主公下落还不清楚。'}
+      return line('本阵足轻',last.site+'来的。'+word[last.condition])
+    }
+    if(d.stage==='flankOrder'){
+      const question=!last?'本阵还没消息。要再等等么？':!last.condition?
+        '只听得本阵退了，主公安危尚不明。咱们怎么办？':
+        last.condition==='fallen'?'主公竟然……弟兄们都在等您的号令。':'本阵已经退了。大人，我军是去是留？'
+      const goals=[...new Set([a.from,plan.refuge])].filter(id=>id&&id!==point.site)
+      const choices=goals.map(to=>({to,label:'撤往'+sc.sites[to].name}))
+      if(!last?.condition)choices.unshift({wait:true,label:'再等半个时辰'})
+      choices.push({hold:true,label:'不再等报，留守此砦'})
+      return line('备大将',a.error??question,choices)
+    }
+    if(d.stage==='flankClash')return line('足轻','大人，前路有敌！各队已停下迎战！')
+    if(d.stage==='flankResult'){
+      const r=a.result
+      return line('备大将',(r.won?'挡路的敌兵退了。先在此整队。':r.draw?'两军都退下了。':'我军不支，正在收拢人马。')+'本部尚有'+r.fit+'人能战。')
+    }
+    if(d.stage==='flankArrived')return line('备大将','已到'+point.siteName+'。随军到此的，还有'+point.count+'人能战。')
+    return null
+  }
+  function waitForNews(){
+    const a=me()
+    a.reports??=[]
+    const next=g.detachmentReports(d.battle).find(r=>!a.reports.some(v=>v.mail===r.mail))
+    if(next){
+      a.reports.push(next)
+      d.stage='flankNews'
+    }else if(g.time>=a.until)d.stage='flankOrder'
+    else d.stage='awaitNews'
+  }
+  function readFlank(line,index){
+    const a=me()
+    if(line.choices){
+      const choice=line.choices[index]
+      if(!choice)return false
+      delete a.error
+      if(choice.wait){a.until=g.time+3600;waitForNews()}
+      else if(choice.hold){
+        if(!g.holdDetachment(d.battle))return false
+        d.stage='station'
+      }
+      else{
+        const move=g.act('行军',{unit:a.unit,to:choice.to})
+        if(!move.ok){a.error=move.error;return true}
+        a.order=g.state().units[a.unit].order
+        d.stage='fallback'
+      }
+      note(choice.label)
+    }else{
+      know(a,line.words)
+      if(d.stage==='localVictory'){
+        if(!d.read){d.read=1;return true}
+        a.until=g.time+3600;waitForNews()
+      }else if(d.stage==='flankNews')d.stage=a.reports.at(-1).retreated?'flankOrder':'station'
+      else if(d.stage==='flankClash')d.stage='flankFight'
+      else if(d.stage==='flankResult')d.stage=column().moving?'fallback':'station'
+      else if(d.stage==='flankArrived')d.stage='station'
+    }
+    d.read=0;d.fraction=0
+    return true
   }
   function briefing(){
     if(!s.trip?.order||s.phase!=='travel')return null
     const point=column()
+    if(s.trip.post?.detached)return flankBriefing(point)
     const chief=person('lord').name
     let lines
     if(d.stage==='halt'){
@@ -347,7 +434,7 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
       lines=s.trip.post?.defending===false?[['传令兵',r.won?'殿下，敌军已退！各备正在清点人马。':
         r.draw?'殿下，两军都已撤离。':'殿下，前队败了！请随近侍退回清洲！']]:
         s.trip.post?[['传令兵',r.won?'主公，敌军退了！各备正收拢人马。':
-        r.draw?'两军都撤了，先收拢散兵！':'主公，各备已退！请随近卫撤离！']]:[['传令兵',r.won?'敌军退了！主公有令，收拢各备，带上伤员回清洲！':
+        r.draw?'两军都撤了，先收拢散兵！':'主公，各备已退！请随近卫撤离！']]:[['传令兵',r.won?'木下大人，敌军退了！信长殿下有令，收拢各备，带上伤员回清洲！':
         r.draw?'两边都撤了！收拢人马，回清洲！':'阵脚散了！各备收拢人马，护送伤兵撤回清洲！']]
       if(r.escapeReported&&!r.fallen.length)lines.push(['传令兵','前队有人看见敌将从后帐脱身，去向还未探明。'])
       for(const name of r.fallen)lines.push(['传令兵',name+'已在本阵战死！'])
@@ -397,9 +484,10 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
     next(d.after.won?'reunion':'refuge')
     return true
   }
-  function readDispatch(){
+  function readDispatch(index){
     const line=briefing()
     if(!line)return false
+    if(s.trip.post?.detached)return readFlank(line,index)
     if(line.stage==='news'&&line.speaker==='传令兵')know(hero,d.report.site+'告急')
     if(line.stage==='frontNews'||line.stage==='reportBattle'||line.stage==='contact'&&s.trip.post)know(me(),line.words)
     if(line.index+1<line.total){d.read=line.index+1;return true}
@@ -439,6 +527,20 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
   }
   function advanceColumn(seconds){
     if(!s.trip?.order||s.phase!=='travel'||!Number.isFinite(seconds)||seconds<=0)return
+    if(d.stage==='flankFight'){
+      d.fraction+=Math.min(seconds,1)*240
+      d.fraction-=g.advance(Math.floor(d.fraction),{stop:'skirmish_ended'}).elapsed
+      const a=me(),report=g.battleReport(a.clash)
+      if(report){a.result=report;d.stage='flankResult';d.fraction=0}
+      return column()
+    }
+    if(d.stage==='awaitNews'){
+      d.fraction+=Math.min(seconds,1)*480
+      const step=g.advance(Math.min(me().until-g.time,Math.floor(d.fraction)),{stop:'message_arrived'})
+      d.fraction-=step.elapsed
+      waitForNews()
+      return column()
+    }
     if(d.stage==='regroup'){
       // Older checkpoints kept only the original outbound order.
       d.battle??=column().contact
@@ -466,7 +568,7 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
       gather()
       return column()
     }
-    if(d.stage!=='march'&&d.stage!=='returning')return
+    if(d.stage!=='march'&&d.stage!=='returning'&&d.stage!=='fallback')return
     const before=column()
     if(!before||before.arrived)return
     const speed=Math.max(1,(before.arrival-before.issuedAt)/(before.target==='atsuta'?32:12))
@@ -477,6 +579,12 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
     d.fraction-=step.elapsed
     const point=column()
     if(point.arrived){
+      if(d.stage==='fallback'){
+        if(point.contact)me().clash=point.contact
+        d.stage=point.contact?'flankClash':'flankArrived';d.fraction=0
+        note(point.contact?'本队接敌':'撤至'+point.siteName)
+        return column()
+      }
       if(d.stage==='returning'&&s.trip.post){
         d.stage='station';d.fraction=0;note('撤回'+point.siteName)
         return column()

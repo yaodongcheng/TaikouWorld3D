@@ -84,12 +84,21 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     const {post,actor}=s.trip,state=g.state()
     const unit=state.people[g.control]?.unit
     if(s.phase!=='travel'||!s.trip.order||!s.people[actor]||post.id!==g.control||post.unit!==unit||
-       !state.orders.some(o=>o.id===post.order&&o.unit===unit&&o.state==='completed'))
+       !state.orders.some(o=>o.id===post.order&&o.unit===unit&&(o.state==='completed'||
+         post.detached&&(state.units[unit].order===o.id&&o.state==='accepted'||
+           o.issuer===post.id&&o.state==='interrupted'&&state.skirmishes[post.clash]?.units.includes(unit)))))
       throw Error('接管人物与军阵不符')
     const battle=state.skirmishes[s.council.dispatch.battle??state.units[unit].skirmish]
     const camp=sc.sites[battle?.site]?.headquarters
-    if(!camp||!battle.units.includes(unit))throw Error('接管军阵未参与本战')
-    post.defending=camp.unit===unit
+    if(post.detached){
+      const plan=sc.operation?.detachments?.[unit]
+      if(!camp||!plan||battle.status!=='ended'||!battle.units.includes(camp.unit)||
+         sc.units[unit].boss!==camp.unit||!g.battleReport(post.local)?.won||
+         state.skirmishes[post.local]?.site!==plan.post)throw Error('别动队与本战不符')
+    }else{
+      if(!camp||!battle.units.includes(unit))throw Error('接管军阵未参与本战')
+      post.defending=camp.unit===unit
+    }
     post.name=sc.people[g.control].name
   }
   const person=role=>s.people[id(role)],me=()=>s.trip?.post??s.people[g.control]
@@ -315,7 +324,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     :{gate:{x:-.44,y:10.2},merchant:shop,palace:{x:-.44,y:31.35},town:{x:0,y:-12},street:{x:0,y:-16}}
   const assignmentOf=a=>s.council.assignments[a.id]??null
   const activeAssignment=a=>{const record=assignmentOf(a);return record?.status==='active'?record:null}
-  const journey=dispatch({s,g,hero,me,person,home,spots:missionSpots,show,phase,resume,dist,turn,know,meet,note,release,seatCourt,control})
+  const journey=dispatch({s,g,sc,hero,me,person,home,spots:missionSpots,show,phase,resume,dist,turn,know,meet,note,release,seatCourt,control})
   const councilDefinition=()=>journey.mayCouncil?journey.definition:MARCH_COUNCIL
   function beginTrip(){
     const a=me(),from=a.careerSite,to=from==='town'?'kiy':'town'
@@ -788,16 +797,40 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     return {hp,max,stamina,medicine,merit}
   }
   function switchTo(target){
-    // Development takeover is allowed only at a witnessed contact, never
+    // Development takeover is allowed at contact or after regrouping, never
     // while a field owns the bodies. Keep the original journey intact.
     if(s.phase==='travel'&&s.trip?.order){
       const d=s.council.dispatch,trip=s.trip
-      if(trip.post){
-        if(target!==trip.actor||!['contact','station'].includes(d.stage))return false
-        if(!g.act('接管',target,true).ok)return false
+      // Cross-front handoff keeps the retainer's return journey intact.
+      if((d.stage==='station'||d.stage==='reportBattle'&&!d.read)&&target!==trip.actor&&!trip.post?.detached){
+        const state=g.state(),p=state.people[target],unit=state.units[p?.unit]
+        const plan=sc.operation?.detachments?.[unit?.id],battle=state.skirmishes[d.battle]
+        const camp=sc.sites[battle?.site]?.headquarters
+        if(!plan||!camp||battle.status!=='ended'||!battle.units.includes(camp.unit)||
+           sc.units[unit.id].boss!==camp.unit||unit.at!==plan.post||unit.skirmish||unit.path||
+           (unit.acting??sc.units[unit.id].leader)!==target)return false
+        const local=state.aftermath.findLast(r=>r.site===unit.at&&r.witnesses.includes(target)&&
+          r.units.some(u=>u.id===unit.id&&u.side===r.winner))
+        const order=state.orders.findLast(o=>o.unit===unit.id&&o.to===unit.at&&o.state==='completed')
+        if(!local||!order||!g.act('接管',target,true).ok)return false
+        rememberPost()
+        trip.post={id:target,unit:unit.id,name:sc.people[target].name,rank:'军团长',detached:true,
+          local:local.skirmish,order:order.id,from:unit.home,equipment:p.equipment,
+          facts:trip.heard?.[target]??[],...body(p)}
+        delete d.after;delete d.result;delete d.frontNews
+        d.stage='localVictory';d.read=0;d.fraction=0
+        note('接管');return true
+      }
+      function rememberPost(){
+        if(!trip.post)return
         if(s.people[trip.post.id])Object.assign(s.people[trip.post.id],body(g.state().people[trip.post.id]))
         trip.heard??={}
         trip.heard[trip.post.id]=trip.post.facts
+      }
+      if(trip.post){
+        if(target!==trip.actor||!['contact','station'].includes(d.stage))return false
+        if(!g.act('接管',target,true).ok)return false
+        rememberPost()
         delete trip.post
         if(d.stage==='station'){
           d.after=g.battleReport(d.battle)
@@ -861,6 +894,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   function place(){
     if(!s.trip?.order)return locationOf(me())
     const p=journey.column()
+    if(s.trip.post?.detached)return p.contact?'途中接战':p.siteName??(p.moving?'随军行进':'野外驻军')
     return p.contact?'东丘接战':p.siteName??'随军行进'
   }
   function engage(site){

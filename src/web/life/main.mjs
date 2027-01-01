@@ -161,12 +161,15 @@ function display(){
   if(['free','sleep'].includes(p))return
   const {speaker,words,choices}=s.text
   if(p!=='rest')utterance(make('div',field,''),speaker,words,make,false,!choices.length)
+  answerButtons(choices.map((choice,i)=>p==='rest'&&!i?choice+'　'+words:choice),
+    s.focus,i=>send('focus',i),i=>{send('focus',i);send('ok')})
+}
+function answerButtons(labels,current,focus,confirm){
   const parent=make('div',field,'answers')
-  choices.forEach((choice,i)=>{
-    const label=p==='rest'&&!i?choice+'　'+words:choice
-    const item=make('button',parent,i===s.focus?'current':'',label)
-    item.onpointermove=()=>{if(i!==s.focus)send('focus',i)}
-    item.onclick=e=>{e.stopPropagation();send('focus',i);send('ok')}
+  labels.forEach((label,i)=>{
+    const item=make('button',parent,i===current?'current':'',label)
+    item.onpointermove=()=>{if(!item.classList.contains('current'))focus(i)}
+    item.onclick=e=>{e.stopPropagation();confirm(i)}
   })
 }
 const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
@@ -226,6 +229,17 @@ async function enterBattle(){
     updateRoute()
   },disclosure)
 }
+let routeFocus=0
+function focusRoute(i){
+  const items=field.querySelectorAll('.answers button')
+  if(!items.length)return
+  routeFocus=(i+items.length)%items.length
+  items.forEach((item,n)=>item.classList.toggle('current',n===routeFocus))
+}
+function routeInput(action){
+  if(action==='up'||action==='down')focusRoute(routeFocus+(action==='up'?-1:1))
+  else if(action==='ok')readRoute(routeFocus)
+}
 function updateRoute(){
   if(!travelFrame?.dataset.ready)return
   if(!game.itinerary())return closeMap()
@@ -233,7 +247,7 @@ function updateRoute(){
   const p=game.itinerary().column
   if(!p)return
   travelFrame.contentWindow.postMessage({type:'life:column',column:p,date:date()},'*')
-  const key=[stage,line?.index,p.target,p.weather,p.status].join('/')
+  const key=[stage,line?.index,line?.words,p.target,p.weather,p.status].join('/')
   if(key===routeKey)return
   routeKey=key
   field.replaceChildren();gear.hidden=true
@@ -242,12 +256,14 @@ function updateRoute(){
   field.classList.toggle('reading',!!line)
   travelFrame.inert=!!line||stage==='personal'
   if(line){
-    const slip=utterance(make('div',field,''),line.speaker,line.words,make,false,true)
+    routeFocus=0
+    const slip=utterance(make('div',field,''),line.speaker,line.words,make,false,!line.choices)
     const portrait=Object.values(data.chapter.portraits??{}).find(x=>x.names.includes(line.speaker))
     if(portrait)make('i',slip,'portrait').style.backgroundImage='url("'+portrait.url+'")'
     slip.tabIndex=0
     slip.focus({preventScroll:true})
-    slip.onclick=readRoute
+    if(line.choices)answerButtons(line.choices.map(c=>c.label),routeFocus,focusRoute,readRoute)
+    else slip.onclick=()=>readRoute()
   }else if(stage==='personal'){
     enterBattle()
   }else{
@@ -260,8 +276,8 @@ function updateRoute(){
     travelFrame.focus()
   }
 }
-function readRoute(){
-  if(!inField&&game.readDispatch()){
+function readRoute(index){
+  if(!inField&&game.readDispatch(index)){
     checkpoint(true)
     updateRoute()
   }
@@ -321,7 +337,10 @@ const binds={Enter:'ok',' ':'ok',Escape:'back',Backspace:'back',ArrowUp:'up',Arr
 addEventListener('keydown',event=>{
   if(inField){theater?.key(event);return}
   if(travelFrame){
-    if(!event.repeat&&game.briefing&&binds[event.key]==='ok'){event.preventDefault();readRoute()}
+    if(game.briefing&&binds[event.key]){
+      event.preventDefault()
+      if(!event.repeat)routeInput(binds[event.key])
+    }
     return
   }
   if(event.target.closest('.amount-paper')&&(event.key==='Tab'||event.target.matches('button')&&['Enter',' '].includes(event.key)))return
@@ -433,9 +452,9 @@ async function frame(t){
   // Still bound catch-up on tab resume, loading and dialogue transitions.
   if(travelFrame){
     if(!inField&&game.briefing){
-      const {device}=sample(),ok=!!device?.buttons[0]?.pressed
-      if(ok&&!padKeys[0])readRoute()
-      padKeys[0]=ok
+      const {device}=sample(),button=menuButton(device).key
+      if(button&&button!==held)routeInput(binds[button])
+      held=button
     }
     requestAnimationFrame(frame);return
   }

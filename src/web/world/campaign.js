@@ -58,8 +58,8 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
     $('walk').disabled=$('ride').disabled=p.sailing
     $('walk').setAttribute('aria-pressed',!p.sailing&&!p.mounted)
     $('ride').setAttribute('aria-pressed',!p.sailing&&p.mounted)
-    $('halt').textContent=p.paused&&p.goal?'继续':'暂停'
-    $('halt').disabled=!p.goal
+    $('halt').textContent=p.paused&&(p.goal||p.columnWaiting)?'继续':'暂停'
+    $('halt').disabled=!p.goal&&!p.columnWaiting
     $('pace').textContent='×'+multiplier
     let text='点击地面前往 · WASD 移镜 · F 跟随'
     if(p.arrived)text='已抵达 · '+p.arrived.name
@@ -70,7 +70,8 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
     if(desk.career?.column){
       $('walk').disabled=$('ride').disabled=true
       const v=desk.career.column
-      text=p.paused?'本队暂停':v.arrived?(v.contact?'本队接战':'停军听令'):'随本队自动行军'
+      text=p.paused?'本队暂停':v.waiting?(v.contact?'本队接战中':'驻军等报中 · 空格暂停'):
+        v.arrived?(v.contact?'本队接战':'停军听令'):'随本队自动行军'
     }
     if($('march').textContent!==text)$('march').textContent=text
     desk.onTravel?.(p)
@@ -125,7 +126,7 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
   $('depart').onclick=()=>go(null,desk.selected)
   function key(e){
     if(e.repeat||e.altKey||e.ctrlKey||e.metaKey)return
-    if(e.code==='Space'&&p.goal){e.preventDefault();$('halt').click()}
+    if(e.code==='Space'&&(p.goal||p.columnWaiting)){e.preventDefault();$('halt').click()}
     if(e.key.toLowerCase()==='m')mount(!p.mounted)
     if(e.key.toLowerCase()==='f')$('locate').click()
   }
@@ -267,6 +268,7 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
       const elapsed=v.now-desk.career.column.now
       if(elapsed>0)p.marchSpeed=Math.hypot(dx,dy)*(v.arrival-v.issuedAt)/(32*elapsed)
       p.inColumn=true
+      p.columnWaiting=!!v.waiting
       p.phase+=Math.hypot(dx,dy)*24
       p.x=v.x;p.y=v.y
       if(!v.arrived)p.heading=v.heading

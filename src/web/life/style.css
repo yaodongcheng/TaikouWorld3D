@@ -189,6 +189,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:12
 #field[data-mode=column]{z-index:121;background:none}
 #field[data-mode=column] .utterance{bottom:15%;width:58%;height:22%;pointer-events:auto;outline:0;cursor:pointer}
 #field[data-mode=column] .words{font-size:1.8cqw}
+#field[data-mode=column] .answers{bottom:15%}
 #ow-theater{position:fixed;inset:0;z-index:130;background:#13202a;color:#fff0cd;--sheet:var(--paper)}
 #ow-theater>canvas{touch-action:none}
 /* Ford L17, W13 and L19 */

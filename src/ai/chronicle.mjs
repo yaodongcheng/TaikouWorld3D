@@ -91,7 +91,7 @@ export function prepareObjectives(sc,travel) {
     }
     const lead=objective.lead || {}
     const signal=lead.from ? travel(lead.from,lead.to,true) : 0
-    plans[person]={...objective,unit,goal,actions,origins,deadline:end,signal}
+    plans[person]={...objective,unit,goal,actions,origins,deadline:end,signal,detachment:sc.detachments?.[unit]}
   }
   return plans
 }
@@ -169,6 +169,22 @@ function ownUnit(view, id) {
 export function agentDecision({scenarioId, personId, view, objective, alert, memory = {}}) {
   if (!view?.you?.alive || view?.you?.wounded) return {wait: 120}
   const done = memory.done || {}
+  if(objective?.detachment){
+    const u=ownUnit(view,objective.unit)
+    const plan=objective.detachment
+    if(u?.at===plan.post&&!u.path&&!u.skirmish&&!u.routed&&view.you.authority.includes(u.id)){
+      const reports=view.messages.filter(m=>m.to===personId&&m.status==='delivered'&&
+        m.kind==='report'&&m.topic.startsWith('camp:')&&m.claims?.retreated)
+      for(const m of reports){
+        if(done[m.topic]!=null||!m.claims.condition||
+          !reports.some(other=>other.topic===m.topic&&other.from!==m.from))continue
+        const to=m.claims.condition==='fallen'?plan.refuge:u.home
+        if(!to||to===u.at)continue
+        return {rule:m.topic,wait:30,plan:{goal:to,steps:[m.topic],basis:m.id,rejected:[]},
+          action:{kind:'order',unit:u.id,to,reason:'两路军报证实本阵已退，收拢本队'}}
+      }
+    }
+  }
   const news = view.facts?.kyoto_news
   const alarm = news && (news.claims?.state === 'under_attack' && news.claims?.site ||
     news.claims?.nobunaga === 'seen_alive_at_exit')
