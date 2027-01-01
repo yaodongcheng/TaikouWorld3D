@@ -62,19 +62,6 @@ export function fieldArmy(front,columns,people,formation,commandRanks){
     }
   }
   copyNear()
-  function deploy(){
-    for(const col of columns){
-      const available=formation(col,front.start+Math.floor(front.t))
-      let slots=col.width
-      const own=ranks.filter(a=>a.team===col.team)
-      for(const a of own)if(a.active&&a.hp)slots--
-      for(const a of own)if(a.escort&&!a.active&&slots>0&&a.hp){a.active=true;slots--}
-      slots=Math.min(slots,available-own.filter(a=>a.active).length)
-      for(const a of own)if(!a.active&&!a.command&&a.hp&&(a.escort||a.order<available)&&slots>0){
-        a.active=true;slots--
-      }
-    }
-  }
   function move(a,x,z,s,dt){
     const d=Math.hypot(x-a.x,z-a.z)
     if(d<.01)return
@@ -112,7 +99,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks){
       }else if(!idle(actor)||range(out,focus)<6||actor.hit)continue
       let incoming,nearest=out.hp?range(out,focus)-2:Infinity
       for(const a of ranks){
-        if(people[a.pid].weapon!=='katana'||a.standard||!a.hp||a.team!==out.team||a.detail||!a.active||a.role!==1||a.aim!=null||a.captain)continue
+        if(people[a.pid].weapon!=='katana'||a.standard||!a.hp||a.team!==out.team||a.detail||!a.active||a.role!==1||a.aim!=null||a.captain||!ai.canTransfer(a))continue
         const d=range(a,focus)
         if(d>=nearest||army.shots.some(s=>s.target===a.id)||ranks.some(b=>b.aim===a.id))continue
         incoming=a;nearest=d
@@ -128,38 +115,25 @@ export function fieldArmy(front,columns,people,formation,commandRanks){
       combat.replace?.(front.actors,i)
     }
   }
+  const ai=commandRanks(army,columns,focus,{move,engage})
   function step(combat){
     copyNear()
     if(front.combatTick%2)return
     const tick=++army.tick
-    if(tick===1||tick%15===0)deploy()
     for(const s of army.shots)if(++s.age>=s.life){
       const b=ranks[s.target]
       if(Math.hypot(b.x-s.tx,b.z-s.tz)<1.45)damage(ranks[s.source],b,s.power)
     }
     army.shots=army.shots.filter(s=>s.age<s.life)
-    const live=ranks.filter(a=>a.active&&a.hp)
-    const decide=commandRanks({roster:live,champion:focus,tick,time:tick/30},
-      {move,engage,locked:()=>false})
-    grid.clear()
     for(const a of ranks){
-      if(a.detail){if(a.hp)grid.add(a.x,a.z,a);continue}
+      if(a.detail)continue
       if(!a.hp){a.frame=Math.min(a.frame+2,159);continue}
-      if(!a.active){a.frame+=2;continue}
       if(a.aim!=null)advanceStrike(a)
-      else{
-        a.want='ready'
-        a.target=ranks[a.mark]
-        if(a.target?.detail)a.target=null
-        decide(a,1/30)
-        a.mark=a.target?.id??null
-        delete a.target
-        a.frame=a.clip===a.want?a.frame+2:a.aim==null?(a.id*31)%60:0;a.clip=a.want
-        delete a.want
-      }
-      grid.add(a.x,a.z,a)
     }
-    for(const a of live)if(!a.detail&&a.hp){
+    ai.step(tick,columns.map(col=>formation(col,front.start+Math.floor(front.t))))
+    grid.clear()
+    for(const a of ranks)if(a.active&&a.hp)grid.add(a.x,a.z,a)
+    for(const a of ranks)if(a.active&&!a.detail&&a.hp){
       grid.visit(a.x,a.z,2,b=>{
         if(a===b||!b.hp)return
         const d=range(a,b),r=b.detail?1.4:a.role===3||b.role===3?1.32:.94

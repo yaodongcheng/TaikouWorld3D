@@ -23,6 +23,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
   const enemy=sk.units.find(id=>sc.units[id].side!==sc.units[unitId].side)
   const columns=deployArmy&&state.companies?.[unitId]&&state.companies[enemy]?
     [unitId,enemy].map((unit,team)=>({unit,team,rows:state.companies[unit],
+      stance:sk.stances?.[sc.units[unit].side]??'常',morale:sk.morale?.[sc.units[unit].side]??100,
       formed:state.units[unit].formed,width:sk.width||24})):null
   const squad=columns?.[0].rows.find(c=>c.members.includes(controlId))
   const eligible=id=>state.people[id]?.alive&&!state.people[id].wounded&&!state.riders[id]&&!sk.physical?.includes(id)

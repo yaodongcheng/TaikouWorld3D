@@ -111,7 +111,6 @@ export function formationStep({mode,roster,champion,challenger,tick,time,gateHP,
  function fieldAction(a,dt){
   // An already deployed column has its own frontage and facing. The lab's
   // timed opening charge and fixed firing line only apply to its own map.
-  if(companies)return false
   if(a.role===4){
    a.want='aim';a.yaw=pi
    if(time>=a.cool&&a.clip!=='volley'){
@@ -132,8 +131,7 @@ export function formationStep({mode,roster,champion,challenger,tick,time,gateHP,
  }
  function threatScore(a,b){
    if(b.team===a.team)return Infinity
-   if(companies&&(!b.active||b.detail||a.pid===b.pid))return Infinity
-   if(!companies&&a.role===4&&b.z>a.z)return Infinity
+   if(a.role===4&&b.z>a.z)return Infinity
    if(mode===2&&a.role===2&&!a.team&&gateHP&&b.z<0&&!b.onWall)return Infinity
    if(mode===2&&a.role!==2){
     if(a.onWall?(!b.onWall||b.zone!==a.zone):b.onWall||b.y>0)return Infinity
@@ -152,9 +150,13 @@ export function formationStep({mode,roster,champion,challenger,tick,time,gateHP,
    else march(a,champion.x,champion.z,3.4,dt)
    return
   }
-  if(a.target===champion)a.target=null
-  if(mode===2?siegeAction(a,dt):fieldAction(a,dt))return
-  if(searchDue(a,champion,tick,21)||a.target?.gate)seek(a)
+  if(companies){
+   if(companies(a,dt))return
+  }else{
+   if(a.target===champion)a.target=null
+   if(mode===2?siegeAction(a,dt):fieldAction(a,dt))return
+   if(searchDue(a,champion,tick,21)||a.target?.gate)seek(a)
+  }
   const b=a.target
   if(!b){a.want='ready';return}
   const d=dist(a,b)

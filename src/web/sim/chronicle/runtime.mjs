@@ -1076,6 +1076,29 @@ function validateArmy(sc,w,sk,front){
         index.set(pid,{team,u,c})
     }
   })
+  const {sides,decisions}=front.army
+  // Earlier saves have neither a command ledger nor cadence counters.
+  if(sides!=null||decisions!=null){
+    const percent=n=>Number.isFinite(n)&&n>=0&&n<=100
+    const count=n=>Number.isSafeInteger(n)&&n>=0
+    const phase=(s,orders)=>count(s?.since)&&s.since<=tick&&orders.includes(s.order)
+    if(!Array.isArray(sides)||sides.length!==units.length||
+        !['commands','targets','candidates','reliefs','withdrawals','charges'].every(k=>count(decisions?.[k])))
+      throw Error('备队决策记录损坏')
+    for(const [team,u] of units.entries()){
+      const side=sides[team],rows=w.companies[u]
+      if(side?.unit!==u||!percent(side.morale)||!percent(side.pressure)||
+          !phase(side,['advance','assault','hold','withdraw'])||side.companies?.length!==rows.length)
+        throw Error('备队军令损坏')
+      for(const [n,c] of rows.entries()){
+        const g=side.companies[n]
+        if(g?.number!==c.number||g.arm!==c.arm||!count(g.changes)||!percent(g.spirit)||
+            !phase(g,['form','advance','hold','withdraw','escort','cover','flank','charge','regroup'])||
+            (g.leader!==null&&!c.members.includes(g.leader))||(!g.changes&&g.leader!==null&&g.leader!==c.leader))
+          throw Error('备队指挥记录损坏')
+      }
+    }
+  }
   const near=new Map(front.actors.map(a=>[a.id,a]))
   if(!Number.isSafeInteger(tick)||tick<0||ranks.length!==index.size||shots.some(s=>!ranks[s.source]||!ranks[s.target]))throw Error('军阵存档损坏')
   for(const [i,a] of ranks.entries()){
@@ -1273,6 +1296,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
         const result=clone(sk)
         if(!all){
           delete result.physical
+          delete result.fieldCommands
           delete result.detail
           delete result.composition
           if(result.ranks) for(const id of sk.units) if(sc.units[id].side!==sc.units[ownUnitId].side) delete result.ranks[id]
@@ -1521,6 +1545,10 @@ export function chronicle(sc, map, options = {}, saved = null) {
     // Personal actors have already consumed this interval, including
     // survivors. A second camera switch must not expose them to a second roll.
     sk.physical=[...new Set([...(sk.physical||[]),...members])]
+    if(w.field?.front?.army?.sides){
+      sk.fieldCommands??={}
+      for(const side of w.field.front.army.sides)sk.fieldCommands[side.unit]=clone(side)
+    }
     sk.personal ||= {}
     sk.personal[w.control] = clone(result)
     sk.participated = [...new Set([...(sk.participated||[]),...drivers])]

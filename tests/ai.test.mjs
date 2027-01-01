@@ -1,3 +1,4 @@
+import {commandRanks} from '../src/ai/battle-line.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createSlots} from '@astra/engine/motion'
@@ -92,4 +93,90 @@ test('relief, reserve timing, guard intent and volley order require no renderer 
   assert.equal(guards[0].target,replacement)
   assert.equal(guards[0].volley,4.2)
   assert.equal(guards[1].target,undefined)
+})
+
+test('分块和显隐不改变千人军阵的命令、局部选敌与补位',()=>{
+  function fixture(chunk){
+    const army={ranks:[]}
+    const columns=[0,1].map(team=>{
+      const unit='unit'+team
+      const rows=['spear','spear','bow','gun','horse'].map((arm,i)=>{
+        const number=i+1
+        const members=Array.from({length:100},(_,j)=>{
+          const id=army.ranks.length,pid=unit+'-'+number+'-'+j
+          const x=(i-2)*7+(j%7-3)
+          army.ranks.push({id,pid,team,number,unit,role:[1,1,2,4,3][i],hp:4,
+            x,home:x,z:(team?-1:1)*(2+Math.floor(j/7)*1.5),clip:'ready',frame:0,
+            active:j===0,detail:id===100,command:i===0&&j===0,visible:chunk===1})
+          return pid
+        })
+        return {number,leader:members[0],arm,members}
+      })
+      return {unit,team,rows,width:50,stance:team?'强攻':'常'}
+    })
+    const hits=[]
+    const ai=commandRanks(army,columns,army.ranks[100],{
+      move(a,x,z,speed,dt){
+        const t=Math.min(1,speed*dt/Math.hypot(x-a.x,z-a.z))
+        a.x+=(x-a.x)*t;a.z+=(z-a.z)*t
+      },
+      engage(a,b,key){
+        assert.ok(b.active&&b.hp&&!b.detail&&a.team!==b.team)
+        hits.push([a.id,b.id,key])
+        a.want=key
+      }
+    },chunk)
+    ai.step(1,[12,13])
+    for(const team of [0,1])assert.equal(army.ranks.filter(a=>a.team===team&&a.active).length,12+team)
+    const [own,enemy]=army.sides
+    assert.deepEqual(own.companies.map(g=>g.order),['advance','escort','cover','cover','flank'])
+    assert.equal(enemy.order,'assault')
+    for(let t=2;t<=90;t++)ai.step(t,[500,500])
+    assert.equal(army.decisions.charges,2)
+    assert.ok(army.decisions.targets>0&&army.decisions.candidates<army.decisions.targets*101)
+    for(const team of [0,1])assert.ok(hits.some(([id])=>army.ranks[id].team===team))
+    const down=army.ranks[600]
+    down.hp=0
+    ai.step(105,[500,500])
+    const acting=enemy.companies[1].leader
+    assert.ok(acting!==down.pid&&columns[1].rows[1].members.includes(acting))
+    assert.equal(army.decisions.reliefs,1)
+    assert.equal(ai.canTransfer(army.ranks.find(a=>a.pid===acting)),false)
+    enemy.morale=15
+    own.stance='坚守'
+    ai.step(120,[500,500])
+    assert.ok(own.companies.every(g=>g.order==='hold'))
+    assert.ok(enemy.companies.every(g=>g.order==='withdraw'))
+    for(const a of army.ranks){
+      if(a.team&&a.active&&a.hp)assert.equal(a.mark,null)
+      delete a.visible
+    }
+    // The campaign limits frontage. Exercise all rows at once here to
+    // isolate batch behaviour from the visual and campaign budgets.
+    for(const a of army.ranks)a.active=true
+    for(const col of columns)col.width=500
+    for(let t=121;t<=130;t++)ai.step(t,[500,500])
+    assert.equal(army.ranks.filter(a=>a.active).length,1000)
+    assert.ok(army.ranks.every(a=>Number.isFinite(a.x)&&Number.isFinite(a.z)))
+    return {army,hits}
+  }
+  assert.deepEqual(fixture(1),fixture(64))
+})
+
+test('二备护卫按来向留在各翼，前列伤亡不会让后列穿过队长',()=>{
+  const ranks=[0,-3.7,3.7,-4.95,4.95].map((x,id)=>({
+    pid:'p'+id,id,team:0,number:2,active:true,detail:!id,role:1,
+    x,home:x,z:0,hp:3,clip:'ready',frame:0
+  }))
+  const row={number:2,arm:'spear',leader:'p0',members:ranks.map(a=>a.pid)}
+  const orders=[]
+  const ai=commandRanks({ranks},[{unit:'own',team:0,rows:[row],width:5}],ranks[0],{
+    move(a,x){orders.push(a.id);assert.equal(Math.sign(x),Math.sign(a.home))},
+    engage(){assert.fail('无敌军时不能交战')}
+  })
+  ai.step(1,[5])
+  ranks[1].hp=0
+  ranks[2].detail=true
+  ai.step(15,[5])
+  assert.deepEqual(orders,[1,2,3,4,3,4])
 })

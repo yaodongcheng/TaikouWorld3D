@@ -315,7 +315,9 @@ export async function formationFigures(scene,renderer,sun,pack){
       const pieces=clothes[weapon][level]
       for(const b of pieces)b.push(a,y,row,next,weight,b===pieces[0]&&riding&&!!a.hp)
       put(shadows,a.x,.024,a.z,a.yaw)
-      if((a.standard||a.captain&&!a.detail)&&a.hp){
+      const company=army.sides?.[a.team]?.companies.find(c=>c.number===a.number)
+      const leading=company?company.leader===a.pid:a.captain
+      if((a.standard||leading&&!a.detail)&&a.hp){
         const x=a.x-.27*Math.sin(a.yaw),z=a.z-.27*Math.cos(a.yaw)
         put(poles,x,y+1.95,z,a.yaw)
         flags.setColorAt(flags.count,new T.Color(a.team?0xb01f18:a.standard?0x1d68aa:0x15466c))

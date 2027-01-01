@@ -486,6 +486,8 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   for(const corrupt of [
     w=>w.companies.oda.push(w.companies.oda[1]),
     w=>w.companies.ima[0].leader='hideyoshi',
+    w=>w.field.front.army.sides[1].companies[0].leader='hideyoshi',
+    w=>w.field.front.army.sides[0].companies[0].arm='invented',
     w=>w.field.front.army.ranks[8].pid='hideyoshi'
   ]){
     const w=JSON.parse(start.world)
@@ -497,7 +499,31 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   }
   advance(session,300)
   assert.ok(session.front.army.tick>100)
+  const {sides,decisions,ranks}=session.front.army
+  assert.ok(decisions.commands>2&&decisions.targets>0&&decisions.candidates>0)
+  assert.equal(sides[0].companies[1].order,'escort')
+  for(const [team,side] of sides.entries()){
+    assert.equal(side.companies.length,5)
+    for(const g of side.companies){
+      assert.ok(companies[side.unit][g.number-1].members.includes(g.leader))
+      assert.notEqual(g.order,'form')
+    }
+    assert.ok(ranks.some(a=>a.team===team&&!a.detail&&a.active&&(a.mark!=null||a.aim!=null)))
+  }
   const checkpoint=game.save()
+  const older=JSON.parse(checkpoint.world)
+  delete older.field.front.army.sides
+  delete older.field.front.army.decisions
+  const upgraded=experience(survey,{...checkpoint,world:JSON.stringify(older)}).engage()
+  assert.deepEqual(upgraded.front.army.ranks,ranks)
+  assert.deepEqual(upgraded.front.army.shots,session.front.army.shots)
+  // The saved frame can be inside hit stop. Do not advance orders there.
+  const before=upgraded.front.army.tick
+  if(upgraded.front.stop>0)advance(upgraded,upgraded.front.stop)
+  assert.equal(upgraded.front.army.tick,before)
+  for(let n=0;n<20&&upgraded.front.army.tick===before;n++)advance(upgraded,1)
+  assert.equal(upgraded.front.army.tick,before+1)
+  assert.equal(upgraded.front.army.decisions.commands,2)
   const resume=experience(survey,checkpoint).engage()
   assert.deepEqual(resume.front.army,session.front.army)
   advance(resume,180);advance(session,180)
@@ -507,6 +533,8 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   const battle=JSON.parse(game.save().world)
   const handled=battle.skirmishes[session.skirmish.id].physical
   assert.ok(handled.length>6)
+  for(const side of sides)assert.deepEqual(battle.skirmishes[session.skirmish.id].fieldCommands[side.unit],side)
+  assert.deepEqual(battle.companies,companies)
   assert.deepEqual(new Set(handled),new Set(returned.result.bodies))
   assert.equal(new Set(handled).size,handled.length)
   for(const a of session.front.army.ranks)if(a.active){

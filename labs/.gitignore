@@ -40,5 +40,8 @@
 !/elements/raid.css
 !/elements/combat-study.html.in
 !/elements/vendor/astra-engine-0.37.0.tgz
+!/elements/vendor/astra-engine-0.38.0.tgz
 !/front/vendor/astra-engine-0.37.0.tgz
+!/front/vendor/astra-engine-0.38.0.tgz
 !/emberfall/vendor/astra-engine-0.37.0.tgz
+!/emberfall/vendor/astra-engine-0.38.0.tgz

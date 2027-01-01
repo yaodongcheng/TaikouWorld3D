@@ -81,7 +81,7 @@ def build_life(root,kiyosu=False,*,preview_dir=None):
         modules['kiyosu-district'] = 'export const createDistrict=null'
     engine = root/'node_modules/@astra/engine'
     exports = json.loads((engine/'package.json').read_bytes())['exports']
-    for key in ['animation','navigation','focus','geometry','motion','input','timeline','audio','cloth','wind','fx','effects']:
+    for key in ['animation','navigation','mass','focus','geometry','motion','input','timeline','audio','cloth','wind','fx','effects']:
         modules['@astra/engine/'+key] = (engine/exports['./'+key]).read_text('utf8')
 
     _, shared, stage_assets, sheets, stage = theater_inputs(root)
