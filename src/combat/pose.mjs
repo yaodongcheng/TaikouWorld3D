@@ -30,17 +30,25 @@ export function fieldCombat(clips,parents,line=()=>true,makePresentation){
   let duel,slots
   const poses=new Map()
   const feedback={emit:()=>{}}
+  const slot=(a,i)=>({
+      body:{id:a.id,slot:i,team:a.side<0?1:0,gripMode:'both',yaw:Math.PI-a.dir,x:a.x,z:-a.y},
+      present:makePresentation?.(clips),profile:{...profile},last:buffer(),out:{pose:buffer()},age:i*11,fall:0
+    })
+  // A fresh arrival has no blade trail. Preserve everybody else's live action.
+  function replace(actors,i){
+    poses.delete(slots[i].body)
+    slots[i]=slot(actors[i],i)
+    sample(actors,false,true,i)
+  }
   function reset(actors,camp){
     duel=createDuel(clips,parents,null,false,feedback.tracks)
     poses.clear()
-    slots=actors.map((a,i)=>({
-      body:{id:a.id,slot:i,team:a.side<0?1:0,gripMode:'both',yaw:Math.PI-a.dir,x:a.x,z:-a.y},
-      present:makePresentation?.(clips),profile:{...profile},last:buffer(),out:{pose:buffer()},age:i*11,fall:0
-    }))
+    slots=actors.map(slot)
     sample(actors,camp,true)
   }
-  function sample(actors,camp=false,initial=false){
+  function sample(actors,camp=false,initial=false,only=-1){
     for(const [i,a] of actors.entries()){
+      if(only>=0&&only!==i)continue
       const s=slots[i],b=s.body
       if(b.duelPose)s.last.set(s.display?.pose??b.duelPose)
       s.px=b.x;s.py=-b.z;s.prev=b.yaw
@@ -149,5 +157,5 @@ export function fieldCombat(clips,parents,line=()=>true,makePresentation){
   function visible(a,b){
     return line({x:a.x,z:-a.y},{x:b.x,z:-b.y})
   }
-  return {reset,sample,contacts,read,visible,feedback,hold}
+  return {reset,replace,sample,contacts,read,visible,feedback,hold}
 }

@@ -1,3 +1,5 @@
+import {formationStep} from '../../ai/army.mjs'
+import {fieldArmy} from '../../combat/field-army.mjs'
 import {createPersonal} from '../sim/chronicle/personal.mjs'
 import {dispatch} from './dispatch.mjs'
 import {fieldEquipment} from '../../combat/armory.mjs'
@@ -811,10 +813,14 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     const p=journey.column()
     return p.contact?'东丘接战':p.siteName??'随军行进'
   }
+  // A deployed campaign column supplies its own geometry and opening orders.
+  function commandRanks(state,actions){
+    return formationStep({...state,mode:1,companies:true},actions)
+  }
   function engage(){
     const d=s.council.dispatch
     if(!s.trip?.order||d.stage!=='personal'||!journey.column().contact)return null
-    const session=createPersonal(g,sc,g.control)
+    const session=createPersonal(g,sc,g.control,(...args)=>fieldArmy(...args,commandRanks))
     if(session.error){d.error=session.error;d.stage='contact';return null}
     const tick=session.game.fight
     session.game.fight=(input,combat)=>{

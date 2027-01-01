@@ -36,6 +36,35 @@ def road_data(root):
                         for key in ['surface/far','fields','main-roads']])
 
 
+def formation_assets(root):
+    # Same local pack fingerprint as the mounted map column. Only rendering
+    # data and shader literals cross the lab boundary, never its game loop.
+    base = root/'labs/front'
+    expected = json.loads((root/'labs/inputs.json').read_bytes())['front']['inputs']['assets.json']
+    raw = (base/'assets.json').read_bytes()
+    if hashlib.sha256(raw).hexdigest() != expected:
+        raise ValueError('Unexpected formation pack')
+    data = json.loads(raw)
+    allowed = ('bind','parents','army','horse','meshes','textures','normals')
+    pack = {k:data[k] for k in allowed}
+    pack['army'] = {k:v for k,v in pack['army'].items() if k in
+                    ('run','idle','ready','charge','cut','stab','pike','bow','volley','fallBack')}
+    def shader(source, name):
+        return re.search(r'const '+name+r'=`([^`]+)`', source).group(1)
+    source = (base/'actors.js').read_text('utf8')
+    surface = shader((base/'surface.js').read_text('utf8'), 'surfaceModel')
+    # Rainy field lighting washes out the lab's thread-only team colours.
+    # Dye the existing metal zones with their existing army tints, retaining
+    # the sampled wear, skin, cloth, horses and both normal maps.
+    accent = 'base+=tint*.008;'
+    if surface.count(accent) != 1:
+        raise ValueError('Review field armour dye on the new material')
+    surface = surface.replace(accent, 'base=mix(base,base*tint*1.5+tint*.092,.58);')
+    pack['vertex'] = shader(source, 'vertexShader')
+    pack['fragment'] = shader(source, 'fragmentShader').replace('${surfaceModel}',surface)
+    return pack
+
+
 def build_life(root,kiyosu=False,*,preview_dir=None):
     out = preview_dir or root/'dist'
     out.mkdir(exist_ok=True)
@@ -52,7 +81,7 @@ def build_life(root,kiyosu=False,*,preview_dir=None):
         modules['kiyosu-district'] = 'export const createDistrict=null'
     engine = root/'node_modules/@astra/engine'
     exports = json.loads((engine/'package.json').read_bytes())['exports']
-    for key in ['animation','focus','geometry','motion','input','timeline','audio','cloth','wind','fx','effects']:
+    for key in ['animation','navigation','focus','geometry','motion','input','timeline','audio','cloth','wind','fx','effects']:
         modules['@astra/engine/'+key] = (engine/exports['./'+key]).read_text('utf8')
 
     _, shared, stage_assets, sheets, stage = theater_inputs(root)
@@ -104,6 +133,7 @@ def build_life(root,kiyosu=False,*,preview_dir=None):
     actors = residents(root, not kiyosu)
     actors['audio'] = character_audio(actors['clips'])
     from owari_cast import pack
+    stage_assets['formations'] = formation_assets(root)
     stage_assets['retainer'] = tokichiro(actors['bind'], articulated=True, field_pack=pack, model=selected_model('hideyoshi'))
     payload = dict(stage=stage_assets,kiyosu=kiyosu,art=art,craft=craft,ground=ground,roads=road_data(root),actors=actors)
     text = json.loads((web/'career/text.json').read_bytes())

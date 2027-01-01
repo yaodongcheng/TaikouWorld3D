@@ -70,7 +70,7 @@ export function stepFront(f,input,combat){
   f.t+=1/60
   const [p,...others]=f.actors
   if(!p.hp)f.outcome='负伤'
-  else if(!others.some(a=>a.side<0&&a.hp))f.outcome='击退'
+  else if(!others.some(a=>a.side<0&&a.hp)&&!f.army?.ranks.some(a=>a.team===1&&!a.detail&&a.hp))f.outcome='击退'
   else if(input.leave||f.t>=f.limit)f.outcome='收队'
 }
 export function settle(ctx,f){

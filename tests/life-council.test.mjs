@@ -471,7 +471,49 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   assert.ok(session)
   assert.equal(session.front.actors[0].id,'hideyoshi')
   assert.ok(!session.front.roster.includes('yoshimoto'))
-  const roster=session.front.roster
+  const roster=session.front.roster.slice()
+  const start=game.save()
+  const {companies}=JSON.parse(start.world)
+  for(const unit of ['oda','ima']){
+    const roll=companies[unit]
+    assert.deepEqual(roll.map(c=>c.number),[1,2,3,4,5])
+    assert.equal(new Set(roll.flatMap(c=>c.members)).size,unit==='oda'?160:210)
+    for(const c of roll)assert.ok(c.members.includes(c.leader)&&c.arm)
+  }
+  assert.equal(companies.oda[1].leader,'hideyoshi')
+  assert.equal(session.front.labels.identity,'木下藤吉郎　二备队长')
+  assert.equal(session.front.army.ranks.length,370)
+  for(const corrupt of [
+    w=>w.companies.oda.push(w.companies.oda[1]),
+    w=>w.companies.ima[0].leader='hideyoshi',
+    w=>w.field.front.army.ranks[8].pid='hideyoshi'
+  ]){
+    const w=JSON.parse(start.world)
+    corrupt(w)
+    assert.throws(()=>experience(survey,{...start,world:JSON.stringify(w)}),/编成|备队/)
+  }
+  const advance=(f,n)=>{
+    for(let i=0;i<n;i++)f.game.fight({x:0,y:0},fixtureContact)
+  }
+  advance(session,300)
+  assert.ok(session.front.army.tick>100)
+  const checkpoint=game.save()
+  const resume=experience(survey,checkpoint).engage()
+  assert.deepEqual(resume.front.army,session.front.army)
+  advance(resume,180);advance(session,180)
+  assert.deepEqual(resume.front.army,session.front.army)
+  assert.ok(session.front.army.contacts>0)
+  const returned=session.game.fight({leave:true},fixtureContact)
+  const battle=JSON.parse(game.save().world)
+  const handled=battle.skirmishes[session.skirmish.id].physical
+  assert.ok(handled.length>6)
+  assert.deepEqual(new Set(handled),new Set(returned.result.bodies))
+  assert.equal(new Set(handled).size,handled.length)
+  for(const a of session.front.army.ranks)if(a.active){
+    assert.equal(battle.people[a.pid].hp,a.hp)
+    assert.equal(!!battle.people[a.pid].wounded,!a.hp)
+  }
+  game=experience(survey,start)
   restore()
   const replay=game.engage()
   assert.deepEqual(replay.front.roster,roster)

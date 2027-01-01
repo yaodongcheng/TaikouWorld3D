@@ -1,3 +1,4 @@
+import {companyName,formedCount} from '../battle.mjs'
 import {fieldEquipment} from '../../../combat/armory.mjs'
 // Bridge from a chronicle skirmish into the already-shared six-person field
 // controller. It does not own a second combat loop: stepFront/melee from
@@ -6,7 +7,7 @@ import {fieldEquipment} from '../../../combat/armory.mjs'
 import {fighter} from '../../../combat/melee.mjs'
 import {stepFront} from '../personal.mjs'
 
-export function createPersonal(g, sc, controlId) {
+export function createPersonal(g, sc, controlId, deployArmy) {
   const state = g.state()
   const person = state.people[controlId]
   if (!person?.alive || person.wounded) return {error:'当前无法亲自出阵'}
@@ -19,6 +20,12 @@ export function createPersonal(g, sc, controlId) {
     return {error:'另一场亲战尚未结束'}
   if (controlId!==g.control || state.pause.decision) return {error:'请先接管并答复军令'}
   const saved = state.field?.skirmish === sk.id && state.field?.controlId === controlId ? state.field.front : null
+  const enemy=sk.units.find(id=>sc.units[id].side!==sc.units[unitId].side)
+  const columns=deployArmy&&state.companies?.[unitId]&&state.companies[enemy]?
+    [unitId,enemy].map((unit,team)=>({unit,team,rows:state.companies[unit],
+      formed:state.units[unit].formed,width:sk.width||24})):null
+  const squad=columns?.[0].rows.find(c=>c.members.includes(controlId))
+  const eligible=id=>state.people[id]?.alive&&!state.people[id].wounded&&!state.riders[id]&&!sk.physical?.includes(id)
   let front
   if (saved?.actors?.length === 6) {
     front = JSON.parse(JSON.stringify(saved))
@@ -26,7 +33,12 @@ export function createPersonal(g, sc, controlId) {
     const own = sc.units[unitId]
     // Keep commanders with their standards in a career vanguard. Taking the
     // first three entries would put both daimyo within sword reach every time.
-    const rankers=u=>u.members.filter(id=>state.mode!=='career'||sc.people[id].role==='ashigaru')
+    const rankers=u=>{
+      const rows=columns?.find(c=>c.unit===u.id)?.rows
+      if(rows)return rows.filter(c=>c.arm==='spear').sort((a,b)=>Number(b===squad)-Number(a===squad))
+        .flatMap(c=>c.members.filter(id=>id!==c.leader&&eligible(id)&&sc.people[id].role==='ashigaru'))
+      return u.members.filter(id=>state.mode!=='career'||sc.people[id].role==='ashigaru')
+    }
     const allyPool = rankers(own).filter(id => id !== controlId && state.people[id]?.alive && !state.people[id].wounded && !state.riders[id]).slice(0, 2)
     const enemyUnits = sk.units.filter(id => sc.units[id].side !== own.side)
     const enemies = enemyUnits
@@ -57,7 +69,7 @@ export function createPersonal(g, sc, controlId) {
         : {title:sc.sites[sk.site]?.name || '东丘前线', blurb:'此刻收队，双方伤员仍计入军阵。',
           objective:(sc.sites[sk.site]?.name || '东丘') + '　本队接战'}
     if(state.mode==='career'){
-      labels.objective='二备　击退前锋'
+      labels.objective='本队　击退前锋'
     }
     labels.speaker = controlId === 'nobunaga' ? '近侍' : '同伴'
     labels.address = controlId === 'nobunaga' ? '殿下，' : ''
@@ -72,10 +84,22 @@ export function createPersonal(g, sc, controlId) {
     labels.company=true
     labels.rescue='同伴将你救下，本队仍在交战。'
   }
+  let army
+  if(columns&&squad){
+    const name=companyName(squad.number)
+    labels.identity=sc.people[controlId].name+'　'+name+(squad.leader===controlId?'队长':'')
+    labels.objective=name+'　击退前锋'
+    const ranks=columns.flatMap(c=>c.rows.flatMap(r=>r.members)).filter(eligible)
+    if(!front.army)front.limit=Math.max(1,Math.min(115,sk.next-front.start))
+    army=deployArmy(front,columns,Object.fromEntries(ranks.map(id=>[id,state.people[id]])),formedCount)
+  }
   const idle = actor => !!actor && actor.hp > 0 && !actor.cut && !actor.wind && !actor.swing &&
     !actor.hit && !actor.roll && !actor.broken && !actor.block
   g.lockField(sk.id)
-  const sync = () => g.syncField({skirmish:sk.id, controlId, front:JSON.parse(JSON.stringify(front))})
+  const sync = () => {
+    const {army,...near}=front
+    g.syncField({skirmish:sk.id,controlId,front:JSON.parse(JSON.stringify(near))},army)
+  }
   front.drivers ||= [controlId]
   const available = i => idle(front.actors[i]) && !sk.participated?.includes(front.actors[i].id) && !sk.personal?.[front.actors[i].id]
   front.canSwitch = () => state.mode==='free' && !front.stop && !front.deferred &&
@@ -104,29 +128,34 @@ export function createPersonal(g, sc, controlId) {
     play() {},
     fight(input, combat) {
       if (front.outcome) return {actors:front.actors, result:front.result}
+      const tick=front.combatTick
       stepFront(front, input, combat)
+      if(army&&tick!==front.combatTick)army.step(combat)
       if (Math.floor(front.t + 1e-8) > g.time - front.start) {
         if (g.fieldAdvance) g.fieldAdvance(1)
         else g.advance(1, {inspect:true})
         if (g.paused && !front.outcome) front.outcome='军情有变'
       }
       if (front.outcome) {
-        const woundedIds = front.actors.filter(a => !a.hp).map(a => a.id)
+        army?.copyNear()
+        const deployed=front.army?.ranks.filter(a=>a.active&&!a.detail)??[]
+        const woundedIds = [...front.actors.filter(a=>!a.hp).map(a=>a.id),...deployed.filter(a=>!a.hp).map(a=>a.pid)]
         const fallenIds = front.actors.slice(3).filter(a => !a.hp && a.leader).map(a => a.id)
         const losses = {}
         for (const id of woundedIds) {
           const side = sc.people[id].side
           losses[side] = (losses[side] || 0) + 1
         }
-        const lossText = Object.entries(losses).map(([side, n]) => sideText(side) + '负伤 ' + n + ' 人').join('，') ||
+        const lossText = army?'本队及友军负伤 '+(losses[sc.people[controlId].side]||0)+' 人。':Object.entries(losses).map(([side, n]) => sideText(side) + '负伤 ' + n + ' 人').join('，') ||
           '此战无人倒下。'
         front.result = {
           outcome:front.outcome, at:g.time, start:front.start, losses,
           hits:front.hits || 0, parries:front.parries || 0, deflects:front.deflects || 0,
           alliedBlocks:front.alliedBlocks || 0, enemyBlocks:front.enemyBlocks || 0,
-          bodies:front.roster.slice(), title:labels.title, lossText,
+          bodies:[...front.roster,...deployed.map(a=>a.pid)], title:labels.title, lossText,
         }
         front.result.fallen = fallenIds
+        sync()
         g.commitPersonal(sk.id, front.actors, front.result, front.drivers)
       } else {
         sync()

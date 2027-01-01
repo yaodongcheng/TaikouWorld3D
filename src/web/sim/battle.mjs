@@ -169,3 +169,38 @@ export function exchange(ctx,b){
     b.next=w.now+480
   }
 }
+
+// A marching unit owns its complete roll. A field company indexes those same
+// people, including its captain. Never derive a number from the surviving ranks.
+export const companyName=n=>['','一','二','三','四','五'][n]+'备'
+export function sealCompanies(sc,plans,saved){
+  const rolls={}
+  for(const [unit,commands] of Object.entries(plans)){
+    const roster=sc.units[unit].members
+    if(!commands.length||commands.length>5)throw Error('一方最多五备')
+    const free=new Set(roster)
+    const rows=commands.map(([arm,leader],i)=>{
+      if(!['spear','bow','horse','gun'].includes(arm))throw Error('无效备队兵种')
+      if(leader&&!free.delete(leader))throw Error('备队长重复或不在本队')
+      return {number:i+1,arm,leader,members:leader?[leader]:[]}
+    })
+    for(const row of rows)if(!row.leader){
+      const id=roster.find(id=>free.has(id)&&sc.people[id].arm===row.arm&&sc.people[id].role==='ashigaru')
+      if(!id)throw Error('缺少备队长')
+      free.delete(id);row.leader=id;row.members.push(id)
+    }
+    for(const id of free){
+      const lines=rows.filter(r=>r.arm===sc.people[id].arm)
+      if(!lines.length)throw Error('此兵种未编入备队')
+      lines.reduce((a,b)=>a.members.length<=b.members.length?a:b).members.push(id)
+    }
+    rolls[unit]=rows
+  }
+  if(saved!==undefined&&JSON.stringify(saved)!==JSON.stringify(rolls))throw Error('出阵编成与名册冲突')
+  return rolls
+}
+
+// Deployment is limited by time since formation, not time since the camera arrived.
+export function formedCount(unit,at){
+  return unit.formed==null?Infinity:16+12*Math.floor(Math.max(0,at-unit.formed)/60)
+}

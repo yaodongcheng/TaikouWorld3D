@@ -5,7 +5,7 @@ import {fieldEquipment} from '../../../combat/armory.mjs'
 import {position, route} from '../geography.mjs'
 import {createSweep} from '@astra/engine/geometry'
 import {scanContacts,advanceWorld, priorReceipt, transferControl} from '../world.mjs'
-import {commitWounds,deployRanks} from '../battle.mjs'
+import {commitWounds,deployRanks,sealCompanies,formedCount,companyName} from '../battle.mjs'
 import {bodyState} from '../personal.mjs'
 import {withinReach} from '../signals.mjs'
 import {mobilize, validateCorps, staffActions, staffOrder, staffView} from '../corps.mjs'
@@ -322,7 +322,7 @@ function endSkirmish(sc, w, emitted, sk, winner, broken, map = null) {
 function rankRoster(sc,w,sk,id,at) {
   if ((sk.entry[id]??sk.started)>at) return []
   const unit=w.units[id], excluded=new Set(sk.physical || [])
-  const arrived=unit.formed==null?Infinity:16+12*Math.floor(Math.max(0,at-unit.formed)/60)
+  const arrived=formedCount(unit,at)
   return unitMembers(sc,w,id).slice(0,arrived).filter(pid=>!excluded.has(pid))
 }
 
@@ -646,7 +646,7 @@ function dispatchPoint(sc,w,from,to,kind,orderId) {
 }
 
 function freeRunners(sc,w,unit) {
-  const busy = new Set(w.field?.front.roster || [])
+  const busy = new Set(w.field?.front.army?.ranks.map(a=>a.pid) ?? w.field?.front.roster ?? [])
   return unitMembers(sc,w,unit).filter(id=>id!==w.control && id!==leaderOf(sc,w,unit) &&
     !busy.has(id) && sc.people[id].role==='ashigaru')
 }
@@ -1065,6 +1065,31 @@ function request(sc, map, w, input) {
   return clone(w.receipts[input.id])
 }
 
+function validateArmy(sc,w,sk,front){
+  const {ranks,shots,tick}=front.army
+  const own=w.people[w.control].unit
+  const units=[own,sk.units.find(id=>sc.units[id].side!==sc.units[own].side)]
+  const index=new Map()
+  units.forEach((u,team)=>{
+    for(const c of w.companies[u])for(const pid of c.members){
+      if(w.people[pid].alive&&!w.people[pid].wounded&&!w.riders[pid]&&!sk.physical?.includes(pid))
+        index.set(pid,{team,u,c})
+    }
+  })
+  const near=new Map(front.actors.map(a=>[a.id,a]))
+  if(!Number.isSafeInteger(tick)||tick<0||ranks.length!==index.size||shots.some(s=>!ranks[s.source]||!ranks[s.target]))throw Error('军阵存档损坏')
+  for(const [i,a] of ranks.entries()){
+    const spec=index.get(a.pid)
+    if(!spec||a.id!==i||a.unit!==spec.u||a.team!==spec.team||a.number!==spec.c.number||
+        a.role!==({spear:1,bow:2,horse:3,gun:4})[spec.c.arm]||a.captain!==(spec.c.leader===a.pid)||
+        !Number.isInteger(a.hp)||a.hp<0||a.hp>w.people[a.pid].max||![a.x,a.z,a.frame,a.yaw].every(Number.isFinite)||
+        typeof a.active!=='boolean'||!a.active&&a.hp!==w.people[a.pid].hp||
+        a.detail!==near.has(a.pid)||a.detail&&(!a.active||near.get(a.pid).hp!==a.hp||near.get(a.pid).side!==(a.team?-1:1)))
+      throw Error('备队成员或亲战记录冲突')
+    index.delete(a.pid)
+  }
+}
+
 export function chronicle(sc, map, options = {}, saved = null) {
   if (!sc?.id || !sc.version || !map?.grid) throw Error('缺少剧本或地图')
   const w = saved === null ? initial(sc, map, options) : (typeof saved === 'string' ? JSON.parse(saved) : clone(saved))
@@ -1097,6 +1122,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
     if(!sc.operation||w.mode!=='career')return
     const op=sc.operation
     const start=w.operationStart??=w.now
+    if(sc.companyPlans)w.companies=sealCompanies(sc,sc.companyPlans,w.companies)
     const goals=Object.fromEntries(Object.entries(op.objectives).map(([id,o])=>
       [id,{...o,after:start+(o.after??0)}]))
     sc={...sc,...op,operation:null,objectives:goals,
@@ -1130,6 +1156,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
     }
     fieldLock = w.skirmishes[w.field.skirmish]?.status === 'active' ? w.field.skirmish : null
     if (!fieldLock) w.field = null
+    else if(front.army)validateArmy(sc,w,w.skirmishes[fieldLock],front)
   }
 
   function view(observer = w.control) {
@@ -1358,7 +1385,8 @@ export function chronicle(sc, map, options = {}, saved = null) {
     if(!order||!u||w.mode!=='career')return null
     const point=unitPoint(sc,w,unit)
     const next=u.path?position(u.path,Math.min(u.path.end,w.now+1)):point
-    return {x:point.x,y:point.y,heading:Math.atan2(next.y-point.y,next.x-point.x),
+    const squad=w.companies?.[unit]?.find(c=>c.members.includes(w.control))
+    return {company:squad?companyName(squad.number):null,x:point.x,y:point.y,heading:Math.atan2(next.y-point.y,next.x-point.x),
       unit,issuedAt:order.issuedAt,arrival:order.arrival,now:w.now,site:u.at,
       target:order.to,siteName:sc.sites[u.at]?.name,goalName:sc.sites[order.to]?.name,contact:u.skirmish,
       weather:weatherAt(sc,w.now)?.kind,count:unitMembers(sc,w,unit).length,
@@ -1427,9 +1455,12 @@ export function chronicle(sc, map, options = {}, saved = null) {
     }
   }
 
-  function syncField(snapshot) {
+  function syncField(snapshot,army) {
     if (!snapshot || snapshot.skirmish !== fieldLock || snapshot.controlId!==w.control || snapshot.front.actors[0].id!==w.control) throw Error('现场状态不属于当前接战')
     w.field = clone(snapshot)
+    // The live army is owned by this locked field. save() and state() still
+    // detach it, without serializing all reserves sixty times a second.
+    if(army)w.field.front.army=army
     return true
   }
 
@@ -1452,6 +1483,23 @@ export function chronicle(sc, map, options = {}, saved = null) {
         actors.some(a=>!members.has(a.id) || !w.people[a.id]?.alive || w.people[a.id].wounded ||
           !sk.units.includes(w.people[a.id].unit))) throw Error('现场名册冲突')
     const states=actors.map(bodyState)
+    const ranks=w.field.front.army?.ranks
+    if(ranks){
+      validateArmy(sc,w,sk,w.field.front)
+      actors=actors.slice()
+      for(const a of ranks)if(a.active&&!a.detail){
+        members.add(a.pid)
+        // Rank combat owns health, never swaps anyone's personal weapon.
+        // Only a former detailed fighter carries medicine and stamina out.
+        actors.push({id:a.pid,hp:a.hp})
+        const state={hp:a.hp}
+        if(a.body){
+          const body=bodyState({...w.people[a.pid],...a.body,hp:a.hp})
+          Object.assign(state,{stance:body.stance,medicine:body.medicine,stamina:body.stamina})
+        }
+        states.push(state)
+      }
+    }
     const woundedIds=actors.filter(a=>!a.hp).map(a=>a.id)
     const fallenIds=result.fallen
     commitWounds(w,sk,woundedIds,sc.units)

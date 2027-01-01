@@ -308,7 +308,7 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
       lines=[[chief,'过了中岛砦，直取义元本阵！不许为争首级掉队！'],
         [hero.name,'（宁宁还等着我回去呢……得活着挣下这份功劳！）']]
     }else if(d.stage==='contact'){
-      lines=[['足轻','木下大人，今川的前锋就在前面！二备跟上，护住队旗！']]
+      lines=[['足轻','木下大人，今川的前锋就在前面！'+(point.company||'本队')+'跟上，护住队旗！']]
     }else return null
     const [speaker,words]=lines[d.read??0]
     return {speaker,words,index:d.read??0,total:lines.length,stage:d.stage}

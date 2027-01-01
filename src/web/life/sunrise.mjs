@@ -54,6 +54,10 @@ export function sunrise(map,script={}){
       audience:p.side==='oda'&&!['lord','courier'].includes(role),
       facts:[],relations:{},money:role==='retainer'?20:null}
   }
+  // Scenario assignments. Retain the existing arms and people, not the
+  // illustrative quantities or equipment from the muster paper.
+  const line=(chief,second)=>[['spear',chief],['spear',second],['bow'],['horse'],['gun']]
+  sc.companyPlans={oda:line(sc.units.oda.leader,cast.retainer[0]),ima:line(sc.units.ima.leader)}
   const lines=openingLines.map(([role,text,tag,frame])=>[role,script[frame]??text,tag,frame])
   return {sc,local,lines,script}
 }

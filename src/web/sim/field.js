@@ -6,11 +6,12 @@ const campBarriers=[],battleBarriers=[]
 function barrierTest(objects){
   return (x,z,r)=>objects.some(([cx,cz,w,h])=>Math.abs(x-cx)<w+r&&Math.abs(z-cz)<h+r)
 }
+const openField=!!assets.formations
 const terrainGeneration=()=>{
   origin()
   box(0,-.16,0,94,.25,100,0xa7a26b,'moss')
-  box(0,-.085,0,13,.17,67,0xc7ae8a,'soil')
-  for(const s of [-1,1]){
+  box(0,-.085,0,openField?58:13,.17,67,0xc7ae8a,'soil')
+  if(!openField)for(const s of [-1,1]){
     for(let i=0;i<48;i++){
       const z=i-19,x=s*range(7,8.6)
       box(x,-.16,z,range(1,3),.38,1.7,0xab995d,'moss',0,range(0,.3))
@@ -25,14 +26,15 @@ const terrainGeneration=()=>{
       origin(x,z);ball(0,0,0,range(8,17),range(4,16),range(8,17),0x89915a,'moss')
     }
   }
-  for(let j=0;j<30;j++)tree(range(-26,26),range(-40,-23),range(7,18))
-  for(let j=0;j<32;j++){
+  if(openField)for(const side of [-1,1])for(let j=0;j<45;j++)tree(side*range(28,37),range(-37,37),range(8,15))
+  for(let j=0;j<30;j++)tree(range(-26,26),range(-40,openField?-30:-23),range(7,18))
+  if(!openField)for(let j=0;j<32;j++){
     const x=range(-30,30)
     tree(x,range(19,30),range(6,15))
     origin(x,range(29,42))
     ball(0,-2,0,range(13,25),range(9,21),18,0x6b834f,'moss')
   }
-  for(const s of [-1,1])for(let j=0;j<11;j++)tree(s*range(7,9),range(5,19),range(6,11))
+  if(!openField)for(const s of [-1,1])for(let j=0;j<11;j++)tree(s*range(7,9),range(5,19),range(6,11))
   flush()
   const base=scene.children.length
   for(const s of [-1,1]){
@@ -56,7 +58,7 @@ const terrainGeneration=()=>{
   for(const s of [-1,1])box(0,4.35,s*.8,8.8,.27,1.98,0x394044,'flat',.42*s)
   flush()
   fort=scene.children.slice(base)
-  for(const side of [-1,1]){
+  if(!openField)for(const side of [-1,1]){
     for(let j=0;j<7;j++){
       const z=-j*5+10
       const x=side*range(6.9,8.3)
@@ -66,7 +68,7 @@ const terrainGeneration=()=>{
       ball(0,.1,0,range(2,4),range(1.7,3.5),4,0xa99074,'rock')
     }
   }
-  for(let i=0;i<12;i++)tree(range(-10,10),range(-28,-16),range(8,14))
+  if(!openField)for(let i=0;i<12;i++)tree(range(-10,10),range(-28,-16),range(8,14))
   flush()
   forest=scene.children.slice(base+fort.length)
 }
@@ -103,9 +105,10 @@ const {fig,combat}=await fieldFigures(scene,assets.field,tex,fieldSight(blocked)
 const clearance=[viewClearance(blocked),viewClearance(barrierTest(campBarriers))]
 canvas.dataset.cast=[assets.field.oda.name,assets.field.foot.name].join(',')
 delete assets.field
-return bindField({host,renderer,canvas,camera,resize,fig,combat,fort,forest,sun,scene,assets,clock,clearance})
+const ranks=openField?await formationFigures(scene,renderer,sun,assets.formations):null
+return bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,fort,forest,sun,scene,assets,clock,clearance})
 }
 import {createFixedClock} from '@astra/engine/simulation'
-import {fieldFigures} from '@owari/actors'
+import {fieldFigures,formationFigures} from '@owari/actors'
 import {bindField} from '@owari/interaction'
 import {fieldSight,viewClearance} from '@combat/spatial'

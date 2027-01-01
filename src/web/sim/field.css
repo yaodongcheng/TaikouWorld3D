@@ -20,3 +20,5 @@
 #ow-theater .answers button{padding:.55em 1em;background:var(--wa-memo);color:#2d2118;letter-spacing:.08em}
 #ow-theater .answers button:is(:hover,:focus){outline:0;background:var(--wa-turner);color:#fff2d3}
 @media(max-height:480px){#ow-theater .court{font-size:13px}}
+
+#ow-theater .captain{position:absolute;left:0;top:0;background:var(--wa-sumi);padding:.28em 2.4em .35em 1.35em;color:#ffebbb;filter:var(--lift)}

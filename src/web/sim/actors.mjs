@@ -1,7 +1,9 @@
 import * as T from 'three'
 import {battlePresentation} from '@combat/character-pose'
 import {fieldCombat} from '@combat/pose'
-import {weapon,siegeWeapon} from '@combat/weapon-mesh'
+import {animationLOD,deformationThresholds,samplePoseRows} from '@astra/engine/animation'
+import {bindInfantry,bakeInfantry,makeAtlas,poseTexture,characterBatch,infantryLoadouts} from '@shared/character-render'
+import {weapon,siegeWeapon,armyWeapon} from '@combat/weapon-mesh'
 
 import {characterWardrobe,skinnedCharacter,decodeSheet as decode} from '@shared/character-render'
 function attribute(geometry,data,name,size,start){
@@ -223,4 +225,109 @@ export async function fieldFigures(scene,pack,tex,line){
     }
   })
   return {fig,combat}
+}
+
+// Ranks share the same 68-joint writer, infantry atlas and instancing path
+// as the field lab. Their simulation never reads the camera or mesh tier.
+export async function formationFigures(scene,renderer,sun,pack){
+  const sheet=list=>makeAtlas(T,renderer,list,5120,()=>'png')
+  const [fabric,relief]=await Promise.all([sheet(pack.textures),sheet(pack.normals)])
+  const clips=pack.army
+  let rows=0
+  for(const c of Object.values(clips)){c.first=rows;rows+=c.n;c.data=decode(c.data)}
+  const mounted=rows
+  rows+=pack.horse.height.length
+  const palette=new Float32Array(58*16*rows)
+  palette.set(decode(pack.horse.palette),mounted*58*16)
+  bakeInfantry(bindInfantry(pack,T.Matrix4).poseWriter,palette,clips)
+  const uniforms={frames:{value:poseTexture(T,palette,rows)},fabric:{value:fabric},relief:{value:relief},
+    lightMatrix:{value:new T.Matrix4()},shadeMap:{value:null},mist:{value:scene.fog.color},
+    ink:{value:0},keyDirection:{value:sun.position.clone().normalize()},fieldMode:{value:0},haze:{value:.023}}
+  const batches=[]
+  function batch(geometry){
+    const b=characterBatch(T,scene,geometry,false,true,uniforms,pack.vertex,pack.fragment,()=>sun)
+    b.g.instanceCount=0
+    batches.push(b)
+    return b
+  }
+  const modelBatch=m=>batch([decode(m.data),decode(m.indices,Uint16Array)])
+  const levels=[pack.meshes[0],...pack.meshes.slice(2)].map(m=>[modelBatch(m)])
+  const clothes=infantryLoadouts({line:levels},{yari:[batch(armyWeapon(1))],
+    bow:[batch(armyWeapon(2))],gun:[batch(armyWeapon(4))]}).line
+  const horses=modelBatch(pack.horse),limits=deformationThresholds(pack.meshes.slice(2).map(m=>m.error),2.45)
+  const lod=new Map(),sample={},point=new T.Vector3(),obj=new T.Object3D()
+  function instances(geometry,material,n){
+    const mesh=new T.InstancedMesh(geometry,material,n)
+    mesh.count=0;mesh.frustumCulled=false;scene.add(mesh)
+    return mesh
+  }
+  const shaft=new T.MeshLambertMaterial({color:0x54391e})
+  const bolts=instances(new T.BoxGeometry(.025,.025,.82),shaft,1000)
+  const flags=instances(new T.BoxGeometry(.58,1.17,.02),new T.MeshLambertMaterial(),16)
+  const poles=instances(new T.CylinderGeometry(.023,.023,3.3,6),shaft,16)
+  const shadows=instances(new T.CircleGeometry(.55,10).rotateX(-Math.PI/2),new T.MeshBasicMaterial({
+    color:0x231708,transparent:true,opacity:.32,depthWrite:false}),1000)
+  function put(mesh,x,y,z,yaw,pitch=0,scale=1){
+    obj.scale.setScalar(scale)
+    obj.position.set(x,y,z);obj.rotation.set(pitch,yaw,0,'YXZ');obj.updateMatrix()
+    mesh.setMatrixAt(mesh.count++,obj.matrix)
+  }
+  return (army,camera)=>{
+    for(const b of batches)b.g.instanceCount=0
+    for(const mesh of [flags,poles,bolts,shadows])mesh.count=0
+    if(!army)return
+    const focal=innerHeight/(2*Math.tan(camera.fov*Math.PI/360))
+    let full=0
+    const commander=army.ranks.find(a=>a.detail&&a.team===0&&a.captain)
+    const bearer=commander&&army.ranks.find(a=>a.team===0&&a.standard&&a.hp)
+    // The blue standard stays with its actual bearer. Short back pennants
+    // identify the other files even when the main standard leaves the view.
+    const pennants=commander?army.ranks.filter(a=>a.team===0&&a.hp&&a.active&&
+      a.number===commander.number&&a!==bearer&&a!==commander).slice(0,3):[]
+    for(const a of army.ranks){
+      if(pennants.includes(a)&&point.set(a.x,1,a.z).distanceToSquared(camera.position)>10){
+        const x=a.x-.24*Math.sin(a.yaw),z=a.z-.24*Math.cos(a.yaw)
+        flags.setColorAt(flags.count,new T.Color(0x28649f))
+        put(flags,x+.15*Math.cos(a.yaw),2.12,z-.15*Math.sin(a.yaw),a.yaw,0,.5)
+        put(poles,x,1.68,z,a.yaw,0,.5)
+      }
+      if(a.detail)continue
+      point.set(a.x,1,a.z).applyMatrix4(camera.matrixWorldInverse)
+      const depth=-point.z
+      if(depth<.3||Math.abs(point.x)>depth*camera.aspect*.62+2||Math.abs(point.y)>depth*.62+2)continue
+      if(depth<4.4&&Math.abs(point.x)<1.1&&Math.abs(point.y)<1.65)continue
+      let level=animationLOD(focal*.67/depth,limits,lod.get(a.pid),.058)
+      if(!level&&full++>=10)level=1
+      lod.set(a.pid,level)
+      const riding=a.role===3
+      let y=0
+      if(riding){
+        const running=a.clip==='pike'
+        const walk=a.hp?(running?24:0):38
+        const pose=samplePoseRows(sample,{first:walk,n:a.hp?(running?14:24):58},a.frame*.5,{loop:!!a.hp})
+        horses.push(a,0,mounted+pose.row,mounted+pose.next,pose.weight)
+        y=(pack.horse.height[pose.row]-.5)*(a.hp?1:Math.max(0,1-a.frame/51))
+      }
+      const clip=clips[a.clip]
+      const {row,next,weight}=samplePoseRows(sample,clip,a.frame,{loop:!!a.hp&&a.aim==null,
+        stride:level===levels.length-1?4:1,interpolate:level<2})
+      const weapon=!a.hp?'empty':a.role===4?'gun':a.role===2?'bow':'yari'
+      const pieces=clothes[weapon][level]
+      for(const b of pieces)b.push(a,y,row,next,weight,b===pieces[0]&&riding&&!!a.hp)
+      put(shadows,a.x,.024,a.z,a.yaw)
+      if((a.standard||a.captain&&!a.detail)&&a.hp){
+        const x=a.x-.27*Math.sin(a.yaw),z=a.z-.27*Math.cos(a.yaw)
+        put(poles,x,y+1.95,z,a.yaw)
+        flags.setColorAt(flags.count,new T.Color(a.team?0xb01f18:a.standard?0x1d68aa:0x15466c))
+        put(flags,x+.29*Math.cos(a.yaw),y+3,z-.29*Math.sin(a.yaw),a.yaw)
+      }
+    }
+    for(const s of army.shots){
+      const d=s.age/s.life,x=s.tx-s.x,z=s.tz-s.z,h=s.life/12
+      put(bolts,s.x+x*d,1.35+d*(1-d)*h,s.z+z*d,Math.atan2(x,z),-Math.atan2(h*(1-2*d),Math.hypot(x,z)))
+    }
+    for(const b of batches)b.body.needsUpdate=b.motion.needsUpdate=true
+    for(const mesh of [flags,poles,bolts,shadows])mesh.instanceMatrix.needsUpdate=true
+    if(flags.instanceColor)flags.instanceColor.needsUpdate=true
+  }
 }

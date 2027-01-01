@@ -19,7 +19,7 @@ export function chooseThreat(roster,champion,current,allowed,enemyAlive,{free,lo
  return challenger
 }
 
-export function formationStep({mode,roster,champion,challenger,tick,time,gateHP,gateTarget,lanes,routes,battleStats},
+export function formationStep({mode,roster,champion,challenger,tick,time,gateHP,gateTarget,lanes,routes,battleStats,companies=false},
                               {locked,engage,march,move,commit,cartZ,bridge,rampX}){
  function wallAction(a,dt){
   const b=a.target
@@ -109,6 +109,9 @@ export function formationStep({mode,roster,champion,challenger,tick,time,gateHP,
   return false
  }
  function fieldAction(a,dt){
+  // An already deployed column has its own frontage and facing. The lab's
+  // timed opening charge and fixed firing line only apply to its own map.
+  if(companies)return false
   if(a.role===4){
    a.want='aim';a.yaw=pi
    if(time>=a.cool&&a.clip!=='volley'){
@@ -129,7 +132,8 @@ export function formationStep({mode,roster,champion,challenger,tick,time,gateHP,
  }
  function threatScore(a,b){
    if(b.team===a.team)return Infinity
-   if(a.role===4&&b.z>a.z)return Infinity
+   if(companies&&(!b.active||b.detail||a.pid===b.pid))return Infinity
+   if(!companies&&a.role===4&&b.z>a.z)return Infinity
    if(mode===2&&a.role===2&&!a.team&&gateHP&&b.z<0&&!b.onWall)return Infinity
    if(mode===2&&a.role!==2){
     if(a.onWall?(!b.onWall||b.zone!==a.zone):b.onWall||b.y>0)return Infinity
@@ -154,7 +158,9 @@ export function formationStep({mode,roster,champion,challenger,tick,time,gateHP,
   const b=a.target
   if(!b){a.want='ready';return}
   const d=dist(a,b)
-  if(d<[1.48,2.22,43,2.6][a.role]){
+  if(companies&&a.role===4&&d<39){
+   engage(a,b,'volley')
+  }else if(d<[1.48,2.22,43,2.6][a.role]){
    engage(a,b,a.role===2?'bow':a.role===0?'cut':'stab')
   }else if(a.y){a.want='ready'}
   else{

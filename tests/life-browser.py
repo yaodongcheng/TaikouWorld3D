@@ -1019,7 +1019,12 @@ try:
     assert settled['field'] is None
     fight=settled['skirmishes'][settled['units']['oda']['skirmish']]
     result=fight['personal']['hideyoshi']
-    assert result['bodies'][0]=='hideyoshi' and len(set(fight['physical']))==6
+    assert result['bodies'][0]=='hideyoshi' and set(fight['physical'])==set(result['bodies'])
+    assert len(result['bodies'])==len(set(result['bodies']))>6
+    for unit in fight['units']:
+     rows=settled['companies'][unit]
+     assert 1<=len(rows)<=5 and all(c['arm'] and c['leader'] in c['members'] for c in rows)
+    assert settled['companies']['oda'][1]['leader']=='hideyoshi'
     assert settled['people']['hideyoshi']['money']==20 and settled['people']['hideyoshi']['merit']==28
     (dst/'接战状态.json').write_text(json.dumps(settled,ensure_ascii=False,indent=1),'utf8')
     print('CONTACT OK',result,flush=True)

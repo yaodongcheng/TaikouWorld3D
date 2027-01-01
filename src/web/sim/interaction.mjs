@@ -20,7 +20,7 @@ function make(tag,parent,style,text){
   parent.append(el)
   return el
 }
-export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,forest,sun,scene,assets,clock,clearance}){
+export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,fort,forest,sun,scene,assets,clock,clearance}){
   const hud=make('div',host,'adventure career ow-live')
   const {tracks,cues}=assets.combatAudio
   const effects=createDuelEffects(scene)
@@ -81,6 +81,7 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
   const tags=fig.map(()=>{const el=make('div',hud);meters.attach(el);return el})
   const pressure=make('canvas',hud,'poise')
   const goal=make('button',hud,'ink goal')
+  const identity=make('div',hud,'ink captain')
   const person=make('button',hud,'partner')
   const panel=make('div',hud,'court')
   panel.setAttribute('role','dialog')
@@ -157,7 +158,8 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
       [['返回',resume]],resume)
   }
   function menu(index=0){
-    const progress=activeFront?.labels?.company?'已击退 '+actors.filter(a=>a.side<0&&!a.hp).length+
+    const progress=activeFront?.army?sceneLabels.identity+'　'+sceneLabels.arm+'。'+sceneLabels.objective+'。收队后归入本阵。':
+      activeFront?.labels?.company?'已击退 '+actors.filter(a=>a.side<0&&!a.hp).length+
       '/3，余 '+Math.ceil(activeFront.limit-activeFront.t)+' 秒。收队后不能再次出击。':null
     dialog(camp?'善照寺砦外':(sceneLabels.title||'东丘前线'),camp?'向队将问明军情，决定何时进军。':(progress||sceneLabels.blurb||'击退今川前锋。此刻收队，双方伤员仍计入军阵。'),[
       ['继续'],[overhead?'第三人称':'斜俯视',changeView],['查看操作',guide],
@@ -165,6 +167,11 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
   }
   function finish(r){
     const lossText=r.lossText||('织田军负伤 '+r.losses.oda+' 人，今川军负伤 '+r.losses.ima+' 人。')
+    if(activeFront?.army){
+      const note=r.outcome==='负伤'?sceneLabels.rescue:'归队后原地候命。'
+      return dialog(r.title+' · '+r.outcome,'亲战命中 '+r.hits+' 次。'+lossText+'　'+note,
+        [['返回军阵',()=>leave('return')]],null)
+    }
     if(sceneLabels.company){
       const routed=actors.filter(b=>b.side<0&&!b.hp).length
       const note=r.outcome==='负伤'?sceneLabels.rescue:'本队仍在交战。归队后原地候命。'
@@ -388,6 +395,7 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
       fig[i](b,visible[i],camp)
       label.hidden=true
       if(!b?.hp||!panel.hidden||b.side>0&&i!==partner||!i)continue
+      if(activeFront?.army&&b.side<0&&b!==target&&!b.hit)continue
       const p=new T.Vector3(visible[i].x,2.16,-visible[i].y).project(camera)
       if(Math.abs(p.x)>1||Math.abs(p.y)>1||Math.abs(p.z)>1)continue
       const node=i===partner?person:label
@@ -408,7 +416,8 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
         label.classList.toggle('winding',!!b.wind)
       }
     }
-    const objective=camp?(partner===1&&near()?'向队将问明军情':'善照寺砦　寻找队将'):
+    ranks?.(activeFront?.army,camera)
+    const objective=activeFront?.army?sceneLabels.objective:camp?(partner===1&&near()?'向队将问明军情':'善照寺砦　寻找队将'):
       (sceneLabels.objective||'东丘　击退前锋')+'　'+actors.filter(b=>b.side<0&&!b.hp).length+' / 3　'+Math.max(0,activeFront.limit-Math.floor(activeFront.t))+' 秒'
     if(goal.textContent!==objective)goal.textContent=objective
     field.vitals(a.hp,a.max,Math.ceil(a.stamina),a.medicine)
@@ -432,6 +441,8 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
   }
   return {key,run(game,front,done){
     sim=game;report=done;camp=!front;activeFront=front;sceneLabels=front?.labels||{}
+    identity.hidden=!front?.army
+    identity.textContent=sceneLabels.identity||""
     actors=front?.actors||[sim.campActor(),fighter('zen',1,0,2,4),fighter('guard',1,3,3,4)]
     effects.clear();impulse=0
     if(camp){
@@ -445,7 +456,7 @@ export function bindField({host,renderer,canvas,camera,resize,fig,combat,fort,fo
     combat.reset(actors,camp)
     for(const obj of fort)obj.visible=camp
     for(const obj of forest)obj.visible=!camp
-    scene.fog.density=camp?.023:.038
+    scene.fog.density=camp||front?.army ? .023:.038
     sun.position.set(camp?-19:14,24,10)
     rig=createViewRig({distance:4.8,pitch:.29,height:1.36,shoulder:.65,overheadDistance:13.4,obstruction:clearance[+camp]})
     rig.setMode(overhead?'overhead':'follow')
