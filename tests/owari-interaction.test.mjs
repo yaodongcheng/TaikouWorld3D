@@ -1,4 +1,5 @@
 import './combat.test.mjs'
+import {fieldHour} from '../src/web/shared/field-status.mjs'
 import {fixtureContact} from './fixture-contact.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -6,6 +7,12 @@ import {readFileSync} from 'node:fs'
 import {fighter,melee} from '../src/combat/melee.mjs'
 
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
+test('scene and campaign clocks agree across noon and midnight',()=>{
+  assert.equal(fieldHour(0,8),'辰时')
+  assert.equal(fieldHour(3*3600,8),'午时')
+  assert.equal(fieldHour(23*3600),'子时')
+  assert.equal(fieldHour(86400*81+3*3600,8),fieldHour(11*3600))
+})
 test('Owari enters the shared Kiyosu and dojo interaction path',()=>{
   const field=read('src/web/sim/field.js'),controls=read('src/web/sim/interaction.mjs')
   assert.match(field,/return bindField\(/)
@@ -14,8 +21,13 @@ test('Owari enters the shared Kiyosu and dojo interaction path',()=>{
   assert.doesNotMatch(field+controls,/live-help|live-life|live-talk|<meter|KeyJ|KeyK/)
   const adapter=read('src/web/shared/visit-field.js')
   assert.doesNotMatch(controls+adapter+read('src/web/life/main.mjs'),/stanceWheel|stancePrompt|stancePick|createStanceWheel|field\.pick\(|选段|releaseModifier/)
+  assert.doesNotMatch(controls,/goal\.onclick|className='ink goal'/)
+  for(const entry of [controls,read('src/web/life/main.mjs')]){
+    assert.match(entry,/taskStrip\(/)
+    assert.match(entry,/fieldDial\(/)
+  }
   const build=read('tools/world_preview.py')
-  for(const entry of ['dojo_field(root)','career/\'field.css\'','field_cast(root)','interaction.mjs','dojo-hud.js'])
+  for(const entry of ['dojo_field(root)','career/\'field.css\'','field_cast(root)','interaction.mjs','dojo-hud.js','field-status.mjs','field-status.css'])
     assert.ok(build.includes(entry),entry)
   assert.match(build,/checks = \['tests\/owari-interaction\.test\.mjs', 'tests\/owari-companies\.test\.mjs'\]/)
   assert.match(build,/subprocess.run\(\['node','--test',\*checks\].*check=True/)

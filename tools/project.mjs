@@ -226,6 +226,7 @@ export const owners=new Map([
     ...['searchDue','selectOpponent','viewClearance','fieldSight'].map(fn=>[fn,'combat/spatial.mjs']),
     ['dojoSound','combat/sound.mjs'],['readWindup','ai/tactics.mjs'],
     ['fieldActions','web/shared/field-actions.mjs'],
+    ...['taskStrip','fieldDial','fieldHour'].map(fn=>[fn,'web/shared/field-status.mjs']),
     ['mountField','web/shared/visit-field.js'],['quickFocus','web/career/map.js'],
     ['campaignDesk','web/sim/desk.mjs'],
     ['createArmy','labs/front/army.js'],

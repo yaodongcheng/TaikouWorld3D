@@ -3,6 +3,7 @@ import {createAudioMixer} from '@astra/engine/audio'
 import {mountField} from 'dojo-field'
 import {bowSight} from '../shared/bow-sight.mjs'
 import {shiftGesture,mouseLook} from './field-control.mjs'
+import {taskStrip,fieldDial,fieldHour} from '@shared/field-status'
 import {fieldActions} from '../shared/field-actions.mjs'
 import {firstVolume} from './book.mjs'
 import {experience} from './experience.mjs'
@@ -88,27 +89,11 @@ const hudStyle=document.createElement('style')
 hudStyle.textContent='.field :is(.ability,.fieldnav,.fieldTips,.gripHelp,#camp){display:none}.field .vitals{top:118px;left:173px}'
 gear.shadowRoot.append(hudStyle)
 // 专项 05 r15 J39 / J40. Disclosure changes only the presentation.
-let expanded=false,marker,shown,updateKeycap,deviceHint=null
+const disclosure={expanded:false}
+let marker,shown,updateKeycap,deviceHint=null
 function hint(device){
   deviceHint=device
   updateKeycap?.(device)
-}
-function taskStrip(q){
-  const panel=make('aside',field,'quest')
-  panel.ariaLabel='当前任务'
-  const toggle=make('button',panel,'')
-  make('span',toggle,'ribbon',q.kind)
-  make('b',toggle,'',q.title)
-  const detail=make('div',panel,'detail',q.detail)
-  detail.id='taskDetail'
-  toggle.setAttribute('aria-controls',detail.id)
-  function fold(){
-    toggle.setAttribute('aria-expanded',String(expanded))
-    detail.hidden=!expanded
-  }
-  toggle.onclick=()=>{expanded=!expanded;fold()}
-  fold()
-  if(q.target&&q.target!==game.player)marker=make('div',field,'bearing')
 }
 function orient(){
   if(!marker)return
@@ -129,8 +114,7 @@ function orient(){
 }
 function fieldInfo(a,p){
   const hud=make('div',field,'hud')
-  const hour=Math.floor(game.now/3600)+8
-  make('div',hud,'dial','子丑寅卯辰巳午未申酉戌亥'[Math.floor((hour+1)/2)%12]+'时')
+  fieldDial(hud)(fieldHour(game.now,8))
   make('b',hud,'',a.name)
   make('span',hud,'',a.role==='retainer'&&!a.eligible?'织田家':'织田家 · '+a.rank)
   make('small',hud,'','永禄三年　'+date()+'日')
@@ -138,7 +122,11 @@ function fieldInfo(a,p){
   meters.vitals(a.hp,a.max,a.stamina,a.medicine)
   if(game.councilView?.active)councilAgenda(field,game.councilView,make)
   if(p!=='free')return
-  if(game.guide)taskStrip(game.guide)
+  const q=game.guide
+  if(q){
+    taskStrip(field,disclosure,'taskDetail')(q)
+    if(q.target&&q.target!==game.player)marker=make('div',field,'bearing')
+  }
   if(shown){
     if(shown.target&&!marker)marker=make('div',field,'bearing')
     updateKeycap=fieldActions(field,shown,id=>send('ok',id))
@@ -225,7 +213,7 @@ async function enterBattle(){
     inField=false
     checkpoint(true)
     updateRoute()
-  })
+  },disclosure)
 }
 function updateRoute(){
   if(!travelFrame?.dataset.ready)return
@@ -251,7 +239,7 @@ function updateRoute(){
   }else if(stage==='personal'){
     enterBattle()
   }else{
-    taskStrip({kind:'军令',title:p.status,detail:p.regroup?'本队仍在交锋。这次近战已结束，不能再次出击。':
+    taskStrip(field,disclosure,'taskDetail')({kind:'军令',title:p.status,detail:p.regroup?'本队仍在交锋。这次近战已结束，不能再次出击。':
       '织田信长　'+(p.arrived?'在原地等候后令':'随本队自动行军，可移镜观察。')})
     travelFrame.focus()
   }

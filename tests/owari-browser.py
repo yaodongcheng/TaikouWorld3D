@@ -225,6 +225,19 @@ with tempfile.TemporaryDirectory(prefix='tk-offline-',ignore_cleanup_errors=True
     tap('F')
     assert ev("q('.court').hidden")
     time.sleep(.3);shot('camp')
+    assert ev("q('.captain').textContent==='织田信长　·　军团长' && q('#ow-theater .dial strong').textContent.endsWith('时')")
+    assert ev("h('.vitals section b').getBoundingClientRect().left>q('#ow-theater .dial').getBoundingClientRect().right")
+    assert ev("q('.captain').getBoundingClientRect().bottom<=h('.vitals section b').getBoundingClientRect().top")
+    def read_slip(expected):
+     x,y=ev("(()=>{const b=q('#ow-theater .quest button').getBoundingClientRect();return [b.x+b.width*.6,b.y+b.height*.5]})()")
+     for event in ('mousePressed','mouseReleased'):
+      c('Input.dispatchMouseEvent',type=event,x=x,y=y,button='left',clickCount=1)
+     until("q('#ow-theater .goal').getAttribute('aria-expanded')==='"+expected+"'")
+     assert ev("q('.court').hidden && q('#ow-theater .detail').hidden==="+('false' if expected=='true' else 'true'))
+    read_slip('true')
+    shot('camp-detail')
+    read_slip('false')
+
     assert ev("q('#ow-theater canvas').dataset.cast==='a01_1936,a10_0802'")
     tap('Tab')
     until("!!h('.sky .belt')")

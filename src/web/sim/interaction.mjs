@@ -3,6 +3,7 @@ import * as T from 'three'
 import {createViewRig} from '@astra/engine/controls'
 import {createGamepadReader} from '@astra/engine/input'
 import {createEventTrace} from '@astra/engine/simulation'
+import {taskStrip,fieldDial,fieldHour} from '@shared/field-status'
 import {fieldActions} from '@shared/field-actions'
 import {mountField} from 'dojo-field'
 import {createDojoMeters} from 'dojo-meters'
@@ -73,16 +74,19 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     window.owariTrace=()=>combat.trace.snapshot()
     window.owariAudio=()=>mixer?.stats
   }
+  const heading=make('div',hud,'field-heading')
+  const hour=fieldDial(heading)
+  const identity=make('div',heading,'captain')
   const equipment=make('div',hud,'equipment')
-  const field=mountField(equipment,{katana:true})
+  const field=mountField(equipment,{katana:true,battle:true})
   const shadow=equipment.shadowRoot
   make('style',shadow,'',assets.fieldCSS+
     '.field :is(.tile:has(b),.abilityIcon){pointer-events:auto;cursor:pointer}')
   const meters=createDojoMeters(Uint8Array.from(atob(assets.hudRGB),c=>c.charCodeAt(0)))
   const tags=fig.map(()=>{const el=make('div',hud);meters.attach(el);return el})
   const pressure=make('canvas',hud,'poise')
-  const goal=make('button',hud,'ink goal')
-  const identity=make('div',hud,'ink captain')
+  const orders=make('div',hud,'orders')
+  let updateTask
   const person=make('div',hud,'partner')
   const actions=make('div',hud)
   const panel=make('div',hud,'court')
@@ -196,7 +200,6 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     dialog((r.title||'东丘前线')+' · '+r.outcome,'命中 '+r.hits+' 次，格挡 '+r.parries+' 次（我方 '+r.alliedBlocks+'，敌方 '+r.enemyBlocks+'），其中弹反 '+r.deflects+' 次。'+lossText+' '+
       (r.outcome==='负伤'?(sceneLabels.speaker||'近侍')+'将你救下。'+(sceneLabels.rescue??'本队将在本轮撤离。'):'邻队仍在交锋。'),[['返回军阵',()=>leave('return')]],null)
   }
-  goal.onclick=()=>menu()
   function select(direction=0){
     if(camp)return
     const all=actors.filter(a=>a.side<0&&a.hp).map(a=>({id:a.id,position:pos(a)}))
@@ -227,6 +230,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   function key(e){
     if(!running||e.altKey||e.ctrlKey||e.metaKey)return
     unlock()
+    if(e.target?.closest?.('.quest')&&['Enter','Space'].includes(e.code))return
     const action=keyAction(e.code)
     if(!action)return
     e.preventDefault()
@@ -412,9 +416,19 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     }
     updateOffer()
     ranks?.(activeFront?.army,camera)
-    const objective=activeFront?.army?sceneLabels.objective:camp?(partner===1&&near()?'向队将问明军情':'善照寺砦　寻找队将'):
-      (sceneLabels.objective||'东丘　击退前锋')+'　'+actors.filter(b=>b.side<0&&!b.hp).length+' / 3　'+Math.max(0,activeFront.limit-Math.floor(activeFront.t))+' 秒'
-    if(goal.textContent!==objective)goal.textContent=objective
+    const status=sim.fieldStatus?.()
+    const title=status?.identity||sceneLabels.identity||''
+    if(identity.textContent!==title)identity.textContent=title
+    hour(fieldHour(sim.time,status?.offset))
+    if(activeFront?.army){
+      updateTask(status?.task)
+    }else if(camp){
+      updateTask({kind:'任务',title:partner===1&&near()?'向队将问明军情':'善照寺砦　寻找队将',detail:'向队将问明军情，决定何时进军。'})
+    }else{
+      const routed=actors.filter(b=>b.side<0&&!b.hp).length
+      updateTask({kind:'任务',title:sceneLabels.objective||'东丘　击退前锋',
+        detail:'已击退 '+routed+'/3　余 '+Math.max(0,activeFront.limit-Math.floor(activeFront.t))+' 秒'})
+    }
     field.vitals(a.hp,a.max,Math.ceil(a.stamina),a.medicine)
     pressure.hidden=camp||!panel.hidden
     if(!camp)meters.paint(pressure,null,1-a.stamina/100,!!a.broken)
@@ -433,10 +447,10 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     }
     requestAnimationFrame(loop)
   }
-  return {key,run(game,front,done){
+  return {key,run(game,front,done,disclosure={expanded:false}){
     sim=game;report=done;camp=!front;activeFront=front;sceneLabels=front?.labels||{}
-    identity.hidden=!front?.army
-    identity.textContent=sceneLabels.identity||""
+    orders.replaceChildren()
+    updateTask=taskStrip(orders,disclosure,'fieldTaskDetail')
     actors=front?.actors||[sim.campActor(),fighter('zen',1,0,2,4),fighter('guard',1,3,3,4)]
     effects.clear();impulse=0
     if(camp){

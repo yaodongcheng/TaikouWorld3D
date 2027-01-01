@@ -63,15 +63,8 @@ button{cursor:pointer;transition:filter .14s,transform .15s}
 .hud{position:absolute;left:0;top:0;background:linear-gradient(90deg,#0a192ae8,#0d2035da 63%,transparent);padding:1.35cqw 6cqw 1.35cqw 2.1cqw;text-shadow:0 .14cqw .15cqw black}
 .hud{padding:.98cqw 8cqw 4.4cqw 8.97cqw;font-size:1.85cqw;mask-image:linear-gradient(transparent,#000 16% 78%,transparent)}
 .hud span{font-size:1.45cqw;margin-left:1.4cqw;color:#eac78c}
-.dial{position:absolute;left:1cqw;top:2.4cqw;width:6.9cqw;aspect-ratio:1;text-align:center;padding-top:3.53cqw;border-radius:50%;border:.28cqw double #e9c88c;font-size:1.32cqw;background:radial-gradient(circle at 32% 32%,#bd4622 0 10%,transparent 11%),linear-gradient(#f6e0b8 35%,#86907a 53%,#122e39 54%)}
+.hud .dial{left:1cqw;top:2.4cqw;width:6.9cqw}
 #kit{position:absolute;inset:0;pointer-events:none}
-.quest{position:absolute;right:-.52cqw;top:-.47cqw;width:25.83cqw;color:#133b4d;background:#e6cfab var(--paper) 5% 12%/376% auto;box-shadow:inset 0 0 0 .18cqw #966e42,inset 0 0 0 .5cqw #dfc69d,inset 0 0 0 .55cqw #896848;filter:drop-shadow(-.05cqw .26cqw .31cqw #1a120c85)}
-.quest button{position:relative;display:flex;align-items:center;justify-content:space-between;width:100%;height:5.52cqw;padding:.52cqw 2.03cqw 0 5.31cqw;font-size:1.82cqw;letter-spacing:.05cqw;white-space:nowrap}
-.quest button:after{content:"";width:.77cqw;height:.77cqw;transform:rotate(45deg);border:solid #79512c;border-width:0 .17cqw .17cqw 0}
-.quest button[aria-expanded=true]:after{transform:rotate(225deg)}
-.quest .ribbon{position:absolute;top:0;left:1.3cqw;width:2.86cqw;height:5cqw;background:#16384a;color:#ffebba;clip-path:polygon(0 0,100% 0,100% 100%,50% 93%,0 100%);display:grid;place-items:center;padding-top:.47cqw;font-size:1.36cqw;font-weight:bold;letter-spacing:.21cqw;writing-mode:vertical-rl}
-.ribbon:after{content:"";position:absolute;inset:0 .21cqw;border-inline:1px solid #d8b77f9c;writing-mode:horizontal-tb}
-.quest .detail{padding:0 1.82cqw 1.3cqw 5.31cqw;margin-top:-.3cqw;color:#392c20;font-size:1.41cqw;line-height:1.38;font-weight:bold}
 .bearing{position:absolute;transform:translate(-50%,-100%);font-size:1.4cqw;font-weight:bold;color:#ffda87;text-shadow:0 .08cqw .14cqw black;padding:.22cqw 1.2cqw;background:linear-gradient(90deg,transparent,#101d28de 13% 87%,transparent)}
 .bearing.near{padding:0;width:2.19cqw;height:1.3cqw;background:#f9da95;clip-path:polygon(0 0,50% 30%,100% 0,50% 100%);transform:translate(-50%,-100%) rotate(var(--angle))}
 .bearing.near:after{display:none}

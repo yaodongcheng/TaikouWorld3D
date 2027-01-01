@@ -117,6 +117,7 @@ def theater_inputs(root):
     from career_art import travel_paper
     street, modules, materials = walking_inputs(root, lambda _: 'null')
     modules.update(dojo_field(root))
+    modules['@shared/field-status'] = (root/'src/web/shared/field-status.mjs').read_text('utf8')
     modules['@shared/field-actions'] = (root/'src/web/shared/field-actions.mjs').read_text('utf8')
     modules['dojo-meters'] = (root/'src/web/shared/dojo-hud.js').read_text('utf8')
     modules['@owari/interaction'] = (sim/'interaction.mjs').read_text('utf8')
@@ -144,6 +145,7 @@ def theater_css(root):
     career = root/'src/web/career'
     washi = (career/'washi.css').read_text('utf8')
     return (washi[washi.index('.adventure.career .court .leaf .utterance,'):washi.index('.career .court iframe.still')]
+            + (root/'src/web/shared/field-status.css').read_text('utf8')
             + (root/'src/web/shared/field-actions.css').read_text('utf8')
             + (root/'src/web/sim/field.css').read_text('utf8'))
 

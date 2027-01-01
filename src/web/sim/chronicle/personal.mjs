@@ -125,6 +125,26 @@ export function createPersonal(g, sc, controlId, deployArmy) {
   const sideText = side => sc.factions?.[side]?.name || side
   const game = {
     get time() { return g.time },
+    fieldStatus() {
+      // Only the controlled unit's command and the player's own company
+      // belong on this slip. Individual soldiers' AI phases are not orders.
+      const actor=sc.people[controlId]
+      const unit=state.people[controlId].unit
+      const led=state.units[unit]?.acting||sc.units[unit]?.leader
+      const commander=sc.people[led]
+      const row=state.companies?.[unit]?.find(c=>c.members.includes(controlId))
+      const captain=row?.leader===controlId
+      const post=row?companyName(row.number)+(captain?'队长':''):(led===controlId?'军团长':'')
+      const identity=actor.name+(post?'　·　'+post:'')
+      const offset=state.mode==='career'?8:0
+      if(!front.army||!row)return {identity,offset}
+      const command=front.army.sides?.find(s=>s.unit===unit)?.order
+      const title=command==='withdraw'?'撤回后阵':command==='hold'?'坚守阵位':'击退前锋'
+      const task=led===controlId?{kind:'目标',title,detail:labels.arm}:
+        !captain?{kind:'随队',title:'跟随'+companyName(row.number)+'队旗',detail:sc.people[row.leader]?.name||post}:
+        {kind:'军令',title,detail:commander?'军团长　'+commander.name:post}
+      return {identity,offset,task}
+    },
     pause(reason, on) { return g.pause(reason, on) },
     play() {},
     fight(input, combat) {

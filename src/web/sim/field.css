@@ -4,10 +4,8 @@
 }
 #ow-theater .equipment{position:absolute;inset:0;overflow:hidden}
 #ow-theater .ow-live button{pointer-events:auto}
-#ow-theater .goal{position:absolute;right:0;top:4vh;background:var(--wa-sumi);padding:.6em 2em .7em 2.8em;filter:var(--lift)}
 #ow-theater .partner,#ow-theater .duellist{position:absolute;transform:translate(-50%,-50%);filter:var(--lift)}
 #ow-theater .partner{background:var(--wa-turner);color:#fff0cd;padding:.35em 1.6em;pointer-events:none}
-#ow-theater .ow-live{container-type:inline-size}
 #ow-theater .ow-live canvas{position:static;width:auto;height:auto;display:block}
 #ow-theater .duellist.winding{filter:drop-shadow(0 0 6px #ff8930)}
 #ow-theater .duellist .lockDot{position:absolute;inset:125% auto auto 50%;transform:translateX(-50%)}
@@ -20,4 +18,11 @@
 #ow-theater .answers button:is(:hover,:focus){outline:0;background:var(--wa-turner);color:#fff2d3}
 @media(max-height:480px){#ow-theater .court{font-size:13px}}
 
-#ow-theater .captain{position:absolute;left:0;top:0;background:var(--wa-sumi);padding:.28em 2.4em .35em 1.35em;color:#ffebbb;filter:var(--lift)}
+/* H04 r2. Match the 1920 x 1080 equipment scale on tall and wide displays. */
+#ow-theater .ow-live{container-type:size}
+#ow-theater .field-heading{isolation:isolate;position:absolute;top:0;left:0;width:min(100cqw,177.7778cqh);height:100%;container-type:inline-size}
+#ow-theater .field-heading:before{content:"";position:absolute;inset:0 auto auto 0;width:38cqw;height:7.7cqw;background:linear-gradient(90deg,#09141fbb,#0a182393 70%,transparent);mask-image:linear-gradient(#000 55%,transparent);z-index:-1}
+#ow-theater .field-heading .dial{left:1.08cqw;top:1.56cqw;width:4.58cqw}
+#ow-theater .captain{position:absolute;left:6.1cqw;top:.64cqw;color:#ffebbb;letter-spacing:.08em;font:bold 1.48cqw/1.35 var(--kai);text-shadow:0 .14cqw .16cqw #090909,0 0 .37cqw #06090c}
+#ow-theater .orders{position:absolute;right:0;top:0;width:min(100cqw,177.7778cqh);container-type:inline-size}
+#ow-theater .quest{font-family:var(--kai)}

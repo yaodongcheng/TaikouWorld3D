@@ -426,6 +426,7 @@ export function world(map,options={},saved=null){
     return elapsed
   }
   return {advance,act,request,pause,frame,rate,reset,enterFront,fight,
+    fieldStatus(){return {identity:w.units[w.control].name+'　·　军团长'}},
     campActor(){return leader(w)},
     stow(a){
       if(field||w.play!=='field'||a.id!=='oda')throw Error('当前不在砦外')

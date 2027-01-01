@@ -482,6 +482,10 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   }
   assert.equal(companies.oda[1].leader,'hideyoshi')
   assert.equal(session.front.labels.identity,'木下藤吉郎　二备队长')
+  assert.deepEqual(session.game.fieldStatus(),{
+    identity:'木下藤吉郎　·　二备队长',offset:8,
+    task:{kind:'军令',title:'击退前锋',detail:'军团长　织田信长'}
+  })
   assert.equal(session.front.army.ranks.length,370)
   for(const corrupt of [
     w=>w.companies.oda.push(w.companies.oda[1]),

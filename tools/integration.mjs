@@ -82,7 +82,7 @@ export const gameAPIs={
   wind:[],cloth:[],focus:[],timeline:[],
   controls:['placeCharacterCamera','fieldSight','viewClearance','rig.move','rig.look','rig.step'],
   animation:['characterMotion','characterAudio','characterGrip','characterOverlay','checkCharacterClips','battlePresentation','characterPose','bindInfantry','bakeInfantry','poseTexture','decodeSheet'],
-  input:['menuButton','fieldActions','mountField','createStanceWheel','utterance']
+  input:['menuButton','taskStrip','fieldDial','fieldHour','fieldActions','mountField','createStanceWheel','utterance']
 }
 export function experience(data,files,source=read){
   const usage=new Map(),mapped=new Set()

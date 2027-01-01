@@ -6,6 +6,21 @@ export function mountField(host,options={}){
  const root=host.attachShadow({mode:'open'})
  const style=document.createElement('style'),pane=document.createElement('main')
  style.textContent=null /* RAID_STYLE */
+ // H04 revision 2 uses the same live meter elements and the same 1920-unit
+ // coordinate system as the equipment. Keep the ordinary walking skin intact.
+ if(options.battle){
+   const skin=document.createElement('style')
+   skin.textContent=`
+     main.field .vitals{left:114px;top:53px;padding:3px 16px 3px 4px;gap:0}
+     main.field .vitals:before{inset:0;transform:none;background:var(--wa-sumi),#112c3eeb;opacity:.92}
+     main.field .vitals section{height:30px;gap:14px}
+     main.field .vitals section b,main.field .vitals section+section b{width:386px;box-shadow:0 0 0 1px #bea57169}
+     main.field .vitals section b i{background-color:#ff5b39}
+     main.field .vitals section+section b i{background-color:#9ceabd}
+     main.field .vitals section em,main.field .vitals section+section em{width:106px;font:bold 22px/1 Georgia,serif}
+   `
+   root.append(skin)
+ }
  root.append(style,pane)
  const raidBridge={main:pane,sky:false,pairAvailable:true,draw:decorate}
  /* RAID_COMPONENTS */
