@@ -131,21 +131,25 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       spirit:s.spirit,order:s.order,manual:s.manual&&{...s.manual},nearby,
       positions:soldiers.map(a=>({x:a.x,z:a.z}))}
   }
-  const headquarters=columns[focus.team].post&&chiefs[focus.team]===focus
+  const headquarters=columns.some(col=>col.post)&&chiefs[focus.team]===focus
   const files=headquarters?groups.filter(g=>g.team===focus.team):[]
   const officer=g=>g.members.find(a=>a.pid===g.state.leader&&a.active&&a.hp)
+  const ambushed=g=>!!columns[g.team].post&&!g.members.includes(chiefs[g.team])
+  if(!stats.commands)for(const g of groups)if(ambushed(g))g.state.scattered=true
+  const isScattered=g=>!!g.state.scattered
   function ready(g){
     const s=g.state
-    return focus.hp&&g!==ownGroup&&officer(g)&&s.scattered===false&&!s.pending&&s.spirit>=25&&
+    return focus.hp&&g!==ownGroup&&officer(g)&&!isScattered(g)&&!s.pending&&s.spirit>=25&&
       g.side.order!=='withdraw'&&g.side.stance!=='撤退'&&g.side.morale>20&&
       (s.order!=='withdraw'||!!s.manual)
   }
   function roster(){
     if(!headquarters||!focus.hp)return null
     return files.map(g=>{
-      const s=g.state,lead=officer(g)
-      return {number:s.number,leader:s.leader,arm:s.arm,own:g===ownGroup,
-        ready:!!ready(g),pending:!!s.pending,scattered:g!==ownGroup&&s.scattered!==false,order:s.order,spirit:s.spirit,
+      const s=g.state,lead=officer(g),instruction=s.pending??s.manual
+      const goal=instruction?.kind==='move'?{x:instruction.x,z:instruction.z}:null
+      return {goal,incoming:s.pending?.kind,replaced:!!s.changes,number:s.number,leader:s.leader,arm:s.arm,own:g===ownGroup,
+        ready:!!ready(g),pending:!!s.pending,scattered:isScattered(g),order:s.order,spirit:s.spirit,
         manual:s.manual?.kind,positions:g.line.filter(a=>a.hp).map(a=>({x:a.x,z:a.z})),
         count:g.members.filter(a=>a.hp).length,x:lead?.x,z:lead?.z}
     })
@@ -229,7 +233,15 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       const lostChief=!!chief?.active&&!chief.hp
       const shock=casualtyShock(down,members.length,Number(lostChief))
       s.morale=Math.min(s.morale,Math.max(0,(col.morale??100)-shock))
-      const retreat=s.stance==='撤退'||s.morale<=20||lostChief&&s.pressure>=30
+      // A defender can yield the camp when a file actually breaks through.
+      // Seeing a distant banner or receiving a move order is insufficient.
+      if(col.post&&chief!==focus&&chief?.hp&&chief.active&&s.breakoutAt==null&&
+         sightings[col.team]&&measure(chief,sightings[col.team])<9){
+        const breach=ranks.filter(a=>a.team!==col.team&&a.hp&&a.active&&measure(chief,a)<10&&
+          (!actions.visible||actions.visible(chief,a)))
+        if(breach.length>=2)s.breakoutAt=tick
+      }
+      const retreat=s.breakoutAt!=null||s.stance==='撤退'||s.morale<=20||lostChief&&s.pressure>=30
       const hold=s.alarm||chief&&!chief.hp||s.stance==='坚守'||s.pressure>=(s.order==='hold'?25:40)
       phase(s,retreat?'withdraw':hold?'hold':s.stance==='强攻'?'assault':'advance',tick)
       stats.commands++
@@ -247,19 +259,20 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       const shock=s.changes?18:0
       s.spirit=clamp(side.morale-Math.floor(70*lost/Math.max(4,strength))-shock,0,100)
       const retreat=side.order==='withdraw'||s.spirit<25
-      if(headquarters&&g.team===focus.team&&g!==ownGroup){
+      if(ambushed(g)){
         // The ambushed files recover when their own captain gathers
         // a live rank. No scripted timer or map-wide recovery.
-        s.scattered??=true
         if(s.scattered){
           const gathered=chief?.active&&line.filter(a=>a!==chief&&measure(a,chief)<=5&&
             (!actions.visible||actions.visible(chief,a))).length>=2
           if(!gathered)delete s.rallyAt
           else if(tick-(s.rallyAt??=tick)>=60){
-            s.scattered=false
+            delete s.scattered
             delete s.rallyAt
           }
         }
+      }
+      if(headquarters&&g.team===focus.team&&g!==ownGroup){
         if(s.pending){
           const m=s.pending
           if(retreat||m.by!==s.leader||!focus.hp||!chief?.active)delete s.pending
@@ -361,6 +374,12 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       }
     }
   }
+  // The rearguard covers the same physical exit across both combat solvers.
+  function escapePoint(a,side){
+    if(a!==chiefs[a.team]||side.breakoutAt==null||army.tick-side.breakoutAt<90)return
+    const post=columns[a.team].post
+    return {x:post.x,z:post.rear-.45}
+  }
   function stations(_,ids,i,end){
     for(;i<end;i++){
       const k=ids[i],a=ranks[k],g=groups[c.group[k]],s=g.state
@@ -369,7 +388,10 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       const home=a.home,axis=c.axis[k]
       let x=axis*.6+lateral*1.35,z=sign*(1-row*1.5),speed=3.45
       const chief=chiefs[a.team],post=posts[a.team],alarm=g.side.alarm
-      if(a===chief){
+      const exit=escapePoint(a,g.side)
+      if(exit){
+        x=exit.x;z=exit.z;speed=4.1
+      }else if(a===chief){
         x=post.x;z=post.z
         if(alarm||s.order==='withdraw'){
           // Yield toward our own rear, never through the intruder.
@@ -411,7 +433,7 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
         x=assigned.x;z=assigned.z
         speed=s.order==='charge'?5:s.order==='advance'?3.6:4.1
       }
-      c.atX[k]=clamp(x,-25,25);c.atZ[k]=clamp(z,-26,26);c.speed[k]=speed
+      c.atX[k]=clamp(x,-25,25);c.atZ[k]=clamp(z,exit?-27:-26,26);c.speed[k]=speed
     }
   }
   function reach(a,order){
@@ -432,6 +454,11 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     const order=side.stance==='撤退'||side.morale<=20||side.order==='withdraw'?'withdraw':
       state.order==='form'&&side.stance==='坚守'?'hold':state.order
     const sign=direction(a.team)
+    if(a===chiefs[a.team]&&side.breakoutAt!=null){
+      const exit=escapePoint(a,side)
+      return exit?{order:'withdraw',assigned:true,reach:0,x:exit.x,y:-exit.z}:
+        {order:'hold',reach:3,x:a.x,y:-a.z}
+    }
     // A raiding file presses toward the known command post until it sees
     // a close target. Never steer by a hidden commander's live position.
     const post=columns[0].post
@@ -548,7 +575,7 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
   }
   function head(a,key,x,z,speed,dt){
     act(a,key)
-    const tx=clamp(x,-25,25),tz=clamp(z,-26,26)
+    const tx=clamp(x,-25,25),tz=clamp(z,key==='breakout'?-27:-26,26)
     if(range2(a.x-tx,a.z-tz)>.09){
       actions.move(a,tx,tz,speed,dt)
       a.want=a.role===3?'pike':a.role===1?'charge':'run'
@@ -597,6 +624,7 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     const away=range2(c.x[i]-c.atX[i],c.z[i]-c.atZ[i])
     if(a===chiefs[a.team]){
       a.mark=null
+      if(escapePoint(a,g.side))return head(a,'breakout',c.atX[i],c.atZ[i],c.speed[i],dt)
       if(away>.36)return head(a,'rally',c.atX[i],c.atZ[i],c.speed[i],dt)
       act(a,'command')
       const alarm=g.side.alarm

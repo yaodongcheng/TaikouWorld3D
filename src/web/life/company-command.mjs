@@ -204,7 +204,8 @@ function commanderOrders({hud,make,view,project,portraits,save},button){
     const card=button(list,'',pick,'corps-card')
     const face=make('i',card),name=make('b',card),intent=make('span',card),spirit=make('em',card)
     const pin=button(layer,'',pick,'unit-flag primary')
-    const entry={card,face,name,intent,spirit,pin}
+    const goal=make('i',layer,'order-goal')
+    const entry={card,face,name,intent,spirit,pin,goal}
     cards.set(r.number,entry)
     return entry
   }
@@ -218,7 +219,7 @@ function commanderOrders({hud,make,view,project,portraits,save},button){
     const occupied=[]
     let n=0
     for(const r of rows){
-      const {pin,face,name,intent,spirit,card}=cards.get(r.number)??add(r)
+      const {pin,face,name,intent,spirit,card,goal}=cards.get(r.number)??add(r)
       const active=selected===r.number
       card.hidden=r.own
       card.disabled=pin.disabled=!r.ready
@@ -238,10 +239,17 @@ function commanderOrders({hud,make,view,project,portraits,save},button){
         face.style.backgroundImage=portrait?'url('+portrait.url+')':''
         face.textContent=portrait?'':arms[r.arm]
       }
-      name.textContent=r.name+'　'+r.count+'人'
+      goal.hidden=true
+      if(r.goal&&(!selected||active)){
+        const [x,y,z]=project(r.goal.x,r.goal.z,.15)
+        goal.hidden=Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>1
+        goal.style.left=(1+x)*50+'%';goal.style.top=(1-y)*50+'%'
+        goal.classList.toggle('pending',r.pending)
+      }
+      name.textContent=r.name+(r.replaced?' · 代领':'')+'　'+r.count+'人'
       const task=r.order==='escort'?'跟随主将':r.manual==='move'?'移动':tasks[r.order]??r.order
       intent.textContent=active&&(error||(moving?'点地移动':''))||
-        (r.x==null?'队长不在阵中':r.scattered?'混乱 · 整队':task+(r.pending?' · 传令中':''))
+        (r.x==null?'队长不在阵中':r.scattered?'混乱 · 整队':task+(r.pending?' · '+verbs[r.incoming]+'传令中':''))
       spirit.style.width=Math.max(0,Math.min(100,r.spirit))+'%'
       const [x,y,z]=r.x==null?[2,2,2]:project(r.x,r.z,2.35)
       const visible=Math.max(Math.abs(x),Math.abs(y),Math.abs(z))<=1
@@ -257,7 +265,7 @@ function commanderOrders({hud,make,view,project,portraits,save},button){
       pin.style.left=left+'%';pin.style.top=top+'%'
       if(active){
         wheel.hidden=moving
-        center.textContent=error||r.label
+        center.textContent=error||(r.name===r.label?r.label:r.name+'\n'+r.label)
         wheel.style.left=(visible&&x>.15?40:78)+'%'
         wheel.style.top='49%'
       }

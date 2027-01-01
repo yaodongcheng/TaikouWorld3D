@@ -208,6 +208,10 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:12
 .corps .unit-flag.self{border-color:#ffe598}
 .corps .unit-flag:after{content:'';position:absolute;bottom:0;left:0;height:.2cqw;width:var(--morale);background:#cb5741}
 .corps .file-pins{pointer-events:none}
+.corps .order-goal{position:absolute;pointer-events:none;width:3.2cqw;height:1.95cqw;transform:translate(-50%,-50%);border:.28cqw double #ffe895;border-radius:50%;box-shadow:0 .06cqw .32cqw #261804,inset 0 0 .42cqw #af7517}
+.corps .order-goal.pending{border:.19cqw dashed #ffe895}
+.corps .corps-wheel span{white-space:pre-line;font-weight:bold}
+.corps .corps-card span{font-size:1.1cqw;line-height:1.65;letter-spacing:0}
 .corps .file-pins i{height:1.32cqw;background:#e8b23433}
 .corps .corps-wheel{z-index:2}
 .corps-wheel{position:absolute;width:31cqw;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:repeating-conic-gradient(from 30deg,#c5a776 0 .33deg,#12222aea .33deg 60deg);border:.16cqw double #d1af74;box-shadow:0 .3cqw 1.2cqw #0009,inset 0 0 0 .38cqw #1b252b,inset 0 0 0 .46cqw #ad925e;pointer-events:auto}

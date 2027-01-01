@@ -28,8 +28,9 @@ export function createPersonal(g, sc, controlId, deployArmy) {
       formed:state.units[unit].formed,width:sk.width||24})):null
   const camp=sc.sites[sk.site]?.headquarters
   const defending=!!camp&&columns?.[0].unit===camp.unit
-  const commanding=defending&&columns[0].commander===controlId
-  if(defending)columns[0].post=camp
+  const commanding=!!camp&&columns?.[0].commander===controlId
+  const post=columns?.find(c=>c.unit===camp?.unit)
+  if(post)post.post=camp
   const squad=columns?.[0].rows.find(c=>c.members.includes(controlId))
   const eligible=id=>state.people[id]?.alive&&!state.people[id].wounded&&!state.riders[id]&&!sk.physical?.includes(id)
   let front
@@ -52,9 +53,9 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     if (allyPool.length < 2 || enemies.length < 3) return {error:'身边可上前的人数不足'}
     const actors = [controlId,...allyPool,...enemies].map((id,i)=>{
       const p=state.people[id]
-      const [x,y]=commanding?[[camp.x,-camp.z],[-1.6,20],[1.6,20],[0,14],[-1,12.5],[1,12.5]][i]:[[0,-4],[-2.6,-1],[2.6,-1],[0,6],[-3,7.5],[3,7.5]][i]
+      const [x,y]=defending?[[camp.x,-camp.z],[-1.6,20],[1.6,20],[0,14],[-1,12.5],[1,12.5]][i]:[[0,-4],[-2.6,-1],[2.6,-1],[0,6],[-3,7.5],[3,7.5]][i]
       const a=fighter(id,i<3?1:-1,x,y,p.max)
-      if(commanding)a.dir=i<3?Math.PI:0
+      if(defending)a.dir=i<3?Math.PI:0
       a.equipment=fieldEquipment(p)
       for(const key of ['hp','medicine','stamina','stance']) a[key]=p[key]
       return a
@@ -88,7 +89,8 @@ export function createPersonal(g, sc, controlId, deployArmy) {
   }
   const labels = front.labels || {title:'东丘前线', blurb:'击退今川前锋。此刻收队，双方伤员仍计入军阵。', objective:'东丘　击退前锋'}
   if(state.mode==='career'){
-    labels.defending=commanding
+    labels.defending=defending
+    labels.commanding=commanding
     labels.company=true
     labels.rescue='同伴将你救下，本队仍在交战。'
   }
@@ -96,7 +98,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
   if(columns&&squad){
     const name=companyName(squad.number)
     labels.identity=sc.people[controlId].name+'　'+(commanding?'军团长':name+(squad.leader===controlId?'队长':''))
-    labels.objective=commanding?'守住本阵':name+'　击退前锋'
+    labels.objective=commanding?(defending?'守住本阵':'突入敌军本阵'):name+'　击退前锋'
     const ranks=columns.flatMap(c=>c.rows.flatMap(r=>r.members)).filter(eligible)
     if(!front.army)front.limit=Math.max(1,Math.min(115,sk.next-front.start))
     army=deployArmy(front,columns,Object.fromEntries(ranks.map(id=>[id,state.people[id]])),formedCount)
@@ -195,10 +197,15 @@ export function createPersonal(g, sc, controlId, deployArmy) {
       const command=side?.order
       const enemyLeader=front.actors.find(a=>a.side<0&&a.leader)
       const foe=enemyLeader&&knownEnemy(enemyLeader.id)?sc.people[enemyLeader.id].name:'敌将'
-      const title=command==='withdraw'?'撤回后阵':commanding?'守阵或从后帐撤离':enemyLeader?
+      const retreatHeard=front.army.calls?.some(e=>e.kind==='withdraw'&&e.team!==0&&
+        front.army.ranks[e.recipient]?.pid===controlId)
+      const title=command==='withdraw'?'撤回后阵':commanding&&defending?'守阵或从后帐撤离':
+        commanding&&retreatHeard&&!front.actors.some(a=>a.leader&&!a.hp)?'截击退敌或收队':enemyLeader?
         (enemyLeader.hp?'迎战'+foe:'可收队归阵'):
-        command==='hold'?'坚守阵位':sk.site==='pass'&&front.actors[0].y>5?'穿过阵门，突入本阵':'击退前锋'
-      const task=led===controlId?{kind:'目标',title,detail:commanding?'沿帐后通道撤出即令全军撤退。':labels.arm}:
+        commanding?(Math.hypot(front.actors[0].x-camp.x,front.actors[0].y+camp.z)<10?
+          '寻敌将，截断退路':'突入敌军本阵'):command==='hold'?'坚守阵位':sk.site==='pass'&&front.actors[0].y>5?'穿过阵门，突入本阵':'击退前锋'
+      const task=led===controlId?{kind:'目标',title,detail:defending?'沿帐后通道撤出即令全军撤退。':retreatHeard?
+        '听见敌军撤令。可追至后帐，或收队归阵。':'亲领'+companyName(row.number)+'，各备可分头进攻。'}:
         !captain?{kind:'随队',title:'跟随'+companyName(row.number)+'队旗',detail:sc.people[row.leader]?.name||post}:
         {kind:'军令',title,detail:commander?'军团长　'+commander.name:post}
       const file=side?.companies.find(c=>c.number===row.number)
@@ -224,8 +231,10 @@ export function createPersonal(g, sc, controlId, deployArmy) {
       stepFront(front, input, combat)
       if(army&&tick!==front.combatTick)army.step(combat)
       const actor=front.actors[0]
-      if(commanding&&!front.outcome&&actor.hp&&input.y>0&&-actor.y<=camp.rear&&
+      if(commanding&&defending&&!front.outcome&&actor.hp&&input.y>0&&-actor.y<=camp.rear&&
         Math.abs(actor.x-camp.x)<=camp.width/2)front.outcome='突围'
+      const escaped=!front.outcome&&army?.escape?.()
+      if(escaped)front.outcome='交锋结束'
       if (Math.floor(front.t + 1e-8) > g.time - front.start) {
         if (g.fieldAdvance) g.fieldAdvance(1)
         else g.advance(1, {inspect:true})
@@ -257,6 +266,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
           bodies:[...front.roster,...deployed.map(a=>a.pid)], title:labels.title,
           lossText:report+lossText,downed,
         }
+        if(escaped)front.result.escaped=escaped
         front.result.fallen = fallenIds
         sync()
         front.result=g.commitPersonal(sk.id, front.actors, front.result, front.drivers)

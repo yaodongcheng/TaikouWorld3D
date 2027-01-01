@@ -334,16 +334,22 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
       lines=[[chief,'过了中岛砦，直取义元本阵！不许为争首级掉队！'],
         [hero.name,'（宁宁还等着我回去呢……得活着挣下这份功劳！）']]
     }else if(d.stage==='contact'){
-      lines=s.trip.post?[['忍者','报！织田军趁雨杀入本阵了！'],['近卫','主公，诸队还在收拢！请随我等守住阵门，后帐尚有退路！']]:
+      lines=s.trip.post?.defending===false?
+        [['近侍',point.weather==='rain'?'殿下，这阵雨来得正好！过了前面的坡，就是敌军本阵。':'殿下，前队已在坡上接敌，营门就在前面！'],
+         [chief,'不要贪图首级！跟紧我的旗，直取敌人本阵！']]:
+        s.trip.post?[['忍者','报！织田军趁雨杀入本阵了！'],['近卫','主公，诸队还在收拢！请随我等守住阵门，后帐尚有退路！']]:
         [['足轻','木下大人，今川的前锋就在前面！'+(point.company||'本队')+'跟上，护住队旗！']]
     }else if(d.stage==='frontNews'){
       lines=[['传令兵',d.frontNews.ours?'报！咱们的前队已转入守势！大伙儿还在撑着！':
         '报！敌军正收拢阵脚，转入守势。前头还在厮杀！']]
     }else if(d.stage==='reportBattle'){
       const r=d.after
-      lines=s.trip.post?[['传令兵',r.won?'主公，敌军退了！各备正收拢人马。':
+      lines=s.trip.post?.defending===false?[['传令兵',r.won?'殿下，敌军已退！各备正在清点人马。':
+        r.draw?'殿下，两军都已撤离。':'殿下，前队败了！请随近侍退回清洲！']]:
+        s.trip.post?[['传令兵',r.won?'主公，敌军退了！各备正收拢人马。':
         r.draw?'两军都撤了，先收拢散兵！':'主公，各备已退！请随近卫撤离！']]:[['传令兵',r.won?'敌军退了！主公有令，收拢各备，带上伤员回清洲！':
         r.draw?'两边都撤了！收拢人马，回清洲！':'阵脚散了！各备收拢人马，护送伤兵撤回清洲！']]
+      if(r.escapeReported&&!r.fallen.length)lines.push(['传令兵','前队有人看见敌将从后帐脱身，去向还未探明。'])
       for(const name of r.fallen)lines.push(['传令兵',name+'已在本阵战死！'])
       const file=r.company,first=d.result?.relief
       const changed=first&&first.leader!==file?.leader
@@ -352,8 +358,8 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
       if(file?.name&&file.leader!==me().id){
         captain=changed&&file.name==='同备的足轻'?'又换了人带队，':'现由'+file.name+'带队，'
       }
-      const strength=file?reason+file.label+captain+'还有'+file.fit+'人能战。':'全军尚有'+r.fit+'人能战。'
-      lines.push(['足轻',(s.trip.post?'主公，':'木下大人，')+strength+
+      const strength=s.trip.post?.defending===false?'五备合计尚有'+r.fit+'人能战。':file?reason+file.label+captain+'还有'+file.fit+'人能战。':'全军尚有'+r.fit+'人能战。'
+      lines.push(['足轻',(s.trip.post?.defending===false?'殿下，':s.trip.post?'主公，':'木下大人，')+strength+
         (r.wounded?(s.trip.post?'近卫已替您裹好伤了。':'您的伤已裹好了，回程可别再逞强。'):r.credit&&!s.trip.post?'您随军得胜，记武士功勋一点。':'')])
     }else return null
     const [speaker,words]=lines[d.read??0]
@@ -367,6 +373,29 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
       d.report=info.report?.state==='under_attack'?info.report:null
       d.stage='news'
     }
+  }
+  function disband(){
+    const body=g.disbandAtHome(d.battle)
+    if(!body)return false
+    s.trip=null
+    Object.assign(hero,body,spots.gate,{moving:false,heading:0})
+    control?.reset()
+    if(d.previousClothes)hero.equipment.clothes=d.previousClothes
+    for(const role of ['lord','friend','guard','elder']){
+      const a=person(role)
+      release(role)
+      ;[a.x,a.y]=a.duty.stations[0]
+      a.duty.work='归城休整'
+    }
+    note('回到清洲城门')
+    if(!hero.facts.includes('平安归来再谈婚事')){
+      next('returned')
+      return true
+    }
+    place('neighbor',spots.gate.x+1.1,spots.gate.y-3.2,'等候藤吉郎归来')
+    turn(hero,person('neighbor'))
+    next(d.after.won?'reunion':'refuge')
+    return true
   }
   function readDispatch(){
     const line=briefing()
@@ -389,6 +418,8 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
         d.stage=point.moving?'returning':'station';d.fraction=0
         return true
       }
+      // Control may have come back after our column already reached home.
+      if(!point.moving&&point.site===s.trip.from&&!point.contact)return disband()
       if(!point.moving){
         const result=g.depart(point.commander,s.trip.from)
         if(!result.ok){d.error=result.error;d.read=line.index;return false}
@@ -451,23 +482,8 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
         return column()
       }
       if(d.stage==='returning'&&point.site===s.trip.from&&!point.contact){
-        const body=g.disbandAtHome(d.battle)
-        if(!body)return
-        s.trip=null
-        Object.assign(hero,body,spots.gate,{moving:false,heading:0})
-        control?.reset()
-        if(d.previousClothes)hero.equipment.clothes=d.previousClothes
-        for(const role of ['lord','friend','guard','elder']){
-          const a=person(role)
-          release(role)
-          ;[a.x,a.y]=a.duty.stations[0]
-          a.duty.work='归城休整'
-        }
-        note('回到清洲城门')
-        if(!hero.facts.includes('平安归来再谈婚事'))return next('returned')
-        place('neighbor',spots.gate.x+1.1,spots.gate.y-3.2,'等候藤吉郎归来')
-        turn(hero,person('neighbor'))
-        return next(d.after.won?'reunion':'refuge')
+        disband()
+        return
       }
       hero.careerSite=point.site
       d.stage=point.contact?'contact':({atsuta:'halt',zen:'zen',naka:'naka'}[point.site]??'hold')

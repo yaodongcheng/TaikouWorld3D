@@ -423,7 +423,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     if(lock&&!actors.some(b=>b.id===lock&&b.hp&&(!site||combat.visible(a,b))))select()
     const target=actors.find(b=>b.id===lock)
     const anchor=pos(visible[0])
-    if(command?.general&&command.active)anchor[1]-=10
+    if(command?.general&&command.active)anchor[1]+=activeFront.labels.defending?-10:10
     const view=rig.step(dt,anchor,target?pos(visible[actors.indexOf(target)]):null)
     site?.frameView(view,pos(visible[0]),overhead)
     placeCharacterCamera(camera,view,Math.sin(age*2.4)*impulse)
@@ -543,7 +543,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     sun.position.set(camp?-19:14,24,10)
     rig=createViewRig({yaw:front?.labels?.defending?-Math.PI/2:Math.PI/2,distance:4.8,pitch:.29,height:1.36,shoulder:.65,
       overheadYaw:front?.labels?.defending?-Math.PI/2:Math.PI/2,
-      overheadDistance:front?.labels?.defending?32:13.4,obstruction:clearance[+camp]})
+      overheadDistance:front?.labels?.commanding?32:13.4,obstruction:clearance[+camp]})
     rig.setMode(overhead?'overhead':'follow')
     field.view(overhead)
     start=sim.time;time=0;skip=false;lock=null

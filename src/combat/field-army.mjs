@@ -22,7 +22,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
       let order=0
       let guards=0
       const north=reverse?!team:!!team
-      const post=north?(site?.standard??columns[0].post??{x:-10,z:-24}):{x:-10,z:24}
+      const post=north?(site?.standard??columns[team].post??{x:-10,z:-24}):{x:-10,z:24}
       // Stagger the files, keeping the captains with their own formations.
       const files=[0,-10,0,10,-20,20]
       let vanguard=0
@@ -290,10 +290,18 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
     if(tick%4===0&&focus.hp)nearby(combat)
     syncOrders()
   }
+  function escape(){
+    const camp=columns[chief?.team]?.post
+    if(!camp||!chief.hp||army.sides[chief.team].breakoutAt==null||
+        chief.z>camp.rear||Math.abs(chief.x-camp.x)>camp.width/2)return
+    const witness=ranks.find(a=>a.active&&a.hp&&a.team===focus.team&&range(a,chief)<=16&&
+      (!site||site.clear(a,chief)))
+    return {leader:chief.pid,witness:witness?.pid}
+  }
   function issue(kind,point,number){
     if(front.outcome||front.actors[0].id!==focus.pid||!ai.issue(kind,point,number))return false
     syncOrders()
     return true
   }
-  return {step,copyNear,issue,roster:ai.roster,preview:ai.preview,company:()=>front.outcome||front.actors[0].id!==focus.pid?null:ai.company()}
+  return {step,copyNear,escape,issue,roster:ai.roster,preview:ai.preview,company:()=>front.outcome||front.actors[0].id!==focus.pid?null:ai.company()}
 }

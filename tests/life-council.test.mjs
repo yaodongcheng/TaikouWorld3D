@@ -509,6 +509,65 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
     assert.ok(game.briefing,game.place)
   }
   assert.equal(game.briefing.stage,'contact')
+  // An attacking commander uses the same five companies, not the
+  // ambushed commander's deployment, alarm and four scattered files.
+  {
+    const raid=experience(survey,game.save())
+    assert.equal(raid.switchTo('nobunaga'),true)
+    assert.equal(raid.now,game.now)
+    assert.equal(raid.itinerary().column.side,'oda')
+    assert.equal(raid.briefing.speaker,'近侍')
+    assert.match(raid.briefing.words,/殿下/)
+    while(raid.briefing)raid.readDispatch()
+    const session=raid.engage(),sim=session.game
+    assert.equal(session.front.actors[0].id,'nobunaga')
+    assert.equal(session.front.labels.defending,false)
+    assert.equal(sim.fieldStatus().task.title,'突入敌军本阵')
+    assert.equal(sim.commandRoster().length,5)
+    assert.equal(sim.commandRoster().some(c=>c.scattered),false)
+    for(let i=0;i<50;i++)sim.fight({x:0,y:1,sprint:true},fixtureContact)
+    assert.equal(sim.commandRoster()[1].leader,'hideyoshi')
+    assert.ok(sim.issueCompany('move',{x:0,z:-21},2))
+    const saved=raid.save()
+    const restored=experience(survey,saved),field=restored.engage()
+    const {front,game:lord}=field
+    assert.equal(lord.commandRoster()[1].incoming,'move')
+    assert.deepEqual(lord.commandRoster()[1].goal,{x:0,z:-21})
+    assert.equal(front.army.sides[0].companies[1].pending.issuer,'nobunaga')
+    let fallBack
+    for(let i=0;i<1100&&!front.result;i++){
+      const a=front.actors[0],go=a.y<24
+      lord.fight({x:go?-.3*a.x:0,y:go?1:0,sprint:go,guard:!go},fixtureContact)
+      if(!fallBack&&lord.fieldStatus()?.task.title==='截击退敌或收队')fallBack=restored.save()
+    }
+    assert.ok(fallBack)
+    assert.ok(front.result.escaped?.witness)
+    assert.equal(front.result.escaped.leader,'yoshimoto')
+    assert.deepEqual(front.result.fallen,[])
+    const stop=experience(survey,fallBack)
+    const observed=stop.engage()
+    assert.equal(observed.game.fieldStatus().task.title,'截击退敌或收队')
+    const standDown=observed.game.fight({leave:true},fixtureContact).result
+    assert.equal(standDown.outcome,'收队')
+    assert.equal(standDown.escaped,undefined)
+    for(const path of [stop,restored]){
+      for(let i=0;i<160&&path.area.council.dispatch.stage!=='station';i++){
+        if(path.briefing)path.readDispatch()
+        else path.advanceColumn(1)
+      }
+      assert.equal(path.area.council.dispatch.stage,'station')
+      assert.equal(path.area.council.dispatch.after.escapeReported,path===restored)
+      assert.equal(path.player.facts.some(line=>line.includes('后帐脱身')),path===restored)
+      const w=JSON.parse(path.save().world)
+      assert.ok(w.people.yoshimoto.alive)
+      assert.equal(w.skirmishes[field.skirmish.id].breakaway.unit,'ima')
+    }
+    assert.equal(restored.switchTo('hideyoshi'),true)
+    assert.equal(restored.player.facts.some(line=>line.includes('后帐脱身')),false)
+    assert.equal(restored.briefing.stage,'reportBattle')
+    while(restored.briefing)assert.ok(restored.readDispatch())
+    assert.equal(restored.area.council.dispatch.stage,'returning')
+  }
   // Clone the moment of contact. Neither the battlefield nor its reports
   // are duplicated when control moves across the line.
   {

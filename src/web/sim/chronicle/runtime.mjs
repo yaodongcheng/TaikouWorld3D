@@ -952,7 +952,7 @@ function changeStance(sc,w,actor,stance,ai=false) {
   if (['攻门','压制攻门'].includes(stance)) {
     if (!w.forts?.[sk.site]?.gate || defending!==(stance==='压制攻门')) return {error:'不在相应攻守位置'}
   } else if (!['强攻','坚守','常','撤退'].includes(stance)) return {error:'未知战法'}
-  if (ai && sk.playerStance?.[side]===sk.round) return {ok:true}
+  if (ai && (sk.playerStance?.[side]===sk.round||sk.breakaway?.side===side&&sk.breakaway.round===sk.round)) return {ok:true}
   if (!ai) (sk.playerStance??={})[side]=sk.round
   if (sk.stances[side]!==stance) {
     sk.stances[side]=stance
@@ -1153,6 +1153,8 @@ function validateArmy(sc,w,sk,front){
       const side=sides[team],rows=w.companies[u]
       const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<=27&&Math.abs(p.z)<=27
       if(side?.unit!==u||!percent(side.morale)||!percent(side.pressure)||
+          side.breakoutAt!=null&&(team!==1||sc.sites[sk.site]?.headquarters?.unit!==u||
+            !count(side.breakoutAt)||side.breakoutAt>tick||side.order!=='withdraw')||
           side.post!=null&&!point(side.post)||
           side.lostAt!=null&&(!count(side.lostAt)||side.lostAt>tick)||
           side.alarm!=null&&(!point(side.alarm)||!count(side.alarm.tick)||side.alarm.tick>tick)||
@@ -1160,9 +1162,10 @@ function validateArmy(sc,w,sk,front){
         throw Error('备队军令损坏')
       for(const [n,c] of rows.entries()){
         const g=side.companies[n]
-        const commander=team===0&&sc.sites[sk.site]?.headquarters?.unit===u&&leaderOf(sc,w,u)===w.control
+        const post=sc.sites[sk.site]?.headquarters
+        const commander=team===0&&!!post&&leaderOf(sc,w,u)===w.control
         if(g?.rallyAt!=null&&(!g.scattered||!count(g.rallyAt)||g.rallyAt>tick))throw Error('备队整队时刻损坏')
-        if(g?.scattered!=null&&(!commander||typeof g.scattered!=='boolean'||g.leader===w.control))
+        if(g?.scattered!=null&&(post?.unit!==u||typeof g.scattered!=='boolean'||c.members.includes(leaderOf(sc,w,u))))
           throw Error('备队整队状态损坏')
         for(const [m,pending] of [[g?.manual,false],[g?.pending,true]]){
           if(m==null)continue
@@ -1570,11 +1573,13 @@ export function chronicle(sc, map, options = {}, saved = null) {
     const deed=a.deeds?.find(d=>d.record===record.id&&d.kind==='survived_victory')
     const row=w.companies?.[unit]?.find(r=>r.members.includes(w.control))
     const file=w.skirmishes[id].fieldCommands?.[unit]?.companies.find(c=>c.number===row?.number)
-    const first=w.skirmishes[id].personal?.[w.control]?.relief
+    const personal=w.skirmishes[id].personal?.[w.control]
+    const first=personal?.relief
     const company=Number.isInteger(file?.fit)?{label:companyName(file.number),fit:file.fit,
       leader:file.leader,name:flagBearer(file.leader),
       reliefWounded:!!first&&first.leader!==file.leader&&record.wounded.includes(first.leader)}:null
     return {id:record.id,skirmish:id,rounds:record.rounds,won:own.side===record.winner,company,
+      escapeReported:!!personal?.escaped?.witness,
       draw:!record.winner,fit:own.fit,wounded:a.wound===id,credit:deed?.id??null,
       fallen:(w.skirmishes[id].personal?.[w.control]?.fallen??[]).map(pid=>sc.people[pid].name)}
   }
@@ -1703,6 +1708,18 @@ export function chronicle(sc, map, options = {}, saved = null) {
       if(!camp||!ranks||!p.hp||camp.unit!==personUnit(sc,w,p.id)||-p.y>camp.rear||
         Math.abs(p.x-camp.x)>camp.width/2||!changeStance(sc,w,p.id,'撤退').ok)
         throw Error('主将尚未脱离本阵')
+    }
+    const defense=w.field.front.army?.sides[1]
+    if(defense?.breakoutAt!=null){
+      const unit=defense.unit,leader=leaderOf(sc,w,unit),side=sc.units[unit].side
+      const chief=ranks.find(a=>a.pid===leader)
+      if(result.escaped){
+        const post=sc.sites[sk.site].headquarters
+        if(!chief?.hp||result.escaped.leader!==leader||chief.z>post.rear||Math.abs(chief.x-post.x)>post.width/2)
+          throw Error('敌将尚未脱离本阵')
+      }
+      if(changeStance(sc,w,leader,'撤退',true).ok&&sk.stances[side]==='撤退')
+        sk.breakaway={unit,side,round:sk.round}
     }
     // Campaign morale stayed frozen during personal control. Derive its
     // one debit from the same casualties, never debit the preview as well.

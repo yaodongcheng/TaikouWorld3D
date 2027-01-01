@@ -86,6 +86,10 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     if(s.phase!=='travel'||!s.trip.order||!s.people[actor]||post.id!==g.control||post.unit!==unit||
        !state.orders.some(o=>o.id===post.order&&o.unit===unit&&o.state==='completed'))
       throw Error('接管人物与军阵不符')
+    const battle=state.skirmishes[s.council.dispatch.battle??state.units[unit].skirmish]
+    const camp=sc.sites[battle?.site]?.headquarters
+    if(!camp||!battle.units.includes(unit))throw Error('接管军阵未参与本战')
+    post.defending=camp.unit===unit
     post.name=sc.people[g.control].name
   }
   const person=role=>s.people[id(role)],me=()=>s.trip?.post??s.people[g.control]
@@ -791,6 +795,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       if(trip.post){
         if(target!==trip.actor||!['contact','station'].includes(d.stage))return false
         if(!g.act('接管',target,true).ok)return false
+        if(s.people[trip.post.id])Object.assign(s.people[trip.post.id],body(g.state().people[trip.post.id]))
         trip.heard??={}
         trip.heard[trip.post.id]=trip.post.facts
         delete trip.post
@@ -806,12 +811,13 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       const state=g.state(),p=state.people[target],unit=state.units[p?.unit]
       const battle=state.skirmishes[unit?.skirmish]
       if(!battle||battle.status!=='active'||battle.id!==journey.column()?.contact||
-        sc.sites[battle.site]?.headquarters?.unit!==unit.id||
+        !sc.sites[battle.site]?.headquarters||!state.companies?.[unit.id]||
         (unit.acting??sc.units[unit.id].leader)!==target||battle.participated?.includes(target))return false
       const order=state.orders.findLast(o=>o.unit===unit.id&&o.to===unit.at&&o.state==='completed')
       if(!order||!g.act('接管',target,true).ok)return false
-      trip.post={id:target,unit:unit.id,name:sc.people[target].name,rank:'军团长',
-        order:order.id,from:unit.home,equipment:p.equipment,facts:trip.heard?.[target]??[],...body(p)}
+      const defending=sc.sites[battle.site].headquarters.unit===unit.id
+      trip.post={id:target,unit:unit.id,defending,name:sc.people[target].name,rank:'军团长',
+        order:order.id,from:unit.home,equipment:p.equipment,facts:trip.heard?.[target]??s.people[target]?.facts??[],...body(p)}
       d.read=0;note('接管');return true
     }
     if(['resting','practice'].includes(s.council.dispatch.stage)||s.phase!=='free'||!['lord','friend','guard','retainer'].includes(s.people[target]?.role))return false
