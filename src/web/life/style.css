@@ -52,6 +52,26 @@ button{cursor:pointer;transition:filter .14s,transform .15s}
 #leaves .paper.current{background:#112d40;color:#fce8b0}
 #field{font-size:2.05cqw;pointer-events:none}
 #field button{pointer-events:auto}
+#field .army-roll{display:block;background:#0b0d0c65;backdrop-filter:blur(.23cqw);outline:0}
+.army-roll .paper-view{position:absolute;inset:6.4% auto auto;padding:3.75cqw 3.2cqw 3.65cqw;color:#402b1b;background:var(--wa-memo)}
+.army-roll .roll-sheet{left:2.8%;width:66.8%;height:77.2%;display:flex;flex-direction:column}
+.army-roll .roll-detail{right:3%;width:25.9%;height:77.2%;padding:4.05cqw 2.2cqw}
+.army-roll .paper-head{height:4.45cqw;margin-bottom:.5cqw}
+.army-roll .paper-head h2{color:#123e4e}
+.army-roll .paper-byline{font-size:1.6cqw}
+.army-roll .roll-line{display:grid;grid-template-columns:25% repeat(6,1fr);width:100%;align-items:center;justify-items:center;font:inherit;font-size:1.5cqw;color:inherit}
+.army-roll .roll-sheet button{flex:1;min-height:0;background:none;border:none;padding:0}
+.army-roll .roll-head{height:3cqw;color:#6e5231;font-size:1.36cqw}
+.army-roll .roll-sheet button.current,.army-roll .roll-done{background:var(--wa-sumi);color:#fff2ce}
+.army-roll .roll-total{height:3.6cqw;border-top:.08cqw solid #765532ac}
+.army-roll .roll-lord{display:flex;align-items:center;gap:.7cqw;white-space:nowrap;justify-self:start}
+.army-roll .roll-lord i{width:4.05cqw;height:4.05cqw;flex:none;display:grid;place-items:center;border:.16cqw double #b29158;background:#312921 50% 9.5%/344% auto no-repeat;color:#e3c98f;font-size:1.25cqw;font-style:normal}
+.army-roll .roll-detail h2{text-align:center;color:#123e4e;font-size:2.14cqw;padding-bottom:1.2cqw;margin:0 0 1.5cqw;border-bottom:1px solid #75502c9e}
+.army-roll .roll-detail .roll-lord{font-size:1.85cqw}
+.army-roll .roll-detail .roll-lord i{width:5cqw;height:5cqw}
+.army-roll .roll-detail p{font-size:1.68cqw;line-height:1.6;margin-top:2cqw}
+.army-roll .roll-detail .roll-message{border-top:1px solid #75502c77;padding-top:1cqw;font-size:1.46cqw}
+.army-roll .roll-done{position:absolute;right:3.8%;top:86%;width:24.4%;height:6.8%;font:inherit;font-size:1.82cqw;border:1px solid #a38a62}
 #field:not([data-mode=free]){background:linear-gradient(transparent 55%,#120e051a 73%,#100c0644)}
 #field .utterance{position:absolute;left:4.65%;bottom:4.3%;width:61%;height:28.5%;color:#302012;animation:unroll .19s ease-out;background:#e1ccab var(--paper) 5% 12%/376% auto;border:.18cqw double #816645;box-shadow:inset 0 0 0 .37cqw #e3c89d,inset 0 0 0 .51cqw #a28357,0 .3cqw 1.3cqw #130d0599}
 #field .speaker{position:absolute;left:4%;top:-6%;min-width:24%;text-align:center;padding:.6cqw 1.85cqw;background:linear-gradient(90deg,#223c4d,#122b40);clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%);color:#fff0cc;font-size:1.92cqw;letter-spacing:.12em;border-left:.5cqw double #d3b884}

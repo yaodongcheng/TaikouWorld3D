@@ -25,7 +25,8 @@ export function sunrise(map,script={}){
     },
     // The flank's agreed rendezvous and reserve courier road. No tracking
     // a moving commander. The historical homeward destination is optional.
-    detachments:{matsu:{post:'maru',via:'look',refuge:'oka'}},
+    detachments:{matsu:{post:'maru',via:'look',refuge:'oka',
+      succession:{house:'matsudaira',name:'松平家',halt:'大树寺',scoutSeconds:900}}},
     alerts:{maru:{post:'atsuta',unit:'maru',to:'nobunaga',topic:'owari_alarm',rule:'reportMaru'}},
     weather:[{from:9000,to:15300,kind:'rain',label:'骤雨'}]
   }

@@ -314,8 +314,18 @@ export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dis
       waiting?'热田 · 等候后队':point.arrived?point.siteName+' · 候命':'随军赴'+point.goalName
     if(d.stage==='station')point.status=(point.siteName??'野外')+' · 整队'
     if(s.trip.post?.detached){
-      point.waiting=d.stage==='awaitNews'||d.stage==='flankFight'
+      point.waiting=d.stage==='awaitNews'||d.stage==='flankFight'||d.stage==='gateScout'
       if(point.waiting)point.status=me().reports?.length?'等候续报':'等候本阵军报'
+      const gate=g.inquiryFor()
+      if(gate){
+        const halt=sc.operation.detachments[point.unit].succession.halt
+        point.postLabel=d.stage==='gateScout'?halt:point.siteName+'外'
+        if(gate.state==='accepted'){
+          point.postLabel='大名 · '+gate.house
+          point.status=gate.house+' · '+point.siteName
+          point.receivedSeat={id:sc.sites[point.site].gate,owner:gate.house}
+        }else point.status=d.stage==='gateScout'?halt+' · 等候探报':point.siteName+'外 · 驻军'
+      }
       if(point.contact){
         point.engaging=true
         point.status='途中接战'
@@ -359,7 +369,21 @@ export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dis
       const r=a.result
       return line('备大将',(r.won?'挡路的敌兵退了。先在此整队。':r.draw?'两军都退下了。':'我军不支，正在收拢人马。')+'本部尚有'+r.fit+'人能战。')
     }
-    if(d.stage==='flankArrived')return line('备大将','已到'+point.siteName+'。随军到此的，还有'+point.count+'人能战。')
+    if(d.stage==='flankArrived')return line('备大将','已到'+point.siteName+(g.inquiryFor()?'外':'')+'。随军到此的，还有'+point.count+'人能战。')
+    if(d.stage==='gateHalt')return line(a.name,'全军止步！先在'+plan.succession.halt+'歇马。派人去探一探，代官还在不在城里？')
+    if(d.stage==='gateReport'){
+      const report=g.inquiryFor()?.state
+      if(report==='vacant'){
+        const lord=sc.people[sc.units[sc.units[a.unit].boss].leader]
+        return line('斥候','代官听到'+lord.name+'大人阵亡的消息，已经弃城逃了。城门无人把守！')
+      }
+      if(report==='loyal')return line('斥候','代官还在城里。他说没有主家的命令，不能把城交给咱们。')
+      if(report==='guarded')return line('斥候','城里另有兵马，眼下不可贸然入城。')
+      return line('备大将','还没探清城里的情形，咱们先守住营地。')
+    }
+    if(d.stage==='gateDecision')return line('备大将','若接下'+point.siteName+'，自此便要自立门户，以这里为我'+plan.succession.name+'的本城。大人，您意下如何？',
+      [{label:'接收'+point.siteName,order:'接收空城'},{label:'暂驻城外',order:'城外待命'}])
+    if(d.stage==='gateReceived')return line(a.name,'传令，分兵守住四门，不许惊扰百姓。自今日起，'+point.siteName+'就是我'+plan.succession.name+'的本城了！')
     return null
   }
   function waitForNews(){
@@ -378,7 +402,12 @@ export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dis
       const choice=line.choices[index]
       if(!choice)return false
       delete a.error
-      if(choice.wait){a.until=g.time+3600;waitForNews()}
+      if(choice.order){
+        if(!g.act(choice.order).ok)return false
+        const accepted=g.inquiryFor()?.state==='accepted'
+        if(accepted)a.rank='大名'
+        d.stage=accepted?'gateReceived':'station'
+      }else if(choice.wait){a.until=g.time+3600;waitForNews()}
       else if(choice.hold){
         if(!g.holdDetachment(d.battle))return false
         d.stage='station'
@@ -401,7 +430,10 @@ export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dis
       }
       else if(d.stage==='flankClash')d.stage='flankFight'
       else if(d.stage==='flankResult')d.stage=column().moving?'fallback':'station'
-      else if(d.stage==='flankArrived')d.stage='station'
+      else if(d.stage==='flankArrived')d.stage=g.inquiryFor()?.state==='ready'?'gateHalt':'station'
+      else if(d.stage==='gateHalt')d.stage=g.act('侦察城门').ok?'gateScout':'gateReport'
+      else if(d.stage==='gateReport')d.stage=g.inquiryFor()?.state==='vacant'?'gateDecision':'station'
+      else if(d.stage==='gateReceived')d.stage='station'
     }
     d.read=0;d.fraction=0
     return true
@@ -456,7 +488,9 @@ export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dis
         (r.wounded?(s.trip.post?'近卫已替您裹好伤了。':'您的伤已裹好了，回程可别再逞强。'):r.credit&&!s.trip.post?'您随军得胜，记武士功勋一点。':'')])
     }else return null
     const [speaker,words]=lines[d.read??0]
-    return {speaker,words,index:d.read??0,total:lines.length,stage:d.stage}
+    const line={speaker,words,index:d.read??0,total:lines.length,stage:d.stage}
+    if(d.stage==='reportBattle'&&line.index===line.total-1)line.roll=g.companyRoll(d.battle)
+    return line
   }
   function gather(){
     const info=g.musterReport(d.order,'rear','owari_alarm')
@@ -533,6 +567,13 @@ export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dis
   }
   function advanceColumn(seconds){
     if(!s.trip?.order||s.phase!=='travel'||!Number.isFinite(seconds)||seconds<=0)return
+    if(d.stage==='gateScout'){
+      const gate=g.inquiryFor()
+      d.fraction+=Math.min(seconds,1)*240
+      if(gate?.state==='scouting')d.fraction-=g.advance(Math.min(gate.due-g.time,Math.floor(d.fraction))).elapsed
+      if(g.inquiryFor()?.state!=='scouting'){d.stage='gateReport';d.fraction=0}
+      return column()
+    }
     if(d.stage==='flankFight'){
       d.fraction+=Math.min(seconds,1)*240
       d.fraction-=g.advance(Math.floor(d.fraction),{stop:'skirmish_ended'}).elapsed

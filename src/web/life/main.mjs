@@ -230,6 +230,61 @@ async function enterBattle(){
   },disclosure)
 }
 let routeFocus=0
+// Special 05 N11. Only read the muster here. The column has no purse or
+// spending mandate, so reviewing this list must never issue a payment.
+function showRoll(line){
+  const {site,won,draw,rows}=line.roll
+  const layer=make('div',field,'paper-layer army-roll')
+  const sheet=make('section',layer,'paper-view roll-sheet')
+  const header=make('div',sheet,'paper-head')
+  make('i',header,'paper-icon')
+  make('h2',header,'',won?'战报与论功':'收兵点名')
+  make('span',header,'paper-byline',site+'　·　'+(won?'得胜':draw?'两军撤离':'败退'))
+  const head=make('div',sheet,'roll-line roll-head')
+  for(const word of ['统领','出阵','伤亡','归队','战功','功勋','拟赏'])make('span',head,'',word)
+  const detail=make('section',layer,'paper-view roll-detail')
+  make('h2',detail,'',won?'论功行赏':'各备点名')
+  const subject=make('div',detail,'roll-lord')
+  const action=make('p',detail,'')
+  const award=make('p',detail,'roll-message')
+  const portrait=(node,row)=>{
+    const image=data.chapter.portraits?.[row.leader]??Object.values(data.chapter.portraits??{}).find(p=>p.names.includes(row.name))
+    const face=make('i',node,'',image?'':row.label)
+    if(image)face.style.backgroundImage='url('+image.url+')'
+    make('strong',node,'',row.name==='同备的足轻'?row.label+'队长':row.name)
+  }
+  function select(i){
+    routeFocus=(i+rows.length)%rows.length
+    const row=rows[routeFocus]
+    buttons.forEach((node,n)=>node.classList.toggle('current',n===routeFocus))
+    subject.replaceChildren()
+    portrait(subject,row)
+    action.textContent=row.label+'　出阵'+row.mustered+'人，'+(row.losses?'伤亡'+row.losses+'人，':'')+
+      '归队'+row.fit+'人。'+(row.wounded?(row.relieved?'统领负伤，已由同备接旗。':'统领负伤。'):'')+
+      (row.defeated.length?'亲手讨取'+row.defeated.join('、')+'。':'')
+    award.textContent=(row.merit?'得胜归队，已记武士功勋一点。':'本次未记随军功勋。')+
+      (row.defeated.length?'讨取之功另录，尚未行赏。':'')
+  }
+  const buttons=rows.map((r,i)=>{
+    const button=make('button',sheet,'roll-line')
+    portrait(make('div',button,'roll-lord'),r)
+    for(const v of [r.mustered,r.losses,r.fit,r.defeated.length?'讨取':r.wounded?'负伤':r.merit?'随军':'—',r.merit?'＋'+r.merit:'—','—'])
+      make('span',button,'',String(v))
+    button.onclick=()=>select(i)
+    button.onpointerenter=()=>select(i)
+    button.onfocus=()=>select(i)
+    return button
+  })
+  const totals=make('div',sheet,'roll-line roll-total')
+  make('strong',totals,'','全军')
+  for(const key of ['mustered','losses','fit'])make('strong',totals,'',String(rows.reduce((n,r)=>n+r[key],0)))
+  const close=make('button',layer,'roll-done','返回军阵')
+  close.onclick=()=>readRoute()
+  layer.tabIndex=-1
+  layer.focus({preventScroll:true})
+  layer.selectRow=select
+  select(Math.max(0,rows.findIndex(r=>r.own)))
+}
 function focusRoute(i){
   const items=field.querySelectorAll('.answers button')
   if(!items.length)return
@@ -237,6 +292,12 @@ function focusRoute(i){
   items.forEach((item,n)=>item.classList.toggle('current',n===routeFocus))
 }
 function routeInput(action){
+  const sheet=field.querySelector('.army-roll')
+  if(sheet){
+    if(action==='up'||action==='down')sheet.selectRow(routeFocus+(action==='up'?-1:1))
+    else if(action==='ok'||action==='back')readRoute()
+    return
+  }
   if(action==='up'||action==='down')focusRoute(routeFocus+(action==='up'?-1:1))
   else if(action==='ok')readRoute(routeFocus)
 }
@@ -257,6 +318,7 @@ function updateRoute(){
   travelFrame.inert=!!line||stage==='personal'
   if(line){
     routeFocus=0
+    if(line.roll)return showRoll(line)
     const slip=utterance(make('div',field,''),line.speaker,line.words,make,false,!line.choices)
     const portrait=Object.values(data.chapter.portraits??{}).find(x=>x.names.includes(line.speaker))
     if(portrait)make('i',slip,'portrait').style.backgroundImage='url("'+portrait.url+'")'

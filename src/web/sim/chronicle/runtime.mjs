@@ -123,7 +123,9 @@ function pushEvent(state, kind, actor, target, witnesses, detail = {}, publicEve
 }
 
 function unitMembers(sc, w, unitId) {
-  return sc.units[unitId].members.filter(id => w.people[id]?.alive && !w.people[id]?.wounded && !w.riders?.[id])
+  const inquiry=w.inquiries?.[unitId]
+  const away=inquiry?.state==='scouting'?inquiry.scout:null
+  return sc.units[unitId].members.filter(id => id!==away&&w.people[id]?.alive && !w.people[id]?.wounded && !w.riders?.[id])
 }
 
 function battleWitnesses(sc,w,sk) {
@@ -190,6 +192,8 @@ function startOrJoinSkirmish(sc, w, emitted, a, b, point=null) {
       }
       sk.units.push(u.id)
       sk.entry[u.id] = w.now
+      if(w.mode==='career'&&w.companies?.[u.id])
+        (sk.mustered??={})[u.id]=unitMembers(sc,w,u.id)
       const order = u.order && w.orders.find(o => o.id === u.order)
       if (order && order.state === 'accepted') { order.state = 'interrupted'; order.interruptedAt = w.now }
       u.order = null
@@ -1090,6 +1094,80 @@ function directMove(sc, map, w, emitted, actor, params) {
   return {ok: true, order}
 }
 
+// The relief column brings its evidence to the castle. A rumour, a dead
+// officer elsewhere in the world or an arrival order alone cannot open it.
+function gateEvidence(sc,w,unit,actor){
+  const boss=sc.units[unit].boss,chief=sc.units[boss]?.leader
+  if(!chief||w.people[chief].alive)return
+  const reports=w.mail.filter(m=>m.kind==='report'&&m.to===actor&&m.status==='delivered'&&
+    m.topic.startsWith('camp:')&&m.arrived<=w.now)
+  return reports.find(m=>m.claims?.condition==='fallen'&&m.from===m.carrier&&
+    reports.some(n=>n.topic===m.topic&&n.from!==m.from)&&
+    w.events.some(e=>e.kind==='fallen'&&e.actor===chief&&m.topic==='camp:'+e.detail.skirmish&&
+      e.witnesses.includes(m.from)))
+}
+function atGate(sc,w,unit,actor){
+  const u=w.units[unit],plan=sc.detachments?.[unit]
+  return w.mode==='career'&&plan?.succession&&u.at===plan.refuge&&!u.path&&!u.routed&&!u.skirmish&&
+    leaderOf(sc,w,unit)===actor&&w.people[actor].alive&&!w.people[actor].wounded&&
+    w.orders.some(o=>o.unit===unit&&o.to===plan.refuge&&o.state==='completed')
+}
+function guarded(w,unit,site){
+  return Object.values(w.units).some(u=>u.id!==unit&&u.at===site)
+}
+function resolveScout(sc,w,unit,q){
+  if(q.state!=='scouting'||w.now<q.due)return
+  const {actor,site,scout}=q
+  const evidence=gateEvidence(sc,w,unit,actor)
+  const arrived=atGate(sc,w,unit,actor)&&w.people[scout].alive&&!w.people[scout].wounded
+  q.state=!arrived?'interrupted':guarded(w,unit,site)||w.owners[site]!==sc.units[unit].side?
+    'guarded':evidence?'vacant':'loyal'
+  if(q.state==='vacant'){
+    q.mail=evidence.id
+    w.owners[site]=null
+    pushEvent(w,'steward_departed',null,site,[scout],{unit,mail:q.mail})
+  }
+  if(arrived)pushEvent(w,'gate_report',scout,actor,[actor,scout],{unit,site,state:q.state})
+}
+// Materialize the changed allegiance on this campaign's private scenario.
+// Earlier battle records retain the side under which the column actually fought.
+function restoreHouse(sc,unit,actor){
+  const {house,name}=sc.detachments[unit].succession
+  sc.factions={...sc.factions,[house]:{name}}
+  sc.units={...sc.units,[unit]:{...sc.units[unit],side:house,boss:null}}
+  sc.people={...sc.people}
+  for(const [id,p] of Object.entries(sc.people)){
+    if(p.unit===unit)sc.people[id]={...p,side:house,...(id===actor?{role:'daimyo',authority:[unit]}:{})}
+    else if(p.authority?.includes(unit))sc.people[id]={...p,authority:p.authority.filter(x=>x!==unit)}
+  }
+}
+function gateAction(sc,w,actor,choice){
+  const unit=personUnit(sc,w,actor),plan=sc.detachments?.[unit]
+  if(!atGate(sc,w,unit,actor))return {error:'须由驻城外的本队主将下令'}
+  const site=plan.refuge,q=w.inquiries?.[unit]
+  if(choice==='侦察城门'&&!q){
+    const scout=freeRunners(sc,w,unit).at(-1)
+    if(!scout)return {error:'无人可派'}
+    const due=w.now+plan.succession.scoutSeconds
+    ;(w.inquiries??={})[unit]={actor,site,scout,start:w.now,due,state:'scouting'}
+    pushEvent(w,'gate_scout',actor,scout,[actor,scout],{site,unit,due})
+  }else if(q?.actor===actor&&q.state==='vacant'&&choice==='城外待命'){
+    q.state='held'
+    pushEvent(w,'gate_held',actor,site,[actor],{unit})
+  }else if(q?.actor===actor&&q.state==='vacant'&&choice==='接收空城'){
+    if(w.owners[site]!==null||guarded(w,unit,site)||gateEvidence(sc,w,unit,actor)?.id!==q.mail)
+      return {error:'城中情形有变'}
+    q.state='accepted'
+    const house=plan.succession.house
+    w.owners[site]=house
+    w.units[unit].home=site
+    w.people[actor].seat=site
+    restoreHouse(sc,unit,actor)
+    pushEvent(w,'castle_received',actor,site,unitMembers(sc,w,unit),{unit,house,mail:q.mail})
+  }else return {error:'城门尚未查明或已经处置'}
+  return {ok:true}
+}
+
 function request(sc, map, w, input) {
   const previous = priorReceipt(w,input)
   if (previous) return previous
@@ -1100,7 +1178,8 @@ function request(sc, map, w, input) {
     const target = input.target ?? null
     const allowed = input.developer || w.mode === 'free'
     if (!allowed || w.pause.dialogue) error = '不能接管'
-    else if (target !== null && (!isPerson(sc, target) || !w.people[target].alive || w.people[target].wounded || w.riders[target])) error = '不能接管'
+    else if (target !== null && (!isPerson(sc, target) || !w.people[target].alive || w.people[target].wounded || w.riders[target]||
+      Object.values(w.inquiries??{}).some(q=>q.state==='scouting'&&q.scout===target))) error = '不能接管'
     else {
       const before = w.control
       transferControl(w,target)
@@ -1139,6 +1218,8 @@ function request(sc, map, w, input) {
       }
     } else if (action === '战法') {
       error=changeStance(sc,w,actor,input.target).error
+    } else if (['侦察城门','接收空城','城外待命'].includes(action)) {
+      error=gateAction(sc,w,actor,action).error
     } else if (action === '赏功') {
       const target = input.target
       if (!isPerson(sc, target) || !w.people[target]?.alive) error = '无人可赏'
@@ -1337,6 +1418,23 @@ export function chronicle(sc, map, options = {}, saved = null) {
   }
   // Legacy halted columns start at the saved clock. Never simulate a missing past.
   if(w.orders.length)mobilizeCareer()
+  for(const [unit,q] of Object.entries(w.inquiries??{})){
+    const plan=sc.detachments?.[unit],spec=plan?.succession
+    if(!spec||!q||q.site!==plan.refuge||!sc.units[unit].members.includes(q.actor)||
+      !sc.units[unit].members.includes(q.scout)||q.scout===q.actor||
+      !Number.isSafeInteger(q.start)||q.start<0||q.start>w.now||q.due!==q.start+spec.scoutSeconds||
+      !['scouting','interrupted','loyal','guarded','vacant','held','accepted'].includes(q.state)||
+      (q.state==='scouting')!==(w.now<q.due)||
+      !w.events.some(e=>e.kind==='gate_scout'&&e.actor===q.actor&&e.target===q.scout&&e.time===q.start)||
+      ['vacant','held','accepted'].includes(q.state)&&(!q.mail||gateEvidence(sc,w,unit,q.actor)?.id!==q.mail))
+      throw Error('城外侦察记录损坏')
+    if(q.state==='accepted'){
+      if(w.people[q.actor].seat!==q.site||!w.events.some(e=>e.kind==='castle_received'&&
+        e.actor===q.actor&&e.target===q.site&&e.detail.house===spec.house&&e.detail.mail===q.mail))
+        throw Error('接城记录损坏')
+      restoreHouse(sc,unit,q.actor)
+    }
+  }
   let forecastAt=-1, forecastCount=-1, forecast
   function projection(){
     if(forecastAt!==w.now || forecastCount!==w.events.length) {
@@ -1480,6 +1578,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
         if(!all){
           delete result.physical
           delete result.fieldCommands
+          delete result.mustered
           delete result.detail
           delete result.composition
           if(result.ranks) for(const id of sk.units) if(sc.units[id].side!==sc.units[ownUnitId].side) delete result.ranks[id]
@@ -1495,6 +1594,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       aftermath: visibleAfter,
       leaders: all ? sc.leaders : undefined, people: people || undefined,
       you: viewer ? {id: viewer,
+        inquiry:inquiryFor(viewer)?.state,
         commandsBattle:skirmishes.some(sk=>sk.status==='active' && fieldCommander(sc,w,sk,sc.people[viewer].side)===viewer), ...sc.people[viewer], alive: w.people[viewer]?.alive,
         wounded: w.people[viewer]?.wounded, merit: w.people[viewer]?.merit || 0,
         honor: w.people[viewer]?.honor || 0, unit: personUnit(sc, w, viewer)} : null})
@@ -1537,6 +1637,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
     encounterColumns(sc,map,w,sweep)
     resolveSkirmishes(sc,w,true,fieldLock,map)
     updateMail(sc,map,w,true)
+    if(w.inquiries)for(const [unit,q] of Object.entries(w.inquiries))resolveScout(sc,w,unit,q)
     evaluateOpportunities(sc,w,true)
     runAgency()
     finishChronicle()
@@ -1612,6 +1713,12 @@ export function chronicle(sc, map, options = {}, saved = null) {
     if(!person)return null
     return person.role==='ashigaru'&&/兵 \d+$/.test(person.name)?'同备的足轻':person.name
   }
+  function inquiryFor(actor=w.control){
+    const unit=personUnit(sc,w,actor)
+    if(!atGate(sc,w,unit,actor))return null
+    const q=w.inquiries?.[unit]
+    return {state:q?.state??'ready',due:q?.due,house:sc.detachments[unit].succession.name}
+  }
   function detachmentReports(id){
     if(w.mode!=='career'||!sc.detachments?.[personUnit(sc,w,w.control)])return []
     return Object.entries(w.people[w.control].knowledge.messages)
@@ -1636,6 +1743,32 @@ export function chronicle(sc, map, options = {}, saved = null) {
     const fact=w.people[w.control].knowledge.facts['front:'+id]
     if(!fact?.mail||!Number.isInteger(fact.claims?.round)||typeof fact.claims.ours!=='boolean')return null
     return {mail:fact.mail,round:fact.claims.round,ours:fact.claims.ours}
+  }
+  // N11 shows the caller's own five files. Read the closed battle's muster
+  // and casualty ledger, never the current strength after a later recovery.
+  function companyRoll(id){
+    const report=battleReport(id)
+    if(!report)return null
+    const sk=w.skirmishes[id],unit=personUnit(sc,w,w.control)
+    const roster=w.companies?.[unit],command=sk.fieldCommands?.[unit]
+    if(!roster||!command)return null
+    const hurt=new Set(sk.wounded),present=sk.mustered?.[unit]&&new Set(sk.mustered[unit])
+    const rows=roster.map(c=>{
+      const file=command.companies.find(r=>r.number===c.number)
+      const members=c.members.filter(pid=>!present||present.has(pid))
+      const losses=members.filter(pid=>hurt.has(pid)).length
+      const fit=present?members.length-losses:file?.fit
+      const leader=c.leader
+      const deeds=w.people[leader].deeds.filter(d=>d.skirmish===id)
+      const strikes=deeds.filter(d=>d.kind==='defeated_commander')
+      const victory=deeds.some(d=>d.kind==='survived_victory'&&d.record===report.id)
+      return {number:c.number,label:companyName(c.number),leader,name:flagBearer(leader),
+        own:members.includes(w.control),losses,fit,mustered:fit+losses,
+        relieved:file?.leader!==leader&&hurt.has(leader),wounded:hurt.has(leader),
+        merit:Number(victory),defeated:strikes.map(d=>sc.people[d.target].name)}
+    })
+    if(rows.some(r=>!Number.isInteger(r.fit)||r.fit<0))return null
+    return {site:sc.sites[sk.site]?.name,won:report.won,draw:report.draw,rows}
   }
   function battleReport(id){
     const record=w.aftermath?.find(r=>r.skirmish===id)
@@ -1880,7 +2013,8 @@ export function chronicle(sc, map, options = {}, saved = null) {
       memory.next = w.now + (decision?.wait ?? 60)
       if (!decision?.action) continue
       let result = null
-      if (decision.action.kind === 'order') result = issueOrder(sc, map, w, true, id, decision.action)
+      if (decision.action.kind === 'gate') result=gateAction(sc,w,id,decision.action.choice)
+      else if (decision.action.kind === 'order') result = issueOrder(sc, map, w, true, id, decision.action)
       else if (decision.action.kind === 'stance') result=changeStance(sc,w,id,decision.action.stance,true)
       else if (decision.action.kind === 'report' && decision.action.to) {
         result = sendMail(sc, map, w, true, {from:id, to:decision.action.to, kind:'report',
@@ -1907,7 +2041,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       if (on) w.pause[reason] = true
       else delete w.pause[reason]
       return true
-    }, view, save, bindResident, bindCouncil, depart, column, musterReport, detachmentReports, holdDetachment, frontReport, battleReport, disbandAtHome, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
+    }, view, save, bindResident, bindCouncil, depart, column, musterReport, inquiryFor, detachmentReports, holdDetachment, frontReport, battleReport, companyRoll, disbandAtHome, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
     get paused() { return Object.keys(w.pause).length > 0 }, state() { return clone(w) },
     lockField, unlockField, syncField, switchField, commitPersonal, fieldAdvance}
 }

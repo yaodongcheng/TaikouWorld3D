@@ -273,7 +273,26 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
       p.x=v.x;p.y=v.y
       if(!v.arrived)p.heading=v.heading
       p.arrived=v.arrived?{name:v.siteName}:null
-      p.columnStatus=v.siteName??'本队'
+      p.columnStatus=v.postLabel??v.siteName??'本队'
+      // The strategic chart is shared across takeovers. Only show a local
+      // change to a viewer who knows it, never mutate the source atlas.
+      const previous=desk.career.column.receivedSeat
+      if(previous?.id&&previous.id!==v.receivedSeat?.id){
+        const seat=desk.roster[previous.id-1]
+        if(seat?.beforeReceipt){
+          Object.assign(seat,seat.beforeReceipt)
+          delete seat.beforeReceipt
+        }
+      }
+      if(v.receivedSeat?.id){
+        const seat=desk.roster[v.receivedSeat.id-1]
+        if(seat&&seat.owner!==v.receivedSeat.owner){
+          seat.beforeReceipt??={owner:seat.owner,emblem:seat.emblem,dye:seat.dye}
+          seat.owner=v.receivedSeat.owner
+          seat.emblem=standard(seat.owner,seat.type)
+          seat.dye=seat.emblem.color
+        }
+      }
       p.goal=v.arrived?null:{name:'本队'}
       desk.career.column=v
       report();refresh()

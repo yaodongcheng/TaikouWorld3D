@@ -172,6 +172,14 @@ export function agentDecision({scenarioId, personId, view, objective, alert, mem
   if(objective?.detachment){
     const u=ownUnit(view,objective.unit)
     const plan=objective.detachment
+    // A returning column must reconnoitre before it can occupy a vacant seat.
+    // The officer only sees reports brought to the column, never global ownership.
+    if(plan.succession&&u?.at===plan.refuge&&!u.path&&!u.skirmish&&!u.routed&&u.leader===personId){
+      const gate=view.you.inquiry
+      if(gate==='ready'||gate==='vacant')return {wait:30,action:{kind:'gate',
+        choice:gate==='ready'?'侦察城门':'接收空城'}}
+      return {wait:120}
+    }
     if(u?.at===plan.post&&!u.path&&!u.skirmish&&!u.routed&&view.you.authority.includes(u.id)){
       const reports=view.messages.filter(m=>m.to===personId&&m.status==='delivered'&&
         m.kind==='report'&&m.topic.startsWith('camp:')&&m.claims)

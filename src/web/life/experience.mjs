@@ -95,6 +95,10 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       if(!camp||!plan||battle.status!=='ended'||!battle.units.includes(camp.unit)||
          sc.units[unit].boss!==camp.unit||!g.battleReport(post.local)?.won||
          state.skirmishes[post.local]?.site!==plan.post)throw Error('别动队与本战不符')
+      const gate=g.inquiryFor(),stage=s.council.dispatch.stage
+      if(stage==='gateScout'&&gate?.state!=='scouting'||stage==='gateDecision'&&gate?.state!=='vacant'||
+        stage==='gateReceived'&&gate?.state!=='accepted')throw Error('接城进度与军情不符')
+      post.rank=gate?.state==='accepted'?'大名':'军团长'
     }else{
       if(!camp||!battle.units.includes(unit))throw Error('接管军阵未参与本战')
       post.defending=camp.unit===unit
