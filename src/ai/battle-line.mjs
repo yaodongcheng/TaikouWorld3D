@@ -1,5 +1,7 @@
 import {createMassBatch} from '@astra/engine/mass'
 import {createSpatialGrid} from '@astra/engine/navigation'
+import {createSlots} from '@astra/engine/motion'
+import {attackRanks,defenseIntent,pressureWindow} from './tactics.mjs'
 import {formationStep} from './army.mjs'
 
 // One epoch per encounter. Campaign IDs survive saves. Only row numbers
@@ -17,9 +19,10 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
   const mass=createMassBatch(ranks.map(a=>a.pid),{
     x:Float64Array,z:Float64Array,team:Uint8Array,group:Uint8Array,
     axis:Float64Array,slot:Int32Array,atX:Float64Array,atZ:Float64Array,speed:Float64Array,
-    target:Int32Array,claimed:Uint16Array
+    target:Int32Array,claimed:Uint16Array,aimed:Uint16Array,threat:Int32Array,rank:Int32Array
   },{chunkSize})
   const {flags,columns:c}=mass
+  army.behaviour??=columns.map(()=>({}))
   const grid=createSpatialGrid(7)
   const points=ranks.map(a=>({id:a.id,team:a.team,x:a.x,z:a.z,y:0}))
   const all=mass.query(),troops=mass.query({all:Alive|Line,none:Personal})
@@ -127,8 +130,10 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       points[k].x=c.x[k]=a.x;points[k].z=c.z[k]=a.z
       points[k].active=a.active;points[k].hp=a.hp;points[k].detail=a.detail
       const close=range2(a.x-focus.x,a.z-focus.z)<100
-      flags[k]=(a.hp?Alive:0)|(a.active?Line:0)|(a.detail?Personal:0)|(a.aim!=null?Busy:0)|(close?Near:0)
-      if(a.active&&a.hp&&!a.detail)grid.add(a.x,a.z,k)
+      flags[k]=(a.hp?Alive:0)|(a.active?Line:0)|(a.detail?Personal:0)|(a.aim!=null||a.clip==='hurt'?Busy:0)|(close?Near:0)
+      points[k].aim=a.aim;points[k].frame=a.frame;points[k].clip=a.clip
+      points[k].lastThreat=a.lastThreat
+      if(a.active&&a.hp)grid.add(a.x,a.z,k)
       c.target[k]=-1
     }
   }
@@ -175,46 +180,201 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     if(groups[c.group[k]].state.order==='escort'&&d>7&&
         (c.x[j]-focus.x)*(a.home<0?-1:1)<-.5)return Infinity
     if(a.role!==2&&a.role!==4&&d>7&&lateral>r*.86)return Infinity
-    return d+lateral*lateral*.7+(a.mark===j?-2:0)
+    const ally=points[points[j].aim]
+    const rescue=ally?.hp&&ally.team===a.team&&points[j].frame>=10&&points[j].frame<36&&d<36
+    return d+lateral*lateral*.7+(a.mark===j?-2:0)-(rescue?10:0)
   }
   function retarget(_,ids,i,end){
     for(;i<end;i++){
       const k=ids[i],r=radius(k)
       if(!r)continue
       let best=Infinity,chosen=-1
-      const prior=c.target[k]
-      if(prior>=0)c.claimed[prior]--
+      const prior=c.target[k],shooter=ranks[k].role===2||ranks[k].role===4
+      if(prior>=0){c.claimed[prior]--;if(shooter)c.aimed[prior]--}
       stats.targets++
       grid.visit(c.x[k],c.z[k],r,j=>{
         stats.candidates++
-        const cost=score(k,j,r)+c.claimed[j]*12
+        // A volley should spread across exposed opponents, even when
+        // allied rounds are still airborne.
+        const cost=score(k,j,r)+c.claimed[j]*12+(shooter?c.aimed[j]*110:0)
         if(cost<best||cost===best&&j<chosen){best=cost;chosen=j}
       })
-      if(chosen>=0)c.claimed[chosen]++
+      if(chosen>=0){c.claimed[chosen]++;if(shooter)c.aimed[chosen]++}
       c.target[k]=chosen
     }
   }
+  function observe(_,ids,i,end){
+    for(;i<end;i++){
+      const k=ids[i],a=ranks[k],r=radius(k)
+      c.threat[k]=-1
+      if((flags[k]&Busy)||groups[c.group[k]].state.order==='withdraw')continue
+      const ranged=a.role===2||a.role===4
+      let best=Infinity
+      // Immediate danger is checked between the staggered long searches.
+      // Include nearby personal fighters in awareness but never in damage.
+      const limit=ranged?(a.intent==='disengage'?5.8:4.5):4
+      grid.visit(c.x[k],c.z[k],limit,j=>{
+        if(c.team[k]===c.team[j])return
+        const d=range2(c.x[k]-c.x[j],c.z[k]-c.z[j])
+        if(d>limit*limit)return
+        const cost=d-(!ranged&&points[j].aim===k&&points[j].frame>=10?4:0)
+        if(cost<best){best=cost;c.threat[k]=j}
+      })
+      const j=c.threat[k]
+      if(!ranged&&j>=0&&!points[j].detail&&
+         (best<7||points[j].aim===k)&&groups[c.group[k]].state.order!=='regroup'){
+        c.target[k]=j
+      }else if(ranged&&j>=0)c.target[k]=-1
+      else if(!r)c.target[k]=-1
+    }
+  }
+  // Occupied attack positions are independent of screen visibility. A
+  // committed windup owns its lane through recovery, including after reload.
+  const pairs=new Map()
+  let now=0
+  function measure(a,b){return Math.hypot(a.x-b.x,a.z-b.z)}
+  function coordinate(tick){
+    pairs.clear()
+    troops(tick,(_,ids,start,end)=>{
+      for(let n=start;n<end;n++){
+        const k=ids[n],a=ranks[k]
+        c.rank[k]=-1
+        if(a.role===2||a.role===4)continue
+        const j=a.aim??c.target[k]
+        if(j<0||!points[j]?.hp||points[j].detail||a.fallBackUntil>tick||a.evadeUntil>tick)continue
+        let pair=pairs.get(j)
+        if(!pair){
+          pair={slots:createSlots(2),free:[]}
+          pairs.set(j,pair)
+        }
+        if(a.aim!=null)pair.slots.reserve(k)
+        else pair.free.push(points[k])
+      }
+    })
+    for(const [j,{slots,free}] of pairs){
+      const target=points[j]
+      const open=pressureWindow(slots,target,tick*2)
+      for(const {actor,rank} of attackRanks(free,target,measure)){
+        // If an ally is already winding up, leave room for his weapon.
+        c.rank[actor.id]=rank+(open?slots.used:2)
+        // The second file can approach from the side immediately but
+        // may not begin a second strike in the very same tick.
+        if(!slots.used&&rank===1&&measure(actor,target)<=2.7)c.rank[actor.id]=2
+      }
+    }
+  }
+  function act(a,key){
+    if(key!==a.intent){
+      a.intent=key
+      const counts=army.behaviour[a.team]
+      counts[key]=(counts[key]??0)+1
+    }
+  }
+  function head(a,key,x,z,speed,dt){
+    act(a,key)
+    const tx=clamp(x,-25,25),tz=clamp(z,-26,26)
+    if(range2(a.x-tx,a.z-tz)>.09){
+      actions.move(a,tx,tz,speed,dt)
+      a.want=a.role===3?'pike':a.role===1?'charge':'run'
+    }else a.want=a.role===1?'pike':'ready'
+    return true
+  }
+  function giveGround(a,b,key,speed,dt){
+    const dx=a.x-b.x,dz=a.z-b.z,d=Math.hypot(dx,dz)||1
+    const side=a.id%2?1:-1
+    return head(a,key,a.x+(2*dx+side*dz)/d,a.z+(2*dz-side*dx)/d,speed,dt)
+  }
+  function react(a,threat,dt){
+    if(a.evadeUntil>now)return giveGround(a,threat,'evade',3.9,dt)
+    // Read only a visible, committed thrust. No access to future strikes,
+    // random input or a defender's choice later in this decision pass.
+    const visible=threat.aim===a.id&&threat.clip==='stab'&&threat.frame>=10&&threat.frame<30&&
+      Math.cos(Math.atan2(threat.x-a.x,threat.z-a.z)-a.yaw)>.25
+    if(defenseIntent(visible,true,measure(a,threat),2.65,!(a.evadeAfter>now),false)){
+      a.evadeUntil=now+10
+      a.evadeAfter=now+95
+      return giveGround(a,threat,'evade',3.9,dt)
+    }
+    return false
+  }
+  function shoot(a,b,dt){
+    if(!actions.clearShot||actions.clearShot(a,b)){
+      act(a,'fire')
+      a.target=b
+      return false
+    }
+    // Test both sides before committing to a short lateral displacement.
+    const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz)||1
+    for(const side of [1,-1]){
+      const x=a.x+side*dz/d*1.8,z=a.z-side*dx/d*1.8
+      if(Math.abs(x)>25||Math.abs(z)>26||range2(x-c.atX[a.id],z-c.atZ[a.id])>16)continue
+      if(actions.clearShot({...a,x,z},b))return head(a,'sidestep',x,z,2.8,dt)
+    }
+    act(a,'holdFire')
+    a.yaw=Math.atan2(dx,dz)
+    return true
+  }
   function instruction(a,dt){
     const i=a.id,j=c.target[i],g=groups[c.group[i]],b=points[j]
-    a.mark=j<0?null:j
-    // Stop chasing a target outside the company's leash. Ranged units
-    // dress their line first, then fire from their own file.
-    const ranged=a.role===4||a.role===2
+    const order=g.state.order,ranged=a.role===4||a.role===2
+    const threat=points[c.threat[i]]
     const away=range2(c.x[i]-c.atX[i],c.z[i]-c.atZ[i])
-    if(b&&(!ranged||away<9)){
-      const close=range2(c.x[i]-c.x[j],c.z[i]-c.z[j])<7
-      if(close||away<64||ranged||g.state.order==='charge'){
+    a.mark=j<0?null:j
+    // A wounded soldier breaks contact briefly, then returns without
+    // healing or consuming a reinforcement. Committed attacks finish first.
+    // The impact, not the shooter's current position, supplies the direction.
+    if(a.impact&&now-a.impact.tick<51&&order!=='withdraw'&&order!=='regroup'&&!threat){
+      const {dx,dz,x,z}=a.impact,sign=a.id%2?1:-1
+      a.mark=null
+      return head(a,'scatter',x+dz*sign*2+dx*.6,z-dx*sign*2+dz*.6,3.9,dt)
+    }
+    if(order!=='withdraw'&&a.fallBackUntil>now){
+      a.mark=null
+      return head(a,'recover',a.coverX,a.coverZ,3.5,dt)
+    }
+    if(order!=='withdraw'&&threat){
+      if(a.hp<=2&&!(a.rejoinUntil>now)&&order!=='regroup'){
+        a.fallBackUntil=now+36;a.rejoinUntil=now+156
+        a.coverX=clamp(a.x+(a.x>=threat.x?1.6:-1.6),-25,25)
+        a.coverZ=clamp(a.z-direction(a.team)*3.4,-26,26)
+        a.mark=null
+        return head(a,'recover',a.coverX,a.coverZ,3.5,dt)
+      }
+      if(ranged)return giveGround(a,threat,'disengage',3.7,dt)
+      if(react(a,threat,dt))return true
+    }
+    if(b&&ranged&&away<16)return shoot(a,b,dt)
+    if(b&&!ranged){
+      const d=measure(a,b)
+      if(d<2.65||away<64||order==='charge'){
+        const rank=c.rank[i]
+        if(rank>=2){
+          // Hold outside the thrust arc instead of piling into the lead.
+          const wing=rank%2?1:-1
+          return head(a,'support',b.x+wing*(2+rank%3*.45),b.z-direction(a.team)*2.6,3.3,dt)
+        }
+        if(rank===1&&d>2.7){
+          const side=a.x===b.x?(i%2?1:-1):Math.sign(a.x-b.x)
+          return head(a,'flank',b.x+1.55*side,b.z-direction(a.team)*.85,3.9,dt)
+        }
+        act(a,d<(a.role===3?2.6:2.22)?'strike':'pursue')
         a.target=b
         return false
       }
     }
-    if(away>.36){
-      actions.move(a,c.atX[i],c.atZ[i],c.speed[i],dt)
-      a.want=a.role===3?'pike':a.role===1?'charge':'run'
-    }else{
-      a.yaw=a.team?0:Math.PI
-      a.want=a.role===1?'pike':'ready'
+    // Detailed opponents are physically present but only the personal
+    // solver may hit them. Close the gap for a safe handoff, never ghost-hit.
+    if(!b&&threat?.detail&&a.role===1&&order!=='withdraw'&&(away<64||measure(a,threat)<2.75)){
+      const d=measure(a,threat)||1
+      a.yaw=Math.atan2(threat.x-a.x,threat.z-a.z)
+      if(d>2.75)return head(a,'screen',threat.x+(a.x-threat.x)*2.5/d,
+        threat.z+(a.z-threat.z)*2.5/d,3.6,dt)
+      act(a,'screen');a.want='pike';return true
     }
+    if(away>(a.intent==='watch'?1:.36))return head(a,order==='withdraw'?'withdraw':'return',c.atX[i],c.atZ[i],c.speed[i],dt)
+    act(a,'watch')
+    a.yaw=a.team?0:Math.PI
+    a.want=a.role===1?'pike':'ready'
     return true
   }
   function step(tick,available){
@@ -223,7 +383,8 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       fillFrontage(available)
     }
     grid.clear()
-    c.claimed.fill(0)
+    c.claimed.fill(0);c.aimed.fill(0)
+    for(const shot of army.shots??[])c.aimed[shot.target]++
     all(tick,snapshot)
     for(const g of groups){
       let slot=0,left=0,right=0
@@ -237,11 +398,15 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
         const k=ids[i],a=ranks[k],r=radius(k)
         if(a.mark!=null&&r&&Number.isFinite(score(k,a.mark,r))){
           c.target[k]=a.mark;c.claimed[a.mark]++
+          if(a.role===2||a.role===4)c.aimed[a.mark]++
         }
       }
     })
     near(tick,retarget,{period:3})
     far(tick,retarget,{period:9})
+    now=tick
+    troops(tick,observe)
+    coordinate(tick)
     const decide=formationStep({mode:1,companies:instruction,roster:ranks,champion:focus,tick,time:tick/30},
       {...actions,locked:()=>false})
     // Resolve movement and start attacks only after every decision has read
@@ -250,6 +415,12 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       for(;i<end;i++){
         const a=ranks[ids[i]]
         if(a.aim!=null||!a.hp)continue
+        if(a.clip==='hurt'){
+          act(a,'stagger')
+          a.frame+=2
+          if(a.frame<62)continue
+          a.frame=0;a.clip='ready'
+        }
         a.want='ready'
         decide(a,1/30)
         delete a.target
@@ -267,7 +438,7 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
   }
   function canTransfer(a){
     const s=groups[c.group[a.id]].state
-    return s.leader!==a.pid&&s.order!=='withdraw'
+    return a.clip!=='hurt'&&!(a.fallBackUntil>now||a.evadeUntil>now)&&s.leader!==a.pid&&s.order!=='withdraw'
   }
   return {step,canTransfer}
 }

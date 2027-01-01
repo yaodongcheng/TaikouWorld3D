@@ -1,3 +1,4 @@
+import {fieldArmy} from '../src/combat/field-army.mjs'
 import {commandRanks} from '../src/ai/battle-line.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -179,4 +180,128 @@ test('二备护卫按来向留在各翼，前列伤亡不会让后列穿过队�
   ranks[2].detail=true
   ai.step(15,[5])
   assert.deepEqual(orders,[1,2,3,4,3,4])
+})
+
+function skirmishFixture(positions){
+  const ranks=positions.map(([team,x,z,role=1,extra],id)=>({
+    pid:'s'+id,id,team,role,number:role,active:true,detail:false,home:x-3*(role===3?1.58:1.24),
+    x,z,hp:8,frame:0,clip:'ready',yaw:team?0:Math.PI,...extra
+  }))
+  const columns=[0,1].map(team=>({
+    team,unit:'u'+team,width:24,rows:[1,2,3,4].flatMap(number=>{
+      const members=ranks.filter(a=>a.team===team&&a.number===number).map(a=>a.pid)
+      return members.length?[{number,arm:['','spear','bow','horse','gun'][number],members,leader:members[0]}]:[]
+    })
+  }))
+  const focus=ranks[0]
+  const front={army:{tick:0,shots:[],moves:0,contacts:0,ranks},labels:{},start:0,t:0,
+    actors:[{id:focus.pid,x:focus.x,y:-focus.z,hp:8,dir:0}],combatTick:0}
+  const roster=Object.fromEntries(ranks.map(a=>[a.pid,{max:8}]))
+  function run(state,n){
+    const driver=fieldArmy(state,columns,roster,()=>100,commandRanks)
+    for(let k=0;k<n;k++){
+      state.combatTick+=2;state.t+=1/30
+      driver.step({})
+    }
+  }
+  return {front,ranks,run}
+}
+
+test('同一目标留出攻击间隔，旁边的枪兵掩护，个人战目标不受外围伤害',()=>{
+  const {front,ranks,run}=skirmishFixture([[0,12,12,1,{detail:true}],
+    [0,0,1.55],[0,-1.1,1.65],[0,1.1,1.65],[1,0,0],[1,12,10]])
+  run(front,1)
+  assert.equal(ranks.filter(a=>a.aim===4).length,1)
+  assert.equal(ranks.filter(a=>a.intent==='support').length,2)
+  assert.equal(ranks[5].intent,'screen')
+  run(front,7)
+  assert.equal(ranks.filter(a=>a.aim===4).length,1)
+  assert.equal(ranks[0].hp,8)
+  assert.equal(ranks[5].aim,undefined)
+})
+
+test('可见枪刺才会引发闪身，回避中存读保持同一伤情和冷却',()=>{
+  function attempt(yaw){
+    const f=skirmishFixture([[0,9,8,1,{detail:true}],[0,0,1.95,1,{yaw}],
+      [1,0,0,1,{clip:'stab',aim:1,frame:8}]])
+    f.run(f.front,1)
+    return f
+  }
+  const {front,ranks,run}=attempt(Math.PI)
+  assert.equal(ranks[1].intent,'evade')
+  const save=JSON.parse(JSON.stringify(front))
+  run(front,18);run(save,18)
+  assert.deepEqual(save.army,front.army)
+  assert.equal(ranks[1].hp,8)
+  const behind=attempt(0)
+  assert.notEqual(behind.ranks[1].intent,'evade')
+  behind.run(behind.front,15)
+  assert.equal(behind.ranks[1].hp,6)
+})
+
+test('受伤者脱离后归阵，原伤情保留，撤退军令打断再接敌',()=>{
+  const {front,ranks,run}=skirmishFixture([[0,12,8,1,{detail:true}],[0,0,1,1,{hp:2}],[1,0,-1]])
+  run(front,1)
+  assert.equal(ranks[1].intent,'recover')
+  const saved=JSON.parse(JSON.stringify(front))
+  run(front,37);run(saved,37)
+  assert.deepEqual(saved.army,front.army)
+  assert.equal(ranks[1].hp,2)
+  assert.notEqual(ranks[1].intent,'recover')
+  front.army.sides[0].stance='撤退'
+  run(front,70)
+  assert.equal(ranks[1].mark,null)
+  assert.equal(ranks[1].intent,'withdraw')
+})
+
+test('射手遇贴身危险脱离，友军临射入线时取消，离开后只记一次弹道',()=>{
+  for(const role of [2,4]){
+    const shoot=role===2?'bow':'volley'
+    const field=skirmishFixture([[0,0,9,1,{detail:true}],[0,0,10,role,
+      {clip:shoot,aim:2,frame:role===2?60:2}],[1,0,-10,1,{clip:'stab',aim:1}]])
+    const {front,run,ranks}=field
+    run(front,1)
+    assert.equal(front.army.blockedReleases,1)
+    assert.equal(front.army.shots.length,0)
+    assert.ok(['sidestep','holdFire'].includes(ranks[1].intent))
+    front.actors[0].x=6
+    run(front,34)
+    assert.equal(front.army.shots.length+(front.army.contacts||0),1)
+    run(front,30)
+    assert.equal(front.army.contacts,1)
+    assert.equal(ranks[2].hp,role===2?7:5)
+    const rush=skirmishFixture([[0,12,9,1,{detail:true}],[0,0,10,role],[1,0,7]])
+    rush.run(rush.front,1)
+    assert.equal(rush.ranks[1].intent,'disengage')
+    assert.ok(rush.ranks[1].z>10)
+    assert.equal(rush.ranks[1].aim,undefined)
+  }
+})
+
+test('中箭者按来向踉跄和散开，射手倒地不改变在途伤害或读档结果',()=>{
+  const {front,ranks,run}=skirmishFixture([[0,10,4,1,{detail:true}],[0,0,0],[1,0,-15,2,{hp:0}]])
+  front.army.shots.push({source:2,target:1,x:0,z:-15,tx:0,tz:0,age:9,life:10,power:1})
+  run(front,1)
+  assert.equal(ranks[1].hp,7)
+  assert.equal(ranks[1].clip,'hurt')
+  assert.equal(ranks[1].impact.dz,1)
+  assert.equal(front.army.shots.length,0)
+  const saved=structuredClone(front)
+  run(front,38);run(saved,38)
+  assert.deepEqual(saved.army,front.army)
+  assert.equal(ranks[1].intent,'scatter')
+  assert.ok(Math.abs(ranks[1].x)>.5)
+  assert.equal(front.army.contacts,1)
+})
+
+test('新射手优先选择未被同伴在途箭矢覆盖的敌人',()=>{
+  function choose(inFlight){
+    const {front,run,ranks}=skirmishFixture([[0,12,10,1,{detail:true}],[0,0,10,4],
+      [1,0,-2],[1,3,-2],[0,-3,10,2,{clip:"bow",frame:66,aim:2}]])
+    if(inFlight)front.army.shots.push({source:4,target:2,x:-3,z:10,tx:0,tz:-2,age:0,life:15,power:1})
+    run(front,1)
+    return ranks[1].aim
+  }
+  assert.equal(choose(false),2)
+  assert.equal(choose(true),3)
 })

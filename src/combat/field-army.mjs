@@ -1,5 +1,5 @@
 import {createSpatialGrid} from '@astra/engine/navigation'
-import {applyDamage} from './exchange.mjs'
+import {applyDamage,landProjectile} from './exchange.mjs'
 import {fighter} from './melee.mjs'
 import {fieldEquipment} from './armory.mjs'
 
@@ -71,19 +71,60 @@ export function fieldArmy(front,columns,people,formation,commandRanks){
   }
   function engage(a,b,key){
     a.want=key;a.yaw=angle(a,b);a.aim=b.id;a.frame=0
+    if(key==='stab')ranks[b.id].lastThreat=army.tick*2
   }
-  function damage(a,b,power){
+  function damage(a,b,power,shot){
     if(!a||!b?.hp||b.detail||!b.active||a.team===b.team)return
     if(applyDamage(b,power))army.contacts++
-    if(!b.hp){b.clip='fallBack';b.frame=0;b.mark=null;delete b.aim}
+    let fall='fallBack'
+    if(shot){
+      // Remember the incoming direction, not a live reference to the archer.
+      const d=Math.hypot(shot.tx-shot.x,shot.tz-shot.z)||1
+      const dx=(shot.tx-shot.x)/d,dz=(shot.tz-shot.z)/d
+      b.impact={tick:army.tick,x:b.x,z:b.z,dx,dz}
+      const along=dx*Math.sin(b.yaw)+dz*Math.cos(b.yaw)
+      if(b.role!==3){
+        if(Math.abs(along)<.65)fall='fallSide'
+        else if(along>0)fall='fallForward'
+        if(b.hp&&b.aim==null&&b.clip!=='hurt'){
+          b.clip='hurt';b.frame=0;b.mark=null
+        }
+      }
+    }
+    if(!b.hp){delete b.intent;b.clip=fall;b.frame=0;b.mark=null;delete b.aim}
+  }
+  // Freeze occupied ground before anyone moves. A bow clears the middle
+  // of its arc. A gun requires a clear lane throughout. Test again on release.
+  const bodies=ranks.map(a=>({id:a.id,team:a.team}))
+  function clearShot(a,b){
+    const dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz
+    if(len2<16)return false
+    let clear=true
+    grid.visit(a.x,a.z,4.5,p=>{
+      if(p.team!==a.team&&Math.hypot(a.x-p.x,a.z-p.z)<4.5)clear=false
+    })
+    if(!clear)return false
+    grid.visit((a.x+b.x)/2,(a.z+b.z)/2,Math.sqrt(len2)/2+.6,p=>{
+      if(!clear||p.id===a.id||p.team!==a.team)return
+      const t=((p.x-a.x)*dx+(p.z-a.z)*dz)/len2
+      if(t<=0||t>=1||a.role===2&&t>.18&&t<.82)return
+      if(Math.hypot(p.x-a.x-t*dx,p.z-a.z-t*dz)<.55)clear=false
+    })
+    return clear
   }
   function advanceStrike(a){
     const [event,end,reach,power]=strikes[a.clip]
     const b=ranks[a.aim]
     if(a.frame<event&&a.frame+2>=event&&b?.hp&&!b.detail&&range(a,b)<=reach){
       if(a.role===2||a.role===4){
+        if(!clearShot(a,b)){
+          army.blockedReleases=(army.blockedReleases??0)+1
+          delete a.aim;a.clip='ready';a.frame=0
+          return
+        }
         const life=Math.ceil(30*range(a,b)/(a.role===2?25:65))
-        army.shots.push({source:a.id,target:b.id,x:a.x,z:a.z,tx:b.x,tz:b.z,age:0,life:Math.max(1,life),power})
+        if(a.role===4)a.muzzle={tick:army.tick,x:a.x+Math.sin(a.yaw),z:a.z+Math.cos(a.yaw)}
+        army.shots.push({source:a.id,target:b.id,targetId:b.id,x:a.x,z:a.z,tx:b.x,tz:b.z,age:0,life:Math.max(1,life),power})
       }else if(Math.cos(angle(a,b)-a.yaw)>.35)damage(a,b,power)
     }
     a.frame+=2
@@ -110,21 +151,28 @@ export function fieldArmy(front,columns,people,formation,commandRanks){
       for(const key of ['stamina','medicine','stance'])b[key]=a.body?.[key]??p[key]
       out.body={stamina:actor.stamina,medicine:actor.medicine,stance:actor.stance}
       out.detail=false;out.clip=out.hp?'ready':'fallBack';out.frame=out.hp?0:50
-      a.detail=true;a.mark=null;army.moves++
+      a.detail=true;a.mark=null;delete a.intent;delete a.evadeUntil;army.moves++
       front.actors[i]=b;front.roster[i]=b.id
       combat.replace?.(front.actors,i)
     }
   }
-  const ai=commandRanks(army,columns,focus,{move,engage})
+  const ai=commandRanks(army,columns,focus,{move,engage,clearShot})
   function step(combat){
     copyNear()
     if(front.combatTick%2)return
     const tick=++army.tick
     for(const s of army.shots)if(++s.age>=s.life){
       const b=ranks[s.target]
-      if(Math.hypot(b.x-s.tx,b.z-s.tz)<1.45)damage(ranks[s.source],b,s.power)
+      s.targetId??=s.target
+      if(landProjectile(s,s.age,b,1.45))damage(ranks[s.source],b,s.power,s)
     }
     army.shots=army.shots.filter(s=>s.age<s.life)
+    grid.clear()
+    for(const a of ranks)if(a.hp&&a.active){
+      const p=bodies[a.id]
+      p.x=a.x;p.z=a.z
+      grid.add(p.x,p.z,p)
+    }
     for(const a of ranks){
       if(a.detail)continue
       if(!a.hp){a.frame=Math.min(a.frame+2,159);continue}

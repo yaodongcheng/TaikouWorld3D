@@ -222,7 +222,7 @@ export const owners=new Map([
     ['fieldEquipment','combat/armory.mjs'],['characterMotion','combat/character-motion.mjs'],['characterAudio','combat/character-audio.mjs'],
     ...['characterPose','characterGrip','characterOverlay','checkCharacterClips','battlePresentation'].map(fn=>[fn,'combat/character-pose.mjs']),
     ['createDuelEffects','combat/effects.mjs'],['deployRanks','web/sim/battle.mjs'],['commitWounds','web/sim/battle.mjs'],
-    ['regrouping','ai/tactics.mjs'],['defenseIntent','ai/tactics.mjs'],
+    ['attackRanks','ai/tactics.mjs'],['pressureWindow','ai/tactics.mjs'],['regrouping','ai/tactics.mjs'],['defenseIntent','ai/tactics.mjs'],
     ...['searchDue','selectOpponent','viewClearance','fieldSight'].map(fn=>[fn,'combat/spatial.mjs']),
     ['dojoSound','combat/sound.mjs'],['readWindup','ai/tactics.mjs'],
     ['fieldActions','web/shared/field-actions.mjs'],

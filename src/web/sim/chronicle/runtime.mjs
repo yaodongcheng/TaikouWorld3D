@@ -1076,7 +1076,10 @@ function validateArmy(sc,w,sk,front){
         index.set(pid,{team,u,c})
     }
   })
-  const {sides,decisions}=front.army
+  const {sides,decisions,behaviour}=front.army
+  if(behaviour!=null&&(!Array.isArray(behaviour)||behaviour.length!==units.length||
+      behaviour.some(row=>!row||Array.isArray(row)||typeof row!=='object'||
+        Object.values(row).some(v=>!Number.isSafeInteger(v)||v<0))))throw Error('备队行动记录损坏')
   // Earlier saves have neither a command ledger nor cadence counters.
   if(sides!=null||decisions!=null){
     const percent=n=>Number.isFinite(n)&&n>=0&&n<=100
@@ -1103,6 +1106,12 @@ function validateArmy(sc,w,sk,front){
   if(!Number.isSafeInteger(tick)||tick<0||ranks.length!==index.size||shots.some(s=>!ranks[s.source]||!ranks[s.target]))throw Error('军阵存档损坏')
   for(const [i,a] of ranks.entries()){
     const spec=index.get(a.pid)
+    if([a.evadeAfter,a.evadeUntil,a.fallBackUntil,a.rejoinUntil,a.lastThreat].some(t=>t!=null&&(!Number.isSafeInteger(t)||t<0))||
+        a.fallBackUntil!=null&&![a.coverX,a.coverZ].every(Number.isFinite)||
+        [a.impact,a.muzzle].some(p=>p!=null&&(!Number.isInteger(p.tick)||p.tick<0||p.tick>tick||![p.x,p.z].every(Number.isFinite)))||
+        a.impact!=null&&![a.impact.dx,a.impact.dz].every(Number.isFinite)||
+        a.aim!=null&&(!Number.isInteger(a.aim)||!ranks[a.aim]||ranks[a.aim].team===a.team||
+          !['stab','cut','bow','volley'].includes(a.clip)))throw Error('备队动作记录损坏')
     if(!spec||a.id!==i||a.unit!==spec.u||a.team!==spec.team||a.number!==spec.c.number||
         a.role!==({spear:1,bow:2,horse:3,gun:4})[spec.c.arm]||a.captain!==(spec.c.leader===a.pid)||
         !Number.isInteger(a.hp)||a.hp<0||a.hp>w.people[a.pid].max||![a.x,a.z,a.frame,a.yaw].every(Number.isFinite)||

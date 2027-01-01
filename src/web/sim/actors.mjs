@@ -262,7 +262,33 @@ export async function formationFigures(scene,renderer,sun,pack){
     return mesh
   }
   const shaft=new T.MeshLambertMaterial({color:0x54391e})
-  const bolts=instances(new T.BoxGeometry(.025,.025,.82),shaft,1000)
+  const bolts=instances(new T.BoxGeometry(.034,.034,.88),shaft,1000)
+  const particles=(fragmentShader,blending)=>instances(new T.PlaneGeometry(1,1),
+    new T.ShaderMaterial({vertexShader:pack.billboard,fragmentShader,transparent:true,depthWrite:false,blending}),4000)
+  const smoke=particles(pack.dust,T.NormalBlending),flash=particles(pack.spark,T.AdditiveBlending)
+  const trace=instances(new T.BoxGeometry(.035,.035,1.6),
+    new T.MeshBasicMaterial({color:0xffdfa1,transparent:true,opacity:.68,depthWrite:false}),1000)
+  function puff(mesh,x,y,z,size,alpha){
+    if(mesh.count>=mesh.instanceMatrix.count)return
+    obj.matrix.makeScale(size,size,alpha).setPosition(x,y,z)
+    mesh.setMatrixAt(mesh.count++,obj.matrix)
+  }
+  function missileEffects(a,tick){
+    const m=a.muzzle
+    if(m&&tick-m.tick<36){
+      const t=(tick-m.tick)/30
+      if(t<.14)puff(flash,m.x,1.33,m.z,.85,1.5-t*10)
+      for(let j=0;j<3;j++)
+        puff(smoke,m.x+t*(.6-j*.32),1.32+t*(.6+j*.37),m.z,.56+1.1*t,.72*(1-t/1.2))
+    }
+    const p=a.impact
+    if(p&&tick-p.tick<13){
+      const t=(tick-p.tick)/30
+      const x=p.x-p.dx*.28,z=p.z-p.dz*.28
+      if(t<.11)puff(flash,x,1.3,z,.42,.85-t*6)
+      puff(smoke,x+t*p.dx,1.25+t*.43,z+t*p.dz,.44+t*1.5,.8-t*1.8)
+    }
+  }
   const flags=instances(new T.BoxGeometry(.58,1.17,.02),new T.MeshLambertMaterial(),16)
   const poles=instances(new T.CylinderGeometry(.023,.023,3.3,6),shaft,16)
   const shadows=instances(new T.CircleGeometry(.55,10).rotateX(-Math.PI/2),new T.MeshBasicMaterial({
@@ -274,7 +300,7 @@ export async function formationFigures(scene,renderer,sun,pack){
   }
   return (army,camera)=>{
     for(const b of batches)b.g.instanceCount=0
-    for(const mesh of [flags,poles,bolts,shadows])mesh.count=0
+    for(const mesh of [flags,poles,bolts,shadows,flash,smoke,trace])mesh.count=0
     if(!army)return
     const focal=innerHeight/(2*Math.tan(camera.fov*Math.PI/360))
     let full=0
@@ -285,6 +311,7 @@ export async function formationFigures(scene,renderer,sun,pack){
     const pennants=commander?army.ranks.filter(a=>a.team===0&&a.hp&&a.active&&
       a.number===commander.number&&a!==bearer&&a!==commander).slice(0,3):[]
     for(const a of army.ranks){
+      missileEffects(a,army.tick)
       if(pennants.includes(a)&&point.set(a.x,1,a.z).distanceToSquared(camera.position)>10){
         const x=a.x-.24*Math.sin(a.yaw),z=a.z-.24*Math.cos(a.yaw)
         flags.setColorAt(flags.count,new T.Color(0x28649f))
@@ -325,11 +352,12 @@ export async function formationFigures(scene,renderer,sun,pack){
       }
     }
     for(const s of army.shots){
-      const d=s.age/s.life,x=s.tx-s.x,z=s.tz-s.z,h=s.life/12
-      put(bolts,s.x+x*d,1.35+d*(1-d)*h,s.z+z*d,Math.atan2(x,z),-Math.atan2(h*(1-2*d),Math.hypot(x,z)))
+      const gun=army.ranks[s.source].role===4
+      const d=s.age/s.life,x=s.tx-s.x,z=s.tz-s.z,h=gun?0:s.life/12
+      put(gun?trace:bolts,s.x+x*d,1.35+d*(1-d)*h,s.z+z*d,Math.atan2(x,z),-Math.atan2(h*(1-2*d),Math.hypot(x,z)))
     }
     for(const b of batches)b.body.needsUpdate=b.motion.needsUpdate=true
-    for(const mesh of [flags,poles,bolts,shadows])mesh.instanceMatrix.needsUpdate=true
+    for(const mesh of [flags,poles,bolts,shadows,flash,smoke,trace])mesh.instanceMatrix.needsUpdate=true
     if(flags.instanceColor)flags.instanceColor.needsUpdate=true
   }
 }

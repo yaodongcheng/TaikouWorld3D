@@ -38,3 +38,16 @@ export function readWindup(a,p,d,age,clear,threshold=a.profile.guard){
     return 'guard'
   }
 }
+
+
+// Group pressure is per visible opponent. An ongoing windup keeps its
+// reservation. Rank ties are broken by stable identity rather than array order.
+export function attackRanks(active,target,range){
+  return [...active].sort((a,b)=>range(a,target)-range(b,target) ||
+    (a.id<b.id?-1:a.id>b.id?1:0)).map((actor,rank)=>({
+      actor,rank,role:rank===0?'lead':rank<3?'flank':'reserve'
+    }))
+}
+export function pressureWindow(slots,defender,age){
+  return slots.available && (!slots.used || defender.stamina<18 || age-(defender.lastThreat??0)>=18)
+}

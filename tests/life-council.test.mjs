@@ -486,6 +486,8 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   for(const corrupt of [
     w=>w.companies.oda.push(w.companies.oda[1]),
     w=>w.companies.ima[0].leader='hideyoshi',
+    w=>w.field.front.army.ranks[8].fallBackUntil=3,
+    w=>w.field.front.army.behaviour[1].fire=-1,
     w=>w.field.front.army.sides[1].companies[0].leader='hideyoshi',
     w=>w.field.front.army.sides[0].companies[0].arm='invented',
     w=>w.field.front.army.ranks[8].pid='hideyoshi'
@@ -512,6 +514,7 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   }
   const checkpoint=game.save()
   const older=JSON.parse(checkpoint.world)
+  delete older.field.front.army.behaviour
   delete older.field.front.army.sides
   delete older.field.front.army.decisions
   const upgraded=experience(survey,{...checkpoint,world:JSON.stringify(older)}).engage()
@@ -529,6 +532,10 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   advance(resume,180);advance(session,180)
   assert.deepEqual(resume.front.army,session.front.army)
   assert.ok(session.front.army.contacts>0)
+  for(const actions of session.front.army.behaviour){
+    assert.ok(actions.fire>0&&actions.strike>0)
+    assert.ok(actions.support||actions.flank)
+  }
   const returned=session.game.fight({leave:true},fixtureContact)
   const battle=JSON.parse(game.save().world)
   const handled=battle.skirmishes[session.skirmish.id].physical

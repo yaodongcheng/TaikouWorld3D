@@ -48,9 +48,17 @@ def formation_assets(root):
     allowed = ('bind','parents','army','horse','meshes','textures','normals')
     pack = {k:data[k] for k in allowed}
     pack['army'] = {k:v for k,v in pack['army'].items() if k in
-                    ('run','idle','ready','charge','cut','stab','pike','bow','volley','fallBack')}
+                    ('run','idle','ready','charge','cut','stab','pike','bow','volley','hurt','fallForward','fallSide','fallBack')}
     def shader(source, name):
         return re.search(r'const '+name+r'=`([^`]+)`', source).group(1)
+    # Import only the existing field particle shader literals.
+    effects = (base/'army.js').read_text('utf8')
+    def particle(key, stage):
+        block = effects.split('const '+key+'=instances(',1)[1].split('}))',1)[0]
+        return re.search(stage+r'Shader:`([^`]+)`',block).group(1)
+    pack['billboard'] = particle('wake','vertex')
+    pack['dust'] = particle('wake','fragment')
+    pack['spark'] = particle('flares','fragment')
     source = (base/'actors.js').read_text('utf8')
     surface = shader((base/'surface.js').read_text('utf8'), 'surfaceModel')
     # Rainy field lighting washes out the lab's thread-only team colours.
