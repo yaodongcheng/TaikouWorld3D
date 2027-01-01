@@ -191,6 +191,34 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:12
 #field[data-mode=column] .words{font-size:1.8cqw}
 #ow-theater{position:fixed;inset:0;z-index:130;background:#13202a;color:#fff0cd;--sheet:var(--paper)}
 #ow-theater>canvas{touch-action:none}
+/* Ford L17, W13 and L19 */
+#ow-theater .company-entry.general{top:14%;bottom:auto;width:12cqw;display:flex;align-items:center;justify-content:flex-end;gap:.8cqw;padding:0;background:none;border:0;box-shadow:none;color:#ffedc4;text-shadow:0 .16cqw .24cqw #140d08,0 0 .72cqw #100b04;filter:var(--lift)}
+#ow-theater .company-entry.general b{display:grid;place-items:center;width:2.48cqw;height:1.93cqw;background:#121f28;border:1px solid #d9b87a;border-radius:.25cqw;font:1.33cqw Georgia,serif}
+.corps .corps-list{pointer-events:auto}
+.corps-clock,.corps-list,.corps-return{position:absolute;top:3%;left:2%;display:flex;gap:.35cqw}
+.corps .corps-return{align-items:center;left:auto;right:2%}
+.corps-list{top:13%;flex-direction:column;gap:.7cqw}
+.corps .paper-button.corps-card{width:21cqw;height:6.1cqw;padding:.42cqw;text-align:left;position:relative}
+.corps-card i{float:left;display:grid;place-items:center;height:4.9cqw;width:4.5cqw;margin-right:.8cqw;background:50% 9.5%/344% auto no-repeat #142a33;color:#ffda92;border:1px solid #cbae79;font:2cqw var(--kai)}
+.corps-card span{display:block;font-size:1.32cqw;line-height:1.45}
+.corps-card em{display:block;height:.24cqw;background:#a14229;max-width:13cqw;overflow:hidden}
+.corps-card.selected{outline:.16cqw solid #ffdf90}
+.corps .unit-flag:disabled{color:#ffdf90;filter:none;pointer-events:auto}
+.corps .unit-flag{z-index:1}
+.corps .unit-flag.self{border-color:#ffe598}
+.corps .unit-flag:after{content:'';position:absolute;bottom:0;left:0;height:.2cqw;width:var(--morale);background:#cb5741}
+.corps .file-pins{pointer-events:none}
+.corps .file-pins i{height:1.32cqw;background:#e8b23433}
+.corps .corps-wheel{z-index:2}
+.corps-wheel{position:absolute;width:31cqw;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:repeating-conic-gradient(from 30deg,#c5a776 0 .33deg,#12222aea .33deg 60deg);border:.16cqw double #d1af74;box-shadow:0 .3cqw 1.2cqw #0009,inset 0 0 0 .38cqw #1b252b,inset 0 0 0 .46cqw #ad925e;pointer-events:auto}
+.corps-wheel span,.corps-wheel .sector{position:absolute;transform:translate(-50%,-50%);text-align:center;left:50%;top:50%}
+.corps-wheel span{background:#101b23;border:1px solid #ba9d69;border-radius:50%;width:11cqw;aspect-ratio:1;display:grid;place-items:center}
+.corps .corps-wheel .sector{background:none;border:none;box-shadow:none;color:#ffedc4;padding:0;width:8.4cqw;height:4.5cqw}
+.corps .corps-wheel .sector:enabled:hover{color:#ffe58e;text-shadow:0 0 .5cqw #fc3}
+.corps .corps-wheel .sector:disabled{opacity:.45}
+.corps-wheel .move{top:16%}.corps-wheel .skill{top:84%}
+.corps-wheel .hold,.corps-wheel .follow{top:33%}.corps-wheel .withdraw,.corps-wheel .auto{top:67%}
+.corps-wheel .hold,.corps-wheel .withdraw{left:79%}.corps-wheel .auto,.corps-wheel .follow{left:21%}
 /* Ford L06–L07. The command surface leaves terrain input on the live canvas. */
 #ow-theater .company-entry{position:absolute;right:3.55%;bottom:23.2%;width:17.4cqw;height:3.55cqw;font-weight:bold}
 #ow-theater .issuing>:not(.company-orders){display:none!important}

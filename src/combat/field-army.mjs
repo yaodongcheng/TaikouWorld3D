@@ -15,12 +15,14 @@ const armName={spear:'足轻',bow:'足轻（弓）',horse:'骑兵',gun:'铁炮'}
 
 export function fieldArmy(front,columns,people,formation,commandRanks,site){
   const old=front.army
+  const reverse=!!columns[0].post
   if(!old){
     const ranks=[]
     for(const {team,unit,rows,commander} of columns){
       let order=0
       let guards=0
-      const post=team&&site?.standard?site.standard:{x:-10,z:team?-24:24}
+      const north=reverse?!team:!!team
+      const post=north?(site?.standard??columns[0].post??{x:-10,z:-24}):{x:-10,z:24}
       // Stagger the files, keeping the captains with their own formations.
       const files=[0,-10,0,10,-20,20]
       let vanguard=0
@@ -31,23 +33,23 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
       for(const {pid,i,c} of line){
         const role=roles[c.arm],detail=front.roster.includes(pid)
         let x=files[c.number]+(i%7-3)*(role===3?1.58:1.24)
-        let z=(team?-1:1)*(9+Math.floor(i/7)*1.65+(role===2||role===4?4:0))
+        let z=(north?-1:1)*(9+Math.floor(i/7)*1.65+(role===2||role===4?4:0))
         // Keep both army commanders under their standards. The player's
         // own files enter alongside the close escort, not behind the camera.
         const command=commander?commander===pid:c.leader===pid&&c.number===1
         if(command)({x,z}=post)
         const guard=commander&&c.leader===commander&&role===1&&!command&&!detail&&guards<2
           ?(++guards===1?-1:1):0
-        if(guard){x=post.x+guard*1.8;z=post.z+(team?3:-3)}
-        const escort=!team&&c.members.includes(front.actors[0].id)&&!detail&&role===1&&vanguard<4
+        if(guard){x=post.x+guard*1.8;z=post.z+(north?3:-3)}
+        const escort=!team&&!guard&&c.members.includes(front.actors[0].id)&&!detail&&role===1&&vanguard<4
         if(escort){
           x=(vanguard%2?1:-1)*(3.7+Math.floor(vanguard/2)*1.25)
-          z=2+Math.floor(vanguard/2)*1.35
+          z=north?post.z+4+Math.floor(vanguard/2)*1.35:2+Math.floor(vanguard/2)*1.35
           vanguard++
         }
         ranks.push({pid,id:ranks.length,team,unit,number:c.number,role,captain:c.leader===pid,
           command,guard,escort,standard:escort&&vanguard===1,
-          hp:people[pid].hp,x,z,y:0,yaw:team?0:Math.PI,home:x,detail,
+          hp:people[pid].hp,x,z,y:0,yaw:north?0:Math.PI,home:x,detail,
           order:order++,active:detail,clip:'ready',frame:(order*37)%130,mark:null})
       }
     }
@@ -162,7 +164,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
       const actor=front.actors[i],out=byId.get(actor.id)
       // Keep the commander in the same slot through the end of combat.
       // A fallen commander must still be in the named casualty ledger.
-      if(out.command)continue
+      if(out.command||reverse&&actor.pressLeader&&out.hp)continue
       const challenge=exposed&&!chief.detail&&out.team===chief.team
       if(!out.hp){
         out.down=(out.down||0)+1
@@ -288,10 +290,10 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
     if(tick%4===0&&focus.hp)nearby(combat)
     syncOrders()
   }
-  function issue(kind,point){
-    if(front.outcome||front.actors[0].id!==focus.pid||!ai.issue(kind,point))return false
+  function issue(kind,point,number){
+    if(front.outcome||front.actors[0].id!==focus.pid||!ai.issue(kind,point,number))return false
     syncOrders()
     return true
   }
-  return {step,copyNear,issue,preview:ai.preview,company:()=>front.outcome||front.actors[0].id!==focus.pid?null:ai.company()}
+  return {step,copyNear,issue,roster:ai.roster,preview:ai.preview,company:()=>front.outcome||front.actors[0].id!==focus.pid?null:ai.company()}
 }

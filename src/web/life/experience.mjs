@@ -80,7 +80,15 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     a.equipment??=fieldEquipment(a,{melee:armed?'katana':null,ranged:armed?'bow':null})
     g.bindResident(a)
   }
-  const person=role=>s.people[id(role)],me=()=>s.people[g.control]
+  if(s.trip?.post){
+    const {post,actor}=s.trip,state=g.state()
+    const unit=state.people[g.control]?.unit
+    if(s.phase!=='travel'||!s.trip.order||!s.people[actor]||post.id!==g.control||post.unit!==unit||
+       !state.orders.some(o=>o.id===post.order&&o.unit===unit&&o.state==='completed'))
+      throw Error('接管人物与军阵不符')
+    post.name=sc.people[g.control].name
+  }
+  const person=role=>s.people[id(role)],me=()=>s.trip?.post??s.people[g.control]
   const hero=person('retainer')
   person('merchant').careerSite='town'
   if(!s.trip?.order)hero.careerSite??=s.townVisited&&s.council.assignments[hero.id]?.status==='active'?'town':'kiy'
@@ -314,8 +322,8 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   }
   function itinerary(){
     const t=s.trip,a=me()
-    if(!t||t.actor!==a.id)return null
-    if(t.order)return {from:gates[t.from],actor:a.id,name:a.name,money:a.money,rice:a.rice,column:journey.column()}
+    if(!t||(t.post?.id??t.actor)!==a.id)return null
+    if(t.order)return {from:gates[t.post?.from??t.from],actor:a.id,name:a.name,money:a.money??0,rice:a.rice??0,column:journey.column()}
     return {from:gates[t.from],to:gates[t.to],actor:a.id,name:a.name,money:a.money,rice:a.rice,
       position:t.position,elapsed:t.elapsed,mounted:!!a.equipment?.horse}
   }
@@ -771,7 +779,41 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       walk(a,dx*dt*2.65,dy*dt*2.65)
     }
   }
+  function body(p){
+    const {hp,max,stamina,medicine,merit}=p
+    return {hp,max,stamina,medicine,merit}
+  }
   function switchTo(target){
+    // Development takeover is allowed only at a witnessed contact, never
+    // while a field owns the bodies. Keep the original journey intact.
+    if(s.phase==='travel'&&s.trip?.order){
+      const d=s.council.dispatch,trip=s.trip
+      if(trip.post){
+        if(target!==trip.actor||!['contact','station'].includes(d.stage))return false
+        if(!g.act('接管',target,true).ok)return false
+        trip.heard??={}
+        trip.heard[trip.post.id]=trip.post.facts
+        delete trip.post
+        if(d.stage==='station'){
+          d.after=g.battleReport(d.battle)
+          delete d.result;delete d.frontNews
+          d.stage='reportBattle'
+          Object.assign(hero,body(g.state().people[target]))
+        }
+        d.read=0;note('接管');return true
+      }
+      if(d.stage!=='contact'||g.control!==trip.actor)return false
+      const state=g.state(),p=state.people[target],unit=state.units[p?.unit]
+      const battle=state.skirmishes[unit?.skirmish]
+      if(!battle||battle.status!=='active'||battle.id!==journey.column()?.contact||
+        sc.sites[battle.site]?.headquarters?.unit!==unit.id||
+        (unit.acting??sc.units[unit.id].leader)!==target||battle.participated?.includes(target))return false
+      const order=state.orders.findLast(o=>o.unit===unit.id&&o.to===unit.at&&o.state==='completed')
+      if(!order||!g.act('接管',target,true).ok)return false
+      trip.post={id:target,unit:unit.id,name:sc.people[target].name,rank:'军团长',
+        order:order.id,from:unit.home,equipment:p.equipment,facts:trip.heard?.[target]??[],...body(p)}
+      d.read=0;note('接管');return true
+    }
     if(['resting','practice'].includes(s.council.dispatch.stage)||s.phase!=='free'||!['lord','friend','guard','retainer'].includes(s.people[target]?.role))return false
     const result=g.act('接管',target,true)
     if(!result.ok)return false
@@ -833,7 +875,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
         // its existing acknowledgement.
         session.game.returnToColumn=!input.leave
         const actor=frame.actors[0]
-        Object.assign(hero,{hp:actor.hp,stamina:actor.stamina,medicine:actor.medicine})
+        Object.assign(me(),{hp:actor.hp,stamina:actor.stamina,medicine:actor.medicine})
         note('本队接战 · '+frame.result.outcome)
       }
       return frame

@@ -1159,12 +1159,22 @@ function validateArmy(sc,w,sk,front){
           !phase(side,['advance','assault','hold','withdraw'])||side.companies?.length!==rows.length)
         throw Error('备队军令损坏')
       for(const [n,c] of rows.entries()){
-        const g=side.companies[n],m=g?.manual
-        if(m!=null&&(team!==0||m.by!==w.control||m.by!==g.leader||!point(m)||Math.abs(m.x)>25||Math.abs(m.z)>26||
-            !count(m.tick)||m.tick>tick||!count(m.width)||m.width<1||m.width>12||!count(m.angle)||m.angle>7||
-            !['move','follow','charge','hold','withdraw'].includes(m.kind)||
-            ({move:'advance',follow:'escort',charge:'charge',hold:'hold',withdraw:'withdraw'})[m.kind]!==g.order))
-          throw Error('备队口令损坏')
+        const g=side.companies[n]
+        const commander=team===0&&sc.sites[sk.site]?.headquarters?.unit===u&&leaderOf(sc,w,u)===w.control
+        if(g?.rallyAt!=null&&(!g.scattered||!count(g.rallyAt)||g.rallyAt>tick))throw Error('备队整队时刻损坏')
+        if(g?.scattered!=null&&(!commander||typeof g.scattered!=='boolean'||g.leader===w.control))
+          throw Error('备队整队状态损坏')
+        for(const [m,pending] of [[g?.manual,false],[g?.pending,true]]){
+          if(m==null)continue
+          const relay=commander&&m.issuer===w.control&&m.by!==w.control&&count(m.arrival)&&
+            m.arrival>m.tick&&m.arrival<=m.tick+400&&(pending||m.arrival<=tick)
+          if(team!==0||(!relay&&(pending||m.issuer!=null||m.by!==w.control||commander))||
+              !m.by||m.by!==g.leader||!point(m)||Math.abs(m.x)>25||Math.abs(m.z)>26||
+              !count(m.tick)||m.tick>tick||!count(m.width)||m.width<1||m.width>12||!count(m.angle)||m.angle>7||
+              !['move','follow','charge','hold','withdraw'].includes(m.kind)&&!(pending&&m.kind==='auto')||
+              !pending&&({move:'advance',follow:'escort',charge:'charge',hold:'hold',withdraw:'withdraw'})[m.kind]!==g.order)
+            throw Error('备队口令损坏')
+        }
         if(g?.number!==c.number||g.arm!==c.arm||!count(g.changes)||!percent(g.spirit)||
             !phase(g,['form','advance','hold','withdraw','escort','cover','flank','charge','regroup','rescue'])||
             (g.leader!==null&&!c.members.includes(g.leader))||(!g.changes&&g.leader!==null&&g.leader!==c.leader))
@@ -1529,7 +1539,10 @@ export function chronicle(sc, map, options = {}, saved = null) {
     // A rout has a real path but no new order. Never mistake completion
     // of the outbound order for arrival back at the garrison.
     const target=u.path?.goal??order.to
-    return {company:squad?companyName(squad.number):null,commander:leaderOf(sc,w,unit),
+    const side=sc.units[unit].side,commander=leaderOf(sc,w,unit)
+    const enemy=w.skirmishes[u.skirmish]?.units.find(id=>sc.units[id].side!==side)
+    return {company:squad?companyName(squad.number):null,commander,side,
+      commanderName:sc.people[commander]?.name??'本队',enemySide:enemy&&sc.units[enemy].side,
       x:point.x,y:point.y,heading:Math.atan2(next.y-point.y,next.x-point.x),
       unit,issuedAt:u.path?.start??order.issuedAt,arrival:u.path?.end??order.arrival,now:w.now,site:u.at,
       target,siteName:sc.sites[u.at]?.name,goalName:sc.sites[target]?.name,contact:u.skirmish,
@@ -1685,6 +1698,12 @@ export function chronicle(sc, map, options = {}, saved = null) {
     }
     const woundedIds=actors.filter(a=>!a.hp).map(a=>a.id)
     const fallenIds=result.fallen
+    if(result.outcome==='突围'){
+      const camp=sc.sites[sk.site]?.headquarters,p=actors[0]
+      if(!camp||!ranks||!p.hp||camp.unit!==personUnit(sc,w,p.id)||-p.y>camp.rear||
+        Math.abs(p.x-camp.x)>camp.width/2||!changeStance(sc,w,p.id,'撤退').ok)
+        throw Error('主将尚未脱离本阵')
+    }
     // Campaign morale stayed frozen during personal control. Derive its
     // one debit from the same casualties, never debit the preview as well.
     if(ranks)for(const side of w.field.front.army.sides){

@@ -509,6 +509,70 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
     assert.ok(game.briefing,game.place)
   }
   assert.equal(game.briefing.stage,'contact')
+  // Clone the moment of contact. Neither the battlefield nor its reports
+  // are duplicated when control moves across the line.
+  {
+    const ambush=experience(survey,game.save()),before=ambush.now
+    assert.equal(ambush.switchTo('ieyasu'),false)
+    assert.equal(ambush.switchTo('yoshimoto'),true)
+    assert.equal(ambush.now,before)
+    assert.equal(ambush.itinerary().column.side,'ima')
+    assert.equal(ambush.player.facts.includes('丸根砦告急'),false)
+    const wrong=ambush.save()
+    wrong.town.trip.post.id='hideyoshi'
+    assert.throws(()=>experience(survey,wrong),/接管人物/)
+    const warning=ambush.briefing.words
+    ambush.readDispatch()
+    assert.equal(ambush.switchTo('hideyoshi'),true)
+    assert.equal(ambush.switchTo('yoshimoto'),true)
+    assert.ok(ambush.player.facts.includes(warning))
+    while(ambush.briefing)ambush.readDispatch()
+    const defense=ambush.engage()
+    const {front,game:commander}=defense
+    assert.equal(front.actors[0].id,'yoshimoto')
+    assert.equal(front.actors[0].y,23)
+    assert.equal(ambush.switchTo('hideyoshi'),false)
+    assert.equal(commander.commandRoster().length,5)
+    assert.equal(commander.commandRoster().filter(r=>r.scattered).length,4)
+    assert.equal(commander.issueCompany('hold',{},2),false)
+    for(let i=0;i<300&&!commander.commandRoster().some(r=>r.ready);i++)commander.fight({x:0,y:0,guard:true},fixtureContact)
+    const {number}=commander.commandRoster().find(r=>r.ready)
+    const file=front.army.sides[0].companies[number-1]
+    assert.equal(commander.issueCompany('hold',{},1),false)
+    assert.equal(commander.issueCompany('hold',{},6),false)
+    assert.equal(commander.issueCompany('follow',{},number),true)
+    assert.ok(file.pending&&!file.manual)
+    assert.equal(commander.issueCompany('withdraw',{},number),false)
+    const pending=ambush.save(),forged=JSON.parse(pending.world)
+    forged.field.front.army.sides[0].companies[number-1].pending.issuer='hideyoshi'
+    assert.throws(()=>experience(survey,{...pending,world:JSON.stringify(forged)}),/口令/)
+    const resumed=experience(survey,pending).engage()
+    const relay=resumed.front.army.sides[0].companies[number-1]
+    assert.deepEqual(relay.pending,file.pending)
+    for(let i=0;i<240&&relay.pending;i++)resumed.game.fight({x:0,y:0,guard:true},fixtureContact)
+    assert.equal(relay.manual.issuer,'yoshimoto')
+    assert.equal(relay.order,'escort')
+    const fallen=front.army.ranks.find(a=>a.pid===file.leader)
+    fallen.hp=0
+    for(let i=0;i<35;i++)commander.fight({x:0,y:0,guard:true},fixtureContact)
+    assert.notEqual(file.leader,fallen.pid)
+    assert.ok(!file.pending&&!file.manual)
+    const flee=experience(survey,pending),escape=flee.engage()
+    for(let i=0;i<200&&!escape.front.result;i++)escape.game.fight({x:0,y:1},fixtureContact)
+    assert.equal(escape.front.result.outcome,'突围')
+    for(let i=0;i<180&&flee.area.council.dispatch.stage!=='station';i++){
+      if(flee.briefing)flee.readDispatch()
+      else flee.advanceColumn(1)
+    }
+    assert.equal(flee.area.council.dispatch.stage,'station')
+    assert.equal(flee.area.council.dispatch.after.won,false)
+    const returned=experience(survey,flee.save()),now=returned.now
+    assert.equal(returned.switchTo('hideyoshi'),true)
+    assert.equal(returned.now,now)
+    assert.equal(returned.itinerary().column.side,'oda')
+    assert.equal(returned.briefing.stage,'reportBattle')
+    assert.equal(returned.area.council.dispatch.after.won,true)
+  }
   game.readDispatch()
   const session=game.engage()
   assert.ok(session)

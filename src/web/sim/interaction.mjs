@@ -264,6 +264,11 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     if(!running||e.altKey||e.ctrlKey||e.metaKey)return
     unlock()
     if(e.target?.closest?.('.company-orders,.company-entry')&&['Enter','Space'].includes(e.code))return
+    if(e.code==='KeyY'&&panel.hidden&&command?.general){
+      e.preventDefault()
+      if(!e.repeat)(command.active?command.close():command.open())
+      return
+    }
     if(command?.active){
       if(e.code==='Tab')return
       e.preventDefault()
@@ -417,7 +422,9 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     const a=actors[0]
     if(lock&&!actors.some(b=>b.id===lock&&b.hp&&(!site||combat.visible(a,b))))select()
     const target=actors.find(b=>b.id===lock)
-    const view=rig.step(dt,pos(visible[0]),target?pos(visible[actors.indexOf(target)]):null)
+    const anchor=pos(visible[0])
+    if(command?.general&&command.active)anchor[1]-=10
+    const view=rig.step(dt,anchor,target?pos(visible[actors.indexOf(target)]):null)
     site?.frameView(view,pos(visible[0]),overhead)
     placeCharacterCamera(camera,view,Math.sin(age*2.4)*impulse)
 
@@ -534,7 +541,9 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     for(const obj of forest)obj.visible=!camp
     scene.fog.density=site?.014:camp||front?.army ? .023:.038
     sun.position.set(camp?-19:14,24,10)
-    rig=createViewRig({distance:4.8,pitch:.29,height:1.36,shoulder:.65,overheadDistance:13.4,obstruction:clearance[+camp]})
+    rig=createViewRig({yaw:front?.labels?.defending?-Math.PI/2:Math.PI/2,distance:4.8,pitch:.29,height:1.36,shoulder:.65,
+      overheadYaw:front?.labels?.defending?-Math.PI/2:Math.PI/2,
+      overheadDistance:front?.labels?.defending?32:13.4,obstruction:clearance[+camp]})
     rig.setMode(overhead?'overhead':'follow')
     field.view(overhead)
     start=sim.time;time=0;skip=false;lock=null

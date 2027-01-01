@@ -303,7 +303,7 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
   // Orders belong to the commander. Reading a dispatch never accepts, declines
   // or changes it. Record only what was actually said in the player's presence.
   function column(){
-    const point=g.column(d.order)
+    const point=g.column(s.trip?.post?.order??d.order)
     if(!point)return null
     const waiting=d.stage==='gather'
     point.regroup=d.stage==='regroup'||d.stage==='frontNews'
@@ -312,6 +312,7 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
     point.status=point.regroup?(d.result?.outcome==='负伤'?'负伤归队':'本队交锋')+' · 第'+(point.round+1)+'合':d.stage==='returning'?
       (d.after.won?'班师':'撤回')+' · '+point.goalName:point.contact?'两军接战':
       waiting?'热田 · 等候后队':point.arrived?point.siteName+' · 候命':'随军赴'+point.goalName
+    if(d.stage==='station')point.status=point.siteName+' · 整队'
     return point
   }
   function briefing(){
@@ -333,25 +334,27 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
       lines=[[chief,'过了中岛砦，直取义元本阵！不许为争首级掉队！'],
         [hero.name,'（宁宁还等着我回去呢……得活着挣下这份功劳！）']]
     }else if(d.stage==='contact'){
-      lines=[['足轻','木下大人，今川的前锋就在前面！'+(point.company||'本队')+'跟上，护住队旗！']]
+      lines=s.trip.post?[['忍者','报！织田军趁雨杀入本阵了！'],['近卫','主公，诸队还在收拢！请随我等守住阵门，后帐尚有退路！']]:
+        [['足轻','木下大人，今川的前锋就在前面！'+(point.company||'本队')+'跟上，护住队旗！']]
     }else if(d.stage==='frontNews'){
       lines=[['传令兵',d.frontNews.ours?'报！咱们的前队已转入守势！大伙儿还在撑着！':
         '报！敌军正收拢阵脚，转入守势。前头还在厮杀！']]
     }else if(d.stage==='reportBattle'){
       const r=d.after
-      lines=[['传令兵',r.won?'敌军退了！主公有令，收拢各备，带上伤员回清洲！':
+      lines=s.trip.post?[['传令兵',r.won?'主公，敌军退了！各备正收拢人马。':
+        r.draw?'两军都撤了，先收拢散兵！':'主公，各备已退！请随近卫撤离！']]:[['传令兵',r.won?'敌军退了！主公有令，收拢各备，带上伤员回清洲！':
         r.draw?'两边都撤了！收拢人马，回清洲！':'阵脚散了！各备收拢人马，护送伤兵撤回清洲！']]
       for(const name of r.fallen)lines.push(['传令兵',name+'已在本阵战死！'])
       const file=r.company,first=d.result?.relief
       const changed=first&&first.leader!==file?.leader
       const reason=file?.reliefWounded?'先前接旗的也负伤了。':''
       let captain=''
-      if(file?.name&&file.leader!==hero.id){
+      if(file?.name&&file.leader!==me().id){
         captain=changed&&file.name==='同备的足轻'?'又换了人带队，':'现由'+file.name+'带队，'
       }
       const strength=file?reason+file.label+captain+'还有'+file.fit+'人能战。':'全军尚有'+r.fit+'人能战。'
-      lines.push(['足轻','木下大人，'+strength+
-        (r.wounded?'您的伤已裹好了，回程可别再逞强。':r.credit?'您随军得胜，记武士功勋一点。':'')])
+      lines.push(['足轻',(s.trip.post?'主公，':'木下大人，')+strength+
+        (r.wounded?(s.trip.post?'近卫已替您裹好伤了。':'您的伤已裹好了，回程可别再逞强。'):r.credit&&!s.trip.post?'您随军得胜，记武士功勋一点。':'')])
     }else return null
     const [speaker,words]=lines[d.read??0]
     return {speaker,words,index:d.read??0,total:lines.length,stage:d.stage}
@@ -369,7 +372,7 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
     const line=briefing()
     if(!line)return false
     if(line.stage==='news'&&line.speaker==='传令兵')know(hero,d.report.site+'告急')
-    if(line.stage==='frontNews'||line.stage==='reportBattle')know(hero,line.words)
+    if(line.stage==='frontNews'||line.stage==='reportBattle'||line.stage==='contact'&&s.trip.post)know(me(),line.words)
     if(line.index+1<line.total){d.read=line.index+1;return true}
     d.read=0
     if(line.stage==='halt'){
@@ -382,6 +385,10 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
       d.stage='regroup'
     }else if(line.stage==='reportBattle'){
       const point=column()
+      if(s.trip.post){
+        d.stage=point.moving?'returning':'station';d.fraction=0
+        return true
+      }
       if(!point.moving){
         const result=g.depart(point.commander,s.trip.from)
         if(!result.ok){d.error=result.error;d.read=line.index;return false}
@@ -410,7 +417,8 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
       const report=g.battleReport(d.battle)
       if(report){
         d.after=report;d.read=0;d.stage='reportBattle';d.fraction=0
-        if(column().moving)hero.careerSite=null
+        if(s.trip.post)me().merit=g.state().people[g.control].merit
+        else if(column().moving)hero.careerSite=null
         note('桶狭间 · '+(report.won?'胜利':report.draw?'双方撤离':'败退'))
       }else if(!d.frontNews){
         const news=g.frontReport(d.battle)
@@ -438,6 +446,10 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
     d.fraction-=step.elapsed
     const point=column()
     if(point.arrived){
+      if(d.stage==='returning'&&s.trip.post){
+        d.stage='station';d.fraction=0;note('撤回'+point.siteName)
+        return column()
+      }
       if(d.stage==='returning'&&point.site===s.trip.from&&!point.contact){
         const body=g.disbandAtHome(d.battle)
         if(!body)return

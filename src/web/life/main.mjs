@@ -174,8 +174,11 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
   loading=true
   const [view,map]=await prepare
   scene=view;game=experience(map,bookmark,sunrise(map,data.dialogue),view.district,view.control)
-  view.control.bind(game.player)
-  await scene.render(game,.04)
+  if(game.area.trip?.post)developer=true
+  else{
+    view.control.bind(game.player)
+    await scene.render(game,.04)
+  }
   book.hidden=true;field.hidden=false;keys.clear()
   last=performance.now();loading=false
   display()
@@ -187,8 +190,11 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
       developer=true
       return true
     },
+    battleSave:()=>developer&&game.area.trip?.post?game.save():null,
     animation:scene.inspectAnimation,previewPose:scene.previewPose,soundTrack:()=>structuredClone(audible),
-    action:()=>({...scene.control.state(),blocked:scene.gear.blocked}),current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;keys.clear();shift.clear();press=null;anchor=null;mouse.clear();display()};return ok}
+    action:()=>({...scene.control.state(),blocked:scene.gear.blocked}),current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;keys.clear();shift.clear();press=null;anchor=null;mouse.clear()
+      if(travelFrame){checkpoint(true);closeMap()}else display()
+    };return ok}
   })})
 })
 let theater,approachSite,inField=false,routeKey=''
@@ -205,7 +211,7 @@ async function enterBattle(){
   const assets={...data.stage,site,dressApproach,actionAudio:data.actors.audio,
     companyUI:ui=>companyCommand({...ui,portraits:data.chapter.portraits,save:()=>checkpoint(true)}),
     weather:game.itinerary().column.weather,
-    field:{...data.actors,people:{...data.actors.people,[game.player.id]:data.stage.retainer}}}
+    field:{...data.actors,people:{...data.actors.people,[game.area.trip.actor]:data.stage.retainer}}}
   theater??=await build(host,assets)
   const fight=session.game.fight
   session.game.fight=(input,combat)=>{
@@ -250,7 +256,7 @@ function updateRoute(){
     taskStrip(field,disclosure,'taskDetail')({kind:'军令',title:p.status,detail:p.regroup?
       (result?.outcome==='负伤'?'同伴将你救下。':'')+(relief?relief.name+'接过了'+relief.label+'的队旗。':'')+
       (result?.lossText??'')+'随队等候战报。':
-      '织田信长　'+(p.arrived?'在原地等候后令':'随本队自动行军，可移镜观察。')})
+      p.commanderName+'　'+(p.arrived?'在原地等候后令':'随本队自动行军，可移镜观察。')})
     travelFrame.focus()
   }
 }

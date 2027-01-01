@@ -210,7 +210,7 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
           a=p.x-co*offset;b=p.y-si*offset
           if(routes.afloat(a,b)||!routes.at(a,b))continue
         }
-        draw({...p,x:a,y:b,company:true,side:'oda',commander:across===0?'oda':null,mounted:across===0,
+        draw({...p,x:a,y:b,company:true,side:desk.career.column.side,commander:across===0?desk.career.column.unit:null,mounted:across===0,
           heading:p.arrived&&across?p.heading-Math.sign(across)*Math.PI/2:p.heading,phase:(p.phase+across+Math.PI*2)%(Math.PI*2)},matrix,ground(a,b),scale*.84,sun,light(a,b,z+scale))
       }
       // Only the forward rank in an already witnessed contact. No hidden column coordinates.
@@ -218,7 +218,7 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
         for(const lane of [-1,0,1]){
           const a=p.x+(co*4-si*lane)*scale,b=p.y+(si*4+co*lane)*scale
           if(routes.afloat(a,b)||!routes.at(a,b))continue
-          draw({...p,x:a,y:b,company:true,side:'ima',mounted:false,heading:p.heading+Math.PI},
+          draw({...p,x:a,y:b,company:true,side:desk.career.column.enemySide,mounted:false,heading:p.heading+Math.PI},
             matrix,ground(a,b),scale*.86,sun,light(a,b,z+scale))
         }
       }
@@ -271,7 +271,7 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
       p.x=v.x;p.y=v.y
       if(!v.arrived)p.heading=v.heading
       p.arrived=v.arrived?{name:v.siteName}:null
-      p.columnStatus=v.siteName??'织田本队'
+      p.columnStatus=v.siteName??'本队'
       p.goal=v.arrived?null:{name:'本队'}
       desk.career.column=v
       report();refresh()
@@ -305,9 +305,10 @@ function connectCareerMap(desk,travel,inspect){
     window.removeEventListener('message',receive)
     const route=event.data.route
     const from=desk.roster[route.from-1],to=desk.roster[route.to-1]
-    if(!from||!to&&!route.column)return
-    const origin=travel.landing(from)
-    const start=route.column??route.position??{...origin,id:from.id,mounted:route.mounted}
+    // A mobilized unit is located by world coordinates. Its home need
+    // not be a settlement on the player's town travel menu.
+    if(!route.column&&(!from||!to))return
+    const start=route.column??route.position??{...travel.landing(from),id:from.id,mounted:route.mounted}
     desk.career=route
     travel.resume(start)
     travel.equipHorse(route.mounted)

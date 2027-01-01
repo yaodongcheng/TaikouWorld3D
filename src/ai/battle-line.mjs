@@ -11,11 +11,11 @@ const clamp=(n,min,max)=>Math.max(min,Math.min(max,n))
 const phase=(state,order,tick)=>{
   if(state.order!==order){state.order=order;state.since=tick}
 }
-const direction=team=>team?1:-1
 const range2=(x,z)=>x*x+z*z
 
 export function commandRanks(army,columns,focus,actions,chunkSize=64){
   const {ranks}=army
+  const direction=team=>(team?1:-1)*(columns[0].post?-1:1)
   const mass=createMassBatch(ranks.map(a=>a.pid),{
     x:Float64Array,z:Float64Array,team:Uint8Array,group:Uint8Array,
     axis:Float64Array,slot:Int32Array,atX:Float64Array,atZ:Float64Array,speed:Float64Array,
@@ -116,8 +116,8 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       else g.lost++
     }
   }
-  // Only the current field captain can speak for this one file. No team
-  // or company selector crosses the interface from input to simulation.
+  // Captains give immediate local orders. Only the field commander can
+  // address another captain, and only within the current friendly column.
   const ownGroup=groups[c.group[focus.id]]
   const orders={move:'advance',hold:'hold',charge:'charge',follow:'escort',withdraw:'withdraw'}
   function company(){
@@ -131,47 +131,84 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       spirit:s.spirit,order:s.order,manual:s.manual&&{...s.manual},nearby,
       positions:soldiers.map(a=>({x:a.x,z:a.z}))}
   }
-  function plan(kind,point={}){
-    const info=company()
+  const headquarters=columns[focus.team].post&&chiefs[focus.team]===focus
+  const files=headquarters?groups.filter(g=>g.team===focus.team):[]
+  const officer=g=>g.members.find(a=>a.pid===g.state.leader&&a.active&&a.hp)
+  function ready(g){
+    const s=g.state
+    return focus.hp&&g!==ownGroup&&officer(g)&&s.scattered===false&&!s.pending&&s.spirit>=25&&
+      g.side.order!=='withdraw'&&g.side.stance!=='撤退'&&g.side.morale>20&&
+      (s.order!=='withdraw'||!!s.manual)
+  }
+  function roster(){
+    if(!headquarters||!focus.hp)return null
+    return files.map(g=>{
+      const s=g.state,lead=officer(g)
+      return {number:s.number,leader:s.leader,arm:s.arm,own:g===ownGroup,
+        ready:!!ready(g),pending:!!s.pending,scattered:g!==ownGroup&&s.scattered!==false,order:s.order,spirit:s.spirit,
+        manual:s.manual?.kind,positions:g.line.filter(a=>a.hp).map(a=>({x:a.x,z:a.z})),
+        count:g.members.filter(a=>a.hp).length,x:lead?.x,z:lead?.z}
+    })
+  }
+  function addressed(number){
+    return number==null&&!headquarters?ownGroup:files.find(g=>g.state.number===number)
+  }
+  function plan(kind,point={},number){
+    const group=addressed(number)
+    if(!group||headquarters&&!ready(group))return false
+    const info=headquarters?{nearby:true}:company()
     if(!info?.nearby||!point||typeof point!=='object'||'number' in point||
       typeof kind!=='string'||kind!=='auto'&&!Object.hasOwn(orders,kind))return false
-    if(kind==='auto')return {kind}
-    const {width=5,angle=0}=point
+    if(kind==='auto'&&!headquarters)return {kind}
+    const {width=5,angle=columns[0].post?4:0}=point
     let {x,z}=point
-    if(kind==='hold'||kind==='follow'){x=focus.x;z=focus.z}
-    if(kind==='withdraw'){x=focus.home;z=-direction(focus.team)*22}
+    const captain=headquarters?officer(group):focus
+    if(kind==='hold'||kind==='follow'||kind==='auto'){x=captain.x;z=captain.z}
+    if(kind==='withdraw'){x=captain.home;z=-direction(focus.team)*22}
     if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>25||Math.abs(z)>26||
       !Number.isInteger(width)||width<1||width>12||!Number.isInteger(angle)||angle<0||angle>7||
       (kind==='move'||kind==='charge')&&actions.blocked?.(x,z))return false
-    return {kind,by:focus.pid,x,z,width,angle,tick:army.tick}
+    const m={kind,by:captain.pid,x,z,width,angle,tick:army.tick}
+    if(headquarters){
+      m.issuer=focus.pid
+      m.arrival=army.tick+Math.max(1,Math.ceil(measure(focus,captain)*30/6))
+    }
+    return m
   }
-  function preview(kind,point){
-    const m=plan(kind,point)
+  function preview(kind,point,number){
+    const m=plan(kind,point,number)
     if(!m)return null
-    return kind==='auto'?[]:ownGroup.members.filter(a=>a!==focus&&a.hp&&a.active)
-      .map(a=>position(a,ownGroup,m))
+    const group=addressed(number)
+    return kind==='auto'?[]:group.members.filter(a=>a!==focus&&a.hp&&a.active)
+      .map(a=>position(a,group,m))
   }
-  function issue(kind,point){
-    const m=plan(kind,point)
-    if(!m)return false
-    const {state:s,side}=ownGroup
-    if(kind==='auto'){
+  function accept(g,m,tick){
+    const {state:s,side}=g
+    if(m.kind==='auto'){
       delete s.manual
-      phase(s,side.order==='hold'?'hold':'escort',army.tick)
+      phase(s,side.order==='hold'?'hold':g===ownGroup?'escort':'advance',tick)
     }else{
       s.manual=m
-      phase(s,orders[kind],army.tick)
+      phase(s,orders[m.kind],tick)
     }
+  }
+  function issue(kind,point,number){
+    const m=plan(kind,point,number)
+    if(!m)return false
+    const g=addressed(number)
+    if(headquarters)g.state.pending=m
+    else accept(g,m,army.tick)
     return true
   }
   function position(a,g,m=g.state.manual){
     if(!m)return
     const i=g.members.indexOf(a),n=g.members.indexOf(focus)
-    const slot=i>n?i-1:i,row=Math.floor(slot/m.width),col=slot%m.width
+    const slot=n>=0&&i>n?i-1:i,row=Math.floor(slot/m.width),col=slot%m.width
     // Keep the captain's corridor open. The two close escorts start on
     // opposite wings and must not cross the captain on the way back.
     const side=(col%2?1:-1)*(1.42+Math.floor(col/2)*1.28),back=1.65+row*1.4
     const yaw=m.angle*Math.PI/4,c=Math.cos(yaw),s=Math.sin(yaw)
+    if(headquarters&&m.kind!=='follow'&&a.pid===m.by)return {x:m.x,z:m.z}
     const center=m.kind==='follow'?focus:m
     return {x:clamp(center.x+side*c-back*s,-25,25),z:clamp(center.z+side*s+back*c,-26,26)}
   }
@@ -210,11 +247,31 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       const shock=s.changes?18:0
       s.spirit=clamp(side.morale-Math.floor(70*lost/Math.max(4,strength))-shock,0,100)
       const retreat=side.order==='withdraw'||s.spirit<25
+      if(headquarters&&g.team===focus.team&&g!==ownGroup){
+        // The ambushed files recover when their own captain gathers
+        // a live rank. No scripted timer or map-wide recovery.
+        s.scattered??=true
+        if(s.scattered){
+          const gathered=chief?.active&&line.filter(a=>a!==chief&&measure(a,chief)<=5&&
+            (!actions.visible||actions.visible(chief,a))).length>=2
+          if(!gathered)delete s.rallyAt
+          else if(tick-(s.rallyAt??=tick)>=60){
+            s.scattered=false
+            delete s.rallyAt
+          }
+        }
+        if(s.pending){
+          const m=s.pending
+          if(retreat||m.by!==s.leader||!focus.hp||!chief?.active)delete s.pending
+          else if(tick>=m.arrival){delete s.pending;accept(g,m,tick)}
+        }
+      }
       if(s.manual&&(retreat||s.manual.by!==s.leader||!focus.hp))delete s.manual
       if(retreat){
         if(s.order!=='withdraw')stats.withdrawals++
         phase(s,'withdraw',tick)
-      }else if(s.manual)phase(s,orders[s.manual.kind],tick)
+      }else if(s.scattered)phase(s,'regroup',tick)
+      else if(s.manual)phase(s,orders[s.manual.kind],tick)
       else if(s.order==='withdraw'&&tick-s.since<90)continue
       else if(side.alarm&&s.leader!==focus.pid&&(row.arm==='spear'||row.arm==='horse')){
         if(s.order!=='rescue')stats.recalls=(stats.recalls??0)+1
@@ -375,6 +432,11 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     const order=side.stance==='撤退'||side.morale<=20||side.order==='withdraw'?'withdraw':
       state.order==='form'&&side.stance==='坚守'?'hold':state.order
     const sign=direction(a.team)
+    // A raiding file presses toward the known command post until it sees
+    // a close target. Never steer by a hidden commander's live position.
+    const post=columns[0].post
+    if(post&&a.team===1&&!a.command&&order!=='withdraw'&&order!=='regroup')
+      return {order:'charge',assigned:true,reach:9,x:post.x,y:-post.z}
     const assigned=position(a,groups[c.group[a.id]])
     if(assigned&&order===state.order)return {order,assigned:true,reach:reach(a,order),x:assigned.x,y:-assigned.z}
     const point=order==='rescue'?side.alarm:order==='escort'?focus:null
@@ -538,7 +600,7 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       if(away>.36)return head(a,'rally',c.atX[i],c.atZ[i],c.speed[i],dt)
       act(a,'command')
       const alarm=g.side.alarm
-      a.yaw=alarm?Math.atan2(alarm.x-a.x,alarm.z-a.z):a.team?0:Math.PI
+      a.yaw=alarm?Math.atan2(alarm.x-a.x,alarm.z-a.z):direction(a.team)>0?0:Math.PI
       return true
     }
     if(g.state.manual&&order!=='withdraw'&&order!=='charge'&&away>16){
@@ -603,7 +665,7 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     }
     if(away>(a.intent==='watch'?1:.36))return head(a,order==='withdraw'?'withdraw':'return',c.atX[i],c.atZ[i],c.speed[i],dt)
     act(a,'watch')
-    a.yaw=a.team?0:Math.PI
+    a.yaw=direction(a.team)>0?0:Math.PI
     a.want=a.role===1?'pike':'ready'
     return true
   }
@@ -673,5 +735,5 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     const s=groups[c.group[a.id]].state
     return a.clip!=='hurt'&&!(a.fallBackUntil>now||a.evadeUntil>now)&&s.leader!==a.pid&&s.order!=='withdraw'
   }
-  return {step,canTransfer,directive,company,issue,preview}
+  return {step,canTransfer,directive,company,roster,issue,preview}
 }

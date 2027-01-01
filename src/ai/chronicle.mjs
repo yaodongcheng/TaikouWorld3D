@@ -22,6 +22,9 @@ export function relieveCompanies(command,rows,present,front=present){
     if(!g.leader)g.order='withdraw'
     else if(g.manual||replaced)g.order=command.order==='withdraw'?'withdraw':'regroup'
     delete g.manual
+    delete g.pending
+    delete g.scattered
+    delete g.rallyAt
   }
 }
 

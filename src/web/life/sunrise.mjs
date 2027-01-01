@@ -57,6 +57,8 @@ export function sunrise(map,script={}){
   // Scenario assignments. Retain the existing arms and people, not the
   // illustrative quantities or equipment from the muster paper.
   const line=(chief,second)=>[['spear',chief],['spear',second],['bow'],['horse'],['gun']]
+  // This local camp has a rear opening opposite the approach road.
+  sc.sites.pass.headquarters={unit:'ima',x:0,z:-23,rear:-26.5,width:3.6}
   sc.companyPlans={oda:line(sc.units.oda.leader,cast.retainer[0]),ima:line(sc.units.ima.leader)}
   const lines=openingLines.map(([role,text,tag,frame])=>[role,script[frame]??text,tag,frame])
   return {sc,local,lines,script}
