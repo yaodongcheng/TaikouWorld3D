@@ -20,6 +20,9 @@ test('Owari enters the shared Kiyosu and dojo interaction path',()=>{
     assert.ok(controls.includes(call),call)
   assert.doesNotMatch(field+controls,/live-help|live-life|live-talk|<meter|KeyJ|KeyK/)
   const adapter=read('src/web/shared/visit-field.js')
+  assert.doesNotMatch(controls+read('src/web/sim/field.css'),/\bpoise\b|meters\.paint\([^,]+,\s*null\s*,/)
+  assert.match(controls,/field\.vitals\(a\.hp,a\.max,Math\.ceil\(a\.stamina\)/)
+  assert.match(controls,/meters\.paint\(label\.firstChild,b\.hp\/b\.max,1-b\.stamina\/100/)
   assert.doesNotMatch(controls+adapter+read('src/web/life/main.mjs'),/stanceWheel|stancePrompt|stancePick|createStanceWheel|field\.pick\(|选段|releaseModifier/)
   assert.doesNotMatch(controls,/goal\.onclick|className='ink goal'/)
   for(const entry of [controls,read('src/web/life/main.mjs')]){

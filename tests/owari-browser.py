@@ -310,6 +310,7 @@ with tempfile.TemporaryDirectory(prefix='tk-offline-',ignore_cleanup_errors=True
     key('W',False)
     shot('swords')
     until("parseInt(h('.vitals section:last-child em').innerText)<99",10)
+    assert ev("!q('#ow-theater .ow-live > canvas') && !q('#ow-theater .poise')"),'亲战不应重复绘制玩家架势条'
     mouse('right',False);mouse('left',True)
     time.sleep(1)
     shot('melee')

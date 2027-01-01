@@ -185,7 +185,7 @@
       }
     },
     "controls": {
-      "范围":"输入、镜头、焦点、确认取消、交谈与常驻 HUD","前置":"world assets","对照":"field interaction dojo army field-wheel",
+      "范围":"输入、镜头、焦点、确认取消、交谈与常驻 HUD","前置":"world assets","对照":"field interaction dojo army field-wheel field-poise",
       "处理":"沿用 src/web/shared 的 mountField、utterance、H04 时辰与读数、J33/J35 taskStrip、道馆表盘与 fieldActions。field-wheel 仅供追溯，右下不再挂架势盘。统一意图、按住与松开、焦点和失焦恢复。读同一人物状态，不能把满值预览当真实读数。",
       "验收":"先在砦外和道馆对照。靠近、交谈、取消、切镜、失焦、切设备、进出交战，操作与资源连续。键鼠、模拟和实体手柄分报。",
       "补充":{
@@ -517,6 +517,15 @@
       "阶段":{"设计":"试验","源码":"有","接入":"部分","资源":"待核","实机":"待核","玩家":"未验","发行":"未发"},
       "证据":"独立导入样本，未替换清洲",
       "关闭":"按原走查路线复核分片、连续进入及内存回落"
+    },
+    {
+      "id":"field-poise","能力":"玩家下方架势条、底部耐力消耗条","目标":"owari","依据":"docs/design/README.md#已废弃方案","记录":"docs/design/SUNRISE-01.md#亲战两角",
+      "归属":["src/web/sim/interaction.mjs","src/web/sim/field.css"],
+      "调用":["src/web/life/main.mjs","tools/world_preview.py","tools/life_preview.py"],
+      "回归":["tests/project.test.mjs","tests/owari-interaction.test.mjs","tests/owari-browser.py"],
+      "阶段":{"设计":"废弃","源码":"有","接入":"历史","资源":"待核","实机":"历史","玩家":"未过","发行":"未发"},
+      "证据":"仅供追溯旧亲战现场将本人已消耗耐力绘在下方的重复显示。敌人头顶读数与破防判定保留。",
+      "关闭":"本人耐力只用 H04 左上绿条。进出亲战、锁定、切镜与重读不重建下方条。"
     },
     {
       "id":"field-wheel","能力":"个人现场右下常驻架势盘、长按选段、上中下段切换","目标":"owari","依据":"docs/design/README.md#已废弃方案","记录":"docs/design/OWARI-OPENING.md",

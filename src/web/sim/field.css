@@ -9,7 +9,6 @@
 #ow-theater .ow-live canvas{position:static;width:auto;height:auto;display:block}
 #ow-theater .duellist.winding{filter:drop-shadow(0 0 6px #ff8930)}
 #ow-theater .duellist .lockDot{position:absolute;inset:125% auto auto 50%;transform:translateX(-50%)}
-#ow-theater .ow-live .poise{position:absolute;inset:auto auto 9% 50%;transform:translateX(-50%)}
 #ow-theater .ow-live:has(.court:not([hidden]))>:not(.court){visibility:hidden}
 #ow-theater .court{position:absolute;inset:0;pointer-events:auto;background:linear-gradient(transparent 50%,#080b0f75)}
 #ow-theater .court .utterance{left:9vw;width:59vw;bottom:7vh;min-height:18vh;padding:1.7em 2.1em 1.4em;box-sizing:border-box}

@@ -1,5 +1,7 @@
 # 尾张一日 · 本机开局与对照
 
+个人现场旧录像下方的玩家架势条已废弃（`field-poise`）。本人耐力统一看[左上绿条](SUNRISE-01.md#亲战两角)，保留敌人头顶状态。
+
 **启动方案已废弃 · `owari-launch`**　下文地图上的开局控制台、直进战场、事件簿选人和直达参数只用于复现旧测试。不得出现在玩家开局、试演、实录或评阅交付中。当前开局见[首册流程](PLAYER-EXPERIENCE.md#从开卷到接手人物)。保留已入局后的接战、角色、场景及仿真技术记录。
 
 **2026-12-26 · owari-2 · 第一阶段本机原型。** [交接](OWARI-HANDOFF.md) · [架构与验收范围](OWARI-SIMULATION.md) · [史料边界](BATTLE-EVIDENCE.md#尾张) · [数据与路线](../../src/web/sim/scenario.mjs) · [内核](../../src/web/sim/world.mjs)

@@ -85,7 +85,6 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     '.field :is(.tile:has(b),.abilityIcon){pointer-events:auto;cursor:pointer}')
   const meters=createDojoMeters(Uint8Array.from(atob(assets.hudRGB),c=>c.charCodeAt(0)))
   const tags=fig.map(()=>{const el=make('div',hud);meters.attach(el);return el})
-  const pressure=make('canvas',hud,'poise')
   const orders=make('div',hud,'orders')
   let updateTask
   const person=make('div',hud,'partner')
@@ -435,8 +434,6 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
         detail:'已击退 '+routed+'/3　余 '+Math.max(0,activeFront.limit-Math.floor(activeFront.t))+' 秒'})
     }
     field.vitals(a.hp,a.max,Math.ceil(a.stamina),a.medicine)
-    pressure.hidden=camp||!panel.hidden
-    if(!camp)meters.paint(pressure,null,1-a.stamina/100,!!a.broken)
     effects.draw(camera,!camp)
     renderer.render(scene,camera)
   }
