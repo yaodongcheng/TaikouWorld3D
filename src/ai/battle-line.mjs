@@ -77,6 +77,65 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       else g.lost++
     }
   }
+  // Only the current field captain can speak for this one file. No team
+  // or company selector crosses the interface from input to simulation.
+  const ownGroup=groups[c.group[focus.id]]
+  const orders={move:'advance',hold:'hold',charge:'charge',follow:'escort',withdraw:'withdraw'}
+  function company(){
+    const {side,state:s,members}=ownGroup
+    if(!focus.hp||s.leader!==focus.pid||side.order==='withdraw'||side.stance==='撤退'||
+      side.morale<=20||s.spirit<25||s.order==='withdraw'&&!s.manual)return null
+    const soldiers=members.filter(a=>a.active&&a.hp&&a!==focus)
+    if(!soldiers.length)return null
+    const nearby=soldiers.some(a=>measure(a,focus)<=10&&(!actions.visible||actions.visible(focus,a)))
+    return {number:s.number,leader:s.leader,arm:s.arm,count:members.filter(a=>a.hp).length,
+      spirit:s.spirit,order:s.order,manual:s.manual&&{...s.manual},nearby,
+      positions:soldiers.map(a=>({x:a.x,z:a.z}))}
+  }
+  function plan(kind,point={}){
+    const info=company()
+    if(!info?.nearby||!point||typeof point!=='object'||'number' in point||
+      typeof kind!=='string'||kind!=='auto'&&!Object.hasOwn(orders,kind))return false
+    if(kind==='auto')return {kind}
+    const {width=5,angle=0}=point
+    let {x,z}=point
+    if(kind==='hold'||kind==='follow'){x=focus.x;z=focus.z}
+    if(kind==='withdraw'){x=focus.home;z=-direction(focus.team)*22}
+    if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>25||Math.abs(z)>26||
+      !Number.isInteger(width)||width<1||width>12||!Number.isInteger(angle)||angle<0||angle>7||
+      (kind==='move'||kind==='charge')&&actions.blocked?.(x,z))return false
+    return {kind,by:focus.pid,x,z,width,angle,tick:army.tick}
+  }
+  function preview(kind,point){
+    const m=plan(kind,point)
+    if(!m)return null
+    return kind==='auto'?[]:ownGroup.members.filter(a=>a!==focus&&a.hp&&a.active)
+      .map(a=>position(a,ownGroup,m))
+  }
+  function issue(kind,point){
+    const m=plan(kind,point)
+    if(!m)return false
+    const {state:s,side}=ownGroup
+    if(kind==='auto'){
+      delete s.manual
+      phase(s,side.order==='hold'?'hold':'escort',army.tick)
+    }else{
+      s.manual=m
+      phase(s,orders[kind],army.tick)
+    }
+    return true
+  }
+  function position(a,g,m=g.state.manual){
+    if(!m)return
+    const i=g.members.indexOf(a),n=g.members.indexOf(focus)
+    const slot=i>n?i-1:i,row=Math.floor(slot/m.width),col=slot%m.width
+    // Keep the captain's corridor open. The two close escorts start on
+    // opposite wings and must not cross the captain on the way back.
+    const side=(col%2?1:-1)*(1.42+Math.floor(col/2)*1.28),back=1.65+row*1.4
+    const yaw=m.angle*Math.PI/4,c=Math.cos(yaw),s=Math.sin(yaw)
+    const center=m.kind==='follow'?focus:m
+    return {x:clamp(center.x+side*c-back*s,-25,25),z:clamp(center.z+side*s+back*c,-26,26)}
+  }
   function command(tick){
     for(const g of groups)review(g)
     for(const col of columns){
@@ -106,10 +165,12 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       const shock=s.changes?18:0
       s.spirit=clamp(side.morale-Math.floor(70*lost/Math.max(4,strength))-shock,0,100)
       const retreat=side.order==='withdraw'||s.spirit<25
+      if(s.manual&&(retreat||s.manual.by!==s.leader||!focus.hp))delete s.manual
       if(retreat){
         if(s.order!=='withdraw')stats.withdrawals++
         phase(s,'withdraw',tick)
-      }else if(s.order==='withdraw'&&tick-s.since<90)continue
+      }else if(s.manual)phase(s,orders[s.manual.kind],tick)
+      else if(s.order==='withdraw'&&tick-s.since<90)continue
       else if(side.alarm&&s.leader!==focus.pid&&(row.arm==='spear'||row.arm==='horse')){
         if(s.order!=='rescue')stats.recalls=(stats.recalls??0)+1
         phase(s,'rescue',tick)
@@ -242,6 +303,11 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
         case 'regroup':x=home;z=-sign*9;speed=6;break
         default:if(g.side.order==='assault'){speed=4.4;z+=sign*5}
       }
+      const assigned=position(a,g)
+      if(assigned){
+        x=assigned.x;z=assigned.z
+        speed=s.order==='charge'?5:s.order==='advance'?3.6:4.1
+      }
       c.atX[k]=clamp(x,-25,25);c.atZ[k]=clamp(z,-26,26);c.speed[k]=speed
     }
   }
@@ -263,6 +329,8 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     const order=side.stance==='撤退'||side.morale<=20||side.order==='withdraw'?'withdraw':
       state.order==='form'&&side.stance==='坚守'?'hold':state.order
     const sign=direction(a.team)
+    const assigned=position(a,groups[c.group[a.id]])
+    if(assigned&&order===state.order)return {order,assigned:true,reach:reach(a,order),x:assigned.x,y:-assigned.z}
     const point=order==='rescue'?side.alarm:order==='escort'?focus:null
     const x=point?.x??a.home
     const z=order==='withdraw'?-sign*22:order==='regroup'?-sign*9:point?.z??a.z
@@ -427,6 +495,10 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       a.yaw=alarm?Math.atan2(alarm.x-a.x,alarm.z-a.z):a.team?0:Math.PI
       return true
     }
+    if(g.state.manual&&order!=='withdraw'&&order!=='charge'&&away>16){
+      a.mark=null
+      return head(a,'return',c.atX[i],c.atZ[i],c.speed[i],dt)
+    }
     if((order==='rescue'||a.guard&&chiefs[a.team]?.hp)&&away>25&&order!=='withdraw'){
       a.mark=null
       return head(a,'relieve',c.atX[i],c.atZ[i],c.speed[i],dt)
@@ -476,7 +548,7 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     }
     // Detailed opponents are physically present but only the personal
     // solver may hit them. Close the gap for a safe handoff, never ghost-hit.
-    if(!b&&threat?.detail&&a.role===1&&order!=='withdraw'&&!relief.has(i)&&(away<64||measure(a,threat)<2.75)){
+    if(!g.state.manual&&!b&&threat?.detail&&a.role===1&&order!=='withdraw'&&!relief.has(i)&&(away<64||measure(a,threat)<2.75)){
       const d=measure(a,threat)||1
       a.yaw=Math.atan2(threat.x-a.x,threat.z-a.z)
       if(d>2.75)return head(a,'screen',threat.x+(a.x-threat.x)*2.5/d,
@@ -554,5 +626,5 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     const s=groups[c.group[a.id]].state
     return a.clip!=='hurt'&&!(a.fallBackUntil>now||a.evadeUntil>now)&&s.leader!==a.pid&&s.order!=='withdraw'
   }
-  return {step,canTransfer,directive}
+  return {step,canTransfer,directive,company,issue,preview}
 }

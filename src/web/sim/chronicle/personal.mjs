@@ -126,6 +126,19 @@ export function createPersonal(g, sc, controlId, deployArmy) {
   const sideText = side => sc.factions?.[side]?.name || side
   const game = {
     get time() { return g.time },
+    companyStatus(){
+      const info=army?.company()
+      if(!info||controlId!==info.leader||controlId!==g.control)return null
+      return {...info,name:sc.people[controlId].name,label:companyName(info.number)}
+    },
+    previewCompany(kind,point){
+      return controlId===g.control&&army?.company()?.leader===controlId?army.preview(kind,point):null
+    },
+    issueCompany(kind,point){
+      if(controlId!==g.control||!army?.issue(kind,point))return false
+      sync()
+      return true
+    },
     fieldStatus() {
       // Only the controlled unit's command and the player's own company
       // belong on this slip. Individual soldiers' AI phases are not orders.

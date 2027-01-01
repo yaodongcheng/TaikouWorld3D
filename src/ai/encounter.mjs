@@ -26,7 +26,7 @@ export function stepOpponents(p,others,roster,age,dt,{move,evade,nearest,visible
       prior&&other&&distance(a,prior)<distance(a,other)+.3?prior:other
     const mission=a.formation
     if(mission&&!committed){
-      if(!mission.reach)continue
+      if(!mission.reach||mission.assigned&&mission.order!=='charge'&&distance(a,mission)>4)continue
       if(b&&distance(a,b)>mission.reach)b=other
       if(!b||distance(a,b)>mission.reach)continue
     }
@@ -61,11 +61,11 @@ export function stepOpponents(p,others,roster,age,dt,{move,evade,nearest,visible
       if(mission&&!a.wind&&!a.swing){
         a.pursuit=null
         const {order,x,y}=mission
-        const stay=order==='escort'?3.2:order==='rescue'?2.5:.4
-        if(['withdraw','regroup','rescue','escort'].includes(order)&&distance(a,mission)>stay){
+        const stay=mission.assigned?.4:order==='escort'?3.2:order==='rescue'?2.5:.4
+        if((mission.assigned||['withdraw','regroup','rescue','escort'].includes(order))&&distance(a,mission)>stay){
           const next=site?.steer?.(a,a.x,-a.y,x,-y,age)??{x,z:-y}
           const dx=next.x-a.x,dy=-next.z-a.y
-          const scale=Math.min(1,dt*(order==='withdraw'?4.1:3.3)/Math.max(.01,Math.hypot(dx,dy)))
+          const scale=Math.min(1,dt*(order==='charge'?5:order==='withdraw'?4.1:3.3)/Math.max(.01,Math.hypot(dx,dy)))
           a.dir=Math.atan2(dx,dy)
           move(a,dx*scale,dy*scale,true)
         }

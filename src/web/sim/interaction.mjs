@@ -121,6 +121,18 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     rig.setMode(overhead?'overhead':'follow')
     field.view(overhead)
   }
+  let priorView=false
+  const command=assets.companyUI?.({hud,make,
+    view(on){
+      reset()
+      if(on)priorView=overhead
+      if(overhead!==(on||priorView))changeView()
+    },
+    project(x,z,h){
+      const p=new T.Vector3(x,height(x,z)+h,z).project(camera)
+      return [p.x,p.y,p.z]
+    }
+  })
   function reset(){
     mixer?.clear()
     keys.clear();pulse.clear();drag=null;stick=[0,0]
@@ -148,6 +160,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     answers.children[index].focus()
   }
   function leave(reason){
+    command?.close()
     mixer?.clear()
     effects.clear()
     if(camp)sim.stow(actors[0])
@@ -231,6 +244,8 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     }
   }
   function press(action){
+    if(command?.active)return command.input(action)
+    if(action==='ok'&&panel.hidden&&command?.available&&!offered)return command.open()
     if(!panel.hidden)return navigate(action)
     if(action==='menu'||action==='back')menu()
     else if(action==='guide')guide()
@@ -246,6 +261,14 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   function key(e){
     if(!running||e.altKey||e.ctrlKey||e.metaKey)return
     unlock()
+    if(e.target?.closest?.('.company-orders,.company-entry')&&['Enter','Space'].includes(e.code))return
+    if(command?.active){
+      if(e.code==='Tab')return
+      e.preventDefault()
+      if(!e.repeat)command.input(({Escape:'back',KeyE:'ok',Enter:'ok',Space:'ok',
+        ArrowDown:'south',ArrowUp:'north',ArrowLeft:'west',ArrowRight:'east'})[e.code])
+      return
+    }
     if(e.target?.closest?.('.quest')&&['Enter','Space'].includes(e.code))return
     const action=keyAction(e.code)
     if(!action)return
@@ -262,7 +285,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   window.addEventListener('blur',()=>{if(running)reset()})
   document.addEventListener('visibilitychange',()=>{if(running)reset()})
   const fieldDevice=createGamepadReader()
-  function pad(dt){
+  function pad(dt,command){
     const {device,changed,disconnected}=fieldDevice(navigator)
     padDevice=device
     if(changed||disconnected){
@@ -272,7 +295,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     const axis=i=>Math.abs(device?.axes[i])>.2?device.axes[i]:0
     const pressed=i=>!!device?.buttons[i]?.pressed
     const wasMenu=!panel.hidden
-    const layout=wasMenu?map.menu:camp?{0:'ok',3:'view',9:'menu',10:'sprint'}:
+    const layout=wasMenu||command?.active?map.menu:camp?{0:'ok',3:'view',9:'menu',10:'sprint'}:
       {...map.field,0:'ok',8:'view'}
     for(let i=0;i<18;i++){
       if(pressed(i)===buttons.has(i))continue
@@ -284,7 +307,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
         buttons.delete(i)
       }
     }
-    if(!panel.hidden||wasMenu)return
+    if(!panel.hidden||wasMenu||command?.active)return
     stick=[axis(0),-axis(1)]
     if(stick[0]||stick[1]||axis(2)||axis(3))padActive=true
     if(lock){
@@ -297,6 +320,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     const mouse=new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight)
     ray.setFromCamera(mouse,camera)
     const hit=site?ray.intersectObject(site.surface,false)[0]?.point:ray.ray.intersectPlane(floor,new T.Vector3())
+    if(command?.active)return command.place(hit?{x:hit.x,z:hit.z}:null)
     if(!hit)return
     const foe=actors.find(a=>a.hp&&a.side<0&&ray.ray.distanceToPoint(new T.Vector3(a.x,.95+height(a.x,-a.y),-a.y))<.9)
     const {minX,maxX,minY,maxY}=activeFront?.bounds??{minX:-5,maxX:5,minY:-8,maxY:10}
@@ -308,6 +332,11 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     if(running)unlock()
     if(!panel.hidden)return
     padActive=false
+    if(command?.active){
+      if(!e.button)point(e)
+      else if(e.button===2)command.back()
+      return
+    }
     canvas.setPointerCapture(e.pointerId)
     if(e.button===1){e.preventDefault();press('lock');return}
     if(overhead&&!e.button&&!e.shiftKey){drag='point';point(e);return}
@@ -336,7 +365,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   function step(dt){
     if(!panel.hidden||!running)return
     age++
-    const down=(action,index)=>keys.has(action)||pulse.has(action)||buttons.has(index)
+    const down=(action,index)=>!command?.active&&(keys.has(action)||pulse.has(action)||buttons.has(index))
     let [x,y]=rig.move(+keys.has('east')-keys.has('west')+stick[0],+keys.has('north')-keys.has('south')+stick[1])
     const player=actors[0],walk=keys.has('walk')
     if(x||y||pulse.has('roll')||pulse.has('ability'))destination=null
@@ -449,6 +478,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
       updateTask({kind:'任务',title:sceneLabels.objective||'东丘　击退前锋',
         detail:'已击退 '+routed+'/3　余 '+Math.max(0,activeFront.limit-Math.floor(activeFront.t))+' 秒'})
     }
+    command?.update(sim,activeFront,panel.hidden&&!camp&&!skip)
     field.vitals(a.hp,a.max,Math.ceil(a.stamina),a.medicine)
     effects.draw(camera,!camp)
     renderer.render(scene,camera)
@@ -458,9 +488,9 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     const dt=previous?Math.min(.12,(now-previous)/1000):0
     previous=now
     if(!document.hidden){
-      pad(dt)
+      pad(dt,command)
       if(!running)return
-      if(panel.hidden)clock.advance(dt,1,step)
+      if(panel.hidden)clock.advance(dt,command?.speed??1,step)
       if(sim.returnToColumn)return leave('return')
       render(dt)
     }

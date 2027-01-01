@@ -487,11 +487,41 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
     task:{kind:'军令',title:'击退前锋',detail:'军团长　织田信长'}
   })
   assert.equal(session.front.army.ranks.length,370)
+  // Exercise a separate resume so the default escort path below stays intact.
+  const copy=experience(survey,start),live=copy.engage()
+  const company=live.game.companyStatus()
+  assert.equal(company.number,2)
+  assert.equal(company.leader,'hideyoshi')
+  assert.equal(live.game.issueCompany('move',{x:Infinity,z:0}),false)
+  assert.equal(live.game.issueCompany('withdraw',{number:1}),false)
+  assert.equal(live.game.issueCompany('hold'),true)
+  const resumed=experience(survey,copy.save()).engage()
+  for(let i=0;i<65;i++)resumed.game.fight({x:0,y:0},fixtureContact)
+  const second=resumed.front.army.sides[0].companies[1]
+  assert.equal(second.order,'hold')
+  assert.equal(second.manual.by,'hideyoshi')
+  assert.equal(resumed.front.army.sides.flatMap(x=>x.companies).filter(x=>x.manual).length,1)
+  assert.equal(resumed.front.actors[1].formation.order,'hold')
+  assert.ok(resumed.front.actors[1].formation.assigned)
+  const leader=resumed.front.actors[0],startY=leader.y
+  for(const [kind,expected] of [['move','advance'],['follow','escort'],['charge','charge'],['withdraw','withdraw'],['auto','escort']]){
+    assert.equal(resumed.game.issueCompany(kind,{x:0,z:8,width:4,angle:0}),true)
+    for(let i=0;i<6;i++)resumed.game.fight({x:0,y:0},fixtureContact)
+    assert.equal(leader.formation,undefined)
+    assert.equal(second.order,expected)
+    assert.equal(resumed.front.actors[1].formation.order,expected)
+  }
+  assert.equal(second.manual,undefined)
+  assert.ok(Math.abs(leader.y-startY)<.1)
+  second.leader=companies.oda[1].members[1]
+  assert.equal(resumed.game.companyStatus(),null)
+  assert.equal(resumed.game.issueCompany('hold'),false)
   for(const corrupt of [
     w=>w.companies.oda.push(w.companies.oda[1]),
     w=>w.companies.ima[0].leader='hideyoshi',
     w=>w.field.front.army.ranks[8].fallBackUntil=3,
     w=>w.field.front.army.ranks[8].readyAt=-1,
+    w=>w.field.front.army.sides[0].companies[0].manual={kind:'charge',by:'hideyoshi',x:0,z:0},
     w=>w.field.front.army.ranks[8].body={defense:{guardAt:.5}},
     w=>w.field.front.army.behaviour[1].fire=-1,
     w=>w.field.front.army.sides[1].companies[0].leader='hideyoshi',

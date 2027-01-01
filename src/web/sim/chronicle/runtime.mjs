@@ -1119,7 +1119,12 @@ function validateArmy(sc,w,sk,front){
           !phase(side,['advance','assault','hold','withdraw'])||side.companies?.length!==rows.length)
         throw Error('备队军令损坏')
       for(const [n,c] of rows.entries()){
-        const g=side.companies[n]
+        const g=side.companies[n],m=g?.manual
+        if(m!=null&&(team!==0||m.by!==w.control||m.by!==g.leader||!point(m)||Math.abs(m.x)>25||Math.abs(m.z)>26||
+            !count(m.tick)||m.tick>tick||!count(m.width)||m.width<1||m.width>12||!count(m.angle)||m.angle>7||
+            !['move','follow','charge','hold','withdraw'].includes(m.kind)||
+            ({move:'advance',follow:'escort',charge:'charge',hold:'hold',withdraw:'withdraw'})[m.kind]!==g.order))
+          throw Error('备队口令损坏')
         if(g?.number!==c.number||g.arm!==c.arm||!count(g.changes)||!percent(g.spirit)||
             !phase(g,['form','advance','hold','withdraw','escort','cover','flank','charge','regroup','rescue'])||
             (g.leader!==null&&!c.members.includes(g.leader))||(!g.changes&&g.leader!==null&&g.leader!==c.leader))

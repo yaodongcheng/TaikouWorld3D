@@ -254,5 +254,10 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
     if(tick%4===0&&focus.hp)nearby(combat)
     syncOrders()
   }
-  return {step,copyNear}
+  function issue(kind,point){
+    if(front.outcome||front.actors[0].id!==focus.pid||!ai.issue(kind,point))return false
+    syncOrders()
+    return true
+  }
+  return {step,copyNear,issue,preview:ai.preview,company:()=>front.outcome||front.actors[0].id!==focus.pid?null:ai.company()}
 }

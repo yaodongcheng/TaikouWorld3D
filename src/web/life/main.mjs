@@ -5,6 +5,7 @@ import {bowSight} from '../shared/bow-sight.mjs'
 import {shiftGesture,mouseLook} from './field-control.mjs'
 import {taskStrip,fieldDial,fieldHour} from '@shared/field-status'
 import {fieldActions} from '../shared/field-actions.mjs'
+import {companyCommand} from './company-command.mjs'
 import {firstVolume} from './book.mjs'
 import {experience} from './experience.mjs'
 import {approach,dressApproach} from './okehazama.mjs'
@@ -202,6 +203,7 @@ async function enterBattle(){
   const host=$('#ow-theater')
   const {theater:build}=await import('@owari/theater')
   const assets={...data.stage,site,dressApproach,actionAudio:data.actors.audio,
+    companyUI:ui=>companyCommand({...ui,portraits:data.chapter.portraits,save:()=>checkpoint(true)}),
     weather:game.itinerary().column.weather,
     field:{...data.actors,people:{...data.actors.people,[game.player.id]:data.stage.retainer}}}
   theater??=await build(host,assets)

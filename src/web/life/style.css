@@ -191,6 +191,35 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:12
 #field[data-mode=column] .words{font-size:1.8cqw}
 #ow-theater{position:fixed;inset:0;z-index:130;background:#13202a;color:#fff0cd;--sheet:var(--paper)}
 #ow-theater>canvas{touch-action:none}
+/* Ford L06–L07. The command surface leaves terrain input on the live canvas. */
+#ow-theater .company-entry{position:absolute;right:3.55%;bottom:23.2%;width:17.4cqw;height:3.55cqw;font-weight:bold}
+#ow-theater .issuing>:not(.company-orders){display:none!important}
+.company-orders{position:absolute;inset:0;font:1.5cqw/1.4 var(--kai);color:#ffedc4}
+.company-orders .paper-button{font:700 1.56cqw var(--kai);height:3.58cqw;padding:0 1.25cqw;white-space:nowrap}
+.company-orders .paper-button:focus-visible,.company-orders .paper-button:hover,.company-entry:hover{outline:none;filter:brightness(1.18);color:#fff1cd;background:#173c4c}
+.company-orders .company-card,.company-orders .company-speed,.company-orders .order-shape{
+  position:absolute;box-shadow:0 .24cqw .75cqw #0e0c0baa,inset 0 0 0 .29cqw #14252c,inset 0 0 0 .34cqw #ac956484;
+  background:linear-gradient(135deg,#0e222eee,#213944ee);color:#ffecbe;border:1px solid #c2a36c}
+.company-card{top:4%;left:2.2%;width:23.25cqw;padding:1.1cqw 1.5cqw;filter:var(--lift)}
+.company-card>b{font-size:2cqw;letter-spacing:.12em}
+.company-card i{float:left;width:4.2cqw;height:4.4cqw;margin:1.05cqw .75cqw .3cqw 0;border:.1cqw solid #ccac67;background:50% 9.5%/344% auto no-repeat #d0b477}
+.company-card .unit-line{margin-top:.44cqw;padding-top:.56cqw;border-top:1px solid #bca67996;color:#ffda92;font-weight:bold}
+.company-card .unit-intent{padding:.3cqw 0 .6cqw;font-size:1.33cqw}
+.company-orders .company-speed{top:2.5%;right:2%;height:4.12cqw;width:19cqw;font-weight:normal}
+.company-orders .unit-flag{position:absolute;transform:translate(-50%,-100%);height:2.4cqw;font-size:1.22cqw;padding:0 .8cqw;filter:var(--lift)}
+.file-pins i{position:absolute;width:2cqw;height:.93cqw;border:.12cqw solid #ffe198;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 .3cqw #331803}
+.file-pins .ghost{background:#ffdf82cc;width:1cqw;height:.76cqw}
+.order-foot{position:absolute;left:2.1%;right:2.1%;bottom:3.1%;display:flex;align-items:center;gap:.8cqw;text-shadow:0 .1cqw .2cqw #130f07}
+.order-foot .paper-button{min-width:12cqw}
+.order-foot .primary:last-child{min-width:17cqw}
+.order-foot span{margin:auto;text-align:center;font-weight:bold}
+.order-foot .proposal,.order-verbs{background:#dcc599 var(--paper) 5% 12%/376% auto;color:#173746;border:.16cqw double #987941;box-shadow:0 .12cqw .7cqw #100e0877,inset 0 0 0 .24cqw #e2cd9b,inset 0 0 0 .32cqw #765731;text-shadow:none}
+.order-foot .proposal{width:42cqw;padding:1.08cqw 0;margin-right:0}
+.order-verbs{position:absolute;left:2.2%;bottom:12.4%;width:22cqw;height:18.35cqw;display:grid;padding:1.2cqw .92cqw;gap:.48cqw .28cqw;grid-template-columns:1fr 1fr;align-content:start}
+.order-verbs .paper-button{padding:0 .4cqw}
+.order-shape{right:2%;bottom:17%;width:25.2cqw;padding:.7cqw 1cqw;display:grid;grid-template-columns:1fr 3fr 1fr;align-items:center;text-align:center}
+.order-shape button.paper-button{box-shadow:none;background:none;border:none;color:inherit}
+.order-shape button:last-child{grid-column:1/-1;border-top:1px solid #dbc79688}
 #ow-theater .ow-live canvas{height:auto;width:auto;inset:auto}
 
 #field[data-mode=column] .portrait{position:absolute;left:3.3%;top:19%;width:7cqw;height:8.3cqw;background:50% 9.5%/344% auto no-repeat;border:.16cqw solid #806338}
