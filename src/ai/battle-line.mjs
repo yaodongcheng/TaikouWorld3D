@@ -168,6 +168,35 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       c.target[k]=-1
     }
   }
+  // All responding companies share one frontage. Reserve the inner pair
+  // for bodyguards. Leave an open lane to the rear between the two wings.
+  const relief=new Map()
+  function relieve(){
+    relief.clear()
+    for(const col of columns){
+      const team=col.team,alarm=sides[team].alarm
+      if(!alarm)continue
+      const files=own[team].filter(a=>a.active&&a.hp&&!a.detail&&!a.guard&&a!==chiefs[team]&&
+        groups[c.group[a.id]].state.order==='rescue')
+      if(!files.length)continue
+      // Assign from the inside out, preserving the side of approach.
+      files.sort((a,b)=>(a.role===3)-(b.role===3)||Math.abs(a.home-alarm.x)-Math.abs(b.home-alarm.x)||a.id-b.id)
+      const wings=[[],[]]
+      for(let row=0;row<7;row++)for(const [dx,dz] of [[4.4,1],[3.8,3.4],[2.6,5.6]]){
+        for(const wing of [-1,1]){
+          const x=alarm.x+wing*(dx+row*2.25),z=alarm.z+direction(team)*(dz+row*1.35)
+          if(Math.abs(x)>24.5||Math.abs(z)>25.5||actions.blocked?.(x,z,.55))continue
+          wings[+(wing>0)].push({x,z})
+        }
+      }
+      for(const a of files){
+        const i=+(a.home>alarm.x),other=1-i
+        const preferred=wings[i].length+1<wings[other].length?other:i
+        const spot=wings[preferred].shift()??wings[1-preferred].shift()
+        relief.set(a.id,spot??{x:a.x,z:a.z})
+      }
+    }
+  }
   function stations(_,ids,i,end){
     for(;i<end;i++){
       const k=ids[i],a=ranks[k],g=groups[c.group[k]],s=g.state
@@ -194,8 +223,8 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
         }
       }else switch(s.order){
         case 'rescue':
-          x=(alarm?.x??post.x)+lateral*1.4
-          z=(alarm?.z??post.z)+sign*(a.role===3?3:1.5)
+          x=relief.get(k)?.x??a.x
+          z=relief.get(k)?.z??a.z
           speed=a.role===3?6.6:4.5;break
         case 'withdraw':x=home;z=-sign*(22+row);speed=4.1;break
         case 'hold':z=-sign*(5+row*1.6);break
@@ -430,7 +459,7 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     }
     // Detailed opponents are physically present but only the personal
     // solver may hit them. Close the gap for a safe handoff, never ghost-hit.
-    if(!b&&threat?.detail&&a.role===1&&order!=='withdraw'&&(away<64||measure(a,threat)<2.75)){
+    if(!b&&threat?.detail&&a.role===1&&order!=='withdraw'&&!relief.has(i)&&(away<64||measure(a,threat)<2.75)){
       const d=measure(a,threat)||1
       a.yaw=Math.atan2(threat.x-a.x,threat.z-a.z)
       if(d>2.75)return head(a,'screen',threat.x+(a.x-threat.x)*2.5/d,
@@ -458,6 +487,7 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
         c.slot[a.id]=g.state.order==='escort'?(a.home<0?left++:right++):slot++
       }
     }
+    relieve()
     troops(tick,stations)
     troops(tick,(_,ids,i,end)=>{
       for(;i<end;i++){

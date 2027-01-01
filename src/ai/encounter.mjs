@@ -58,6 +58,24 @@ export function stepOpponents(p,others,roster,age,dt,{move,evade,nearest,visible
         move(a,Math.sin(a.dir)*dt*1.65,Math.cos(a.dir)*dt*1.65,true)
         continue
       }
+      // In a confined field, clear a comrade's windup before committing
+      // another weapon. Use the actual shared target, never its input.
+      const partner=site&&!memory.regroup&&others.find(q=>q!==a&&q.side===a.side&&q.hp&&
+        q.wind>0&&!q.hit&&!q.broken&&q.pursuit===b.id)
+      if(partner&&distance(a,b)<3.2){
+        const angle=face(b,partner),offset=face(b,a)-angle
+        const wing=Math.abs(Math.sin(offset))<.01?(a.id<partner.id?-1:1):Math.sign(Math.sin(offset))
+        const side=angle+wing*1.38
+        // Keep a clear lane in front of the weapon. A flanker already
+        // outside that lane waits there rather than circling the victim.
+        if(Math.cos(offset)>.38||distance(a,b)<1.55){
+          const bearing=Math.cos(offset)>.38?side:angle+offset
+          const x=b.x+Math.sin(bearing)*2.18-a.x,y=b.y+Math.cos(bearing)*2.18-a.y
+          const step=Math.min(1,dt*2.35/Math.max(.01,Math.hypot(x,y)))
+          move(a,x*step,y*step,true)
+        }
+        continue
+      }
       if(memory.regroup){
         if(distance(a,b)<2.12)move(a,-Math.sin(a.dir)*dt*1.65,-Math.cos(a.dir)*dt*1.65,true)
       }else if(distance(a,b)>1.55){

@@ -187,7 +187,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
       combat.replace?.(front.actors,i)
     }
   }
-  const ai=commandRanks(army,columns,focus,{move,engage,clearShot,visible:site?.clear})
+  const ai=commandRanks(army,columns,focus,{move,engage,clearShot,visible:site?.clear,blocked:site?.blocked})
   function step(combat){
     copyNear()
     if(front.combatTick%2)return

@@ -1,4 +1,5 @@
 import {fieldArmy} from '../src/combat/field-army.mjs'
+import {fighter,melee} from '../src/combat/melee.mjs'
 import {commandRanks} from '../src/ai/battle-line.mjs'
 import {companyFront} from '../src/ai/chronicle.mjs'
 import {test} from 'node:test'
@@ -200,6 +201,55 @@ test('本阵警戒服从目击与遮挡，步骑回援，远射掩护，失去�
   assert.equal(side.companies[0].order,'advance')
   assert.equal(front.army.decisions.alarms,1)
   assert.equal(front.army.decisions.recalls,2)
+})
+
+test('本阵两列步兵和骑兵分用两翼，避开营具和中间的退路，重新分块仍选同一位置',()=>{
+  function reserve(size){
+    const {ranks,front}=skirmishFixture([[0,0,-17,1,{detail:true}],[1,0,-23,1,{command:true}],
+      ...Array.from({length:12},(_,i)=>[1,i%2?-1:1,-2,i>=8?3:1,{number:1+Math.floor(i/4)}])])
+    const column={team:1,unit:'them',commander:'s1',width:13,rows:[1,2,3].map(number=>{
+      const members=ranks.filter(a=>a.team&&a.number===number).map(a=>a.pid)
+      return {number,arm:number===3?'horse':'spear',leader:members[0],members}
+    })}
+    const us={unit:'us',team:0,width:1,rows:[{number:1,leader:'s0',members:['s0'],arm:'spear'}]}
+    const orders=new Map()
+    const blocked=(x,z)=>x>4&&z<-15
+    const ai=commandRanks(front.army,[us,column],ranks[0],{
+      blocked,move(a,x,z){if(a.id>1)orders.set(a.id,[x,z])},engage(){assert.fail()}
+    },size)
+    ai.step(1,[1,13])
+    assert.equal(orders.size,12)
+    const posts=[...orders.values()]
+    assert.ok(posts.some(([x])=>x<0)&&posts.some(([x])=>x>0))
+    for(const [i,[x,z]] of posts.entries()){
+      assert.ok(Math.abs(x)>2&&!blocked(x,z))
+      for(const [u,v] of posts.slice(0,i))assert.ok(Math.hypot(x-u,z-v)>1.3)
+    }
+    return orders
+  }
+  assert.deepEqual(reserve(1),reserve(64))
+})
+
+test('营内同一目标的第二把刀等待前一人挥出，首人受击后可以立刻接替',()=>{
+  const p=fighter('p',1,0,0,8),lead=fighter('a',-1,0,1,8),flank=fighter('b',-1,1,1,8)
+  p.stamina=5
+  const front={actors:[p,flank,lead]}
+  const combat={site:{slide:(x,z,u,v)=>({x:u,z:v})},visible:()=>true,contacts(){}}
+  const tick=()=>melee(front,{},1/60,combat)
+  tick()
+  assert.ok(lead.wind>0&&!flank.wind)
+  const restored=structuredClone(front)
+  restored.actors[2].wind=0
+  restored.actors[2].hit=.5
+  melee(restored,{},1/60,combat)
+  assert.ok(restored.actors[1].wind>0)
+  for(let i=0;i<36;i++){
+    tick()
+    assert.ok(lead.wind>0&&!flank.wind)
+  }
+  assert.ok(flank.x>1)
+  for(let i=0;i<60&&!flank.wind;i++)tick()
+  assert.ok(flank.wind>0&&!lead.wind)
 })
 
 test('部队依既有备号轮换，伤员、尚未到达者及上一时段已结算者不能填补阵线',()=>{

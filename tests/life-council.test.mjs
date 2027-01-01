@@ -625,15 +625,19 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   Object.assign(raid.front.actors[0],{x:chief.x,y:-chief.z-2})
   advance(raid,12)
   assert.ok(!raid.front.roster.includes(chief.pid))
+  assert.equal(raid.game.fieldStatus().opponent,undefined)
   open=true
   advance(raid,12)
   assert.equal(raid.front.roster.filter(id=>id===chief.pid).length,1)
   assert.equal(raid.game.fieldStatus().task.title,'迎战今川义元')
+  assert.equal(raid.game.fieldStatus().opponent,'yoshimoto')
   restore()
   const duel=game.engage(terrain)
   const rival=duel.front.actors.find(a=>a.id===chief.pid)
   assert.ok(rival.leader)
+  assert.equal(duel.game.fieldStatus().opponent,chief.pid)
   rival.hp=0
+  assert.equal(duel.game.fieldStatus().opponent,undefined)
   advance(duel,64)
   const outcome=duel.game.fight({leave:true},fixtureContact).result
   assert.deepEqual(outcome.fallen,[chief.pid])

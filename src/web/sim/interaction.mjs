@@ -204,7 +204,22 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
   function select(direction=0){
     if(camp)return
     const all=actors.filter(a=>a.side<0&&a.hp&&(!site||combat.visible(actors[0],a))).map(a=>({id:a.id,position:pos(a)}))
-    lock=rig.select(pos(actors[0]),all,lock,direction)?.id
+    // Only the player's first lock request prefers the visible objective.
+    // Cycling and replacement after loss of sight use the full candidate set.
+    const origin=pos(actors[0])
+    if(activeFront?.army&&!lock&&!direction&&!overhead){
+      const id=sim.fieldStatus?.().opponent
+      const priority=all.find(a=>a.id===id)
+      if(priority){
+        const dx=priority.position[0]-origin[0],dy=priority.position[1]-origin[1]
+        const d=Math.hypot(dx,dy)
+        if(d<=7&&dx*Math.cos(rig.yaw)+dy*Math.sin(rig.yaw)>d*.25){
+          lock=rig.select(origin,[priority])?.id
+          if(lock)return
+        }
+      }
+    }
+    lock=rig.select(origin,all,lock,direction)?.id
   }
   function navigate(action){
     const list=[...answers.children],i=list.indexOf(document.activeElement)

@@ -163,6 +163,30 @@ export async function fieldFigures(scene,pack,tex,line,height=()=>0){
     const {mesh,rig,writer}=skinnedCharacter(T,pack.parents,bind,{
       geom,materials:i>2&&geom===foot.geom?opposing:materials
     })
+    // Reuse the camp's player sightline. Only fade pixels in front of the
+    // player, after the original hair/cloth alpha test. Blades stay solid.
+    const focus=i&&combat.site?.foreground
+    const grip=focus&&new T.Vector3(0,-1000,0)
+    if(focus)mesh.material=mesh.material.map(source=>{
+      const mat=source.clone()
+      mat.onBeforeCompile=shader=>{
+        shader.uniforms.playerCenter={value:focus}
+        shader.uniforms.gripCenter={value:grip}
+        shader.fragmentShader='uniform vec3 playerCenter,gripCenter;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
+          #include <alphatest_fragment>
+          vec3 axis=(viewMatrix*vec4(playerCenter,1.)).xyz;
+          float depth=dot(-vViewPosition,axis)/max(.01,dot(axis,axis));
+          if(depth>0.&&depth<.97){
+            float gap=length(vViewPosition+axis*depth);
+            float fade=(1.-smoothstep(.36,.85,gap))*(1.-smoothstep(.88,.97,depth));
+            vec3 hilt=(viewMatrix*vec4(gripCenter,1.)).xyz;
+            fade*=smoothstep(.22,.38,length(vViewPosition+hilt));
+            float pattern=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+            if(pattern<.76*fade)discard;
+          }`)
+      }
+      return mat
+    })
     const hand=suit.bySlot.melee?.[0].clone()
     root.add(mesh)
     if(hand){hand.matrixAutoUpdate=false;root.add(hand)}
@@ -171,6 +195,7 @@ export async function fieldFigures(scene,pack,tex,line,height=()=>0){
       dispose(){
         scene.remove(root)
         rig.dispose()
+        if(focus)for(const mat of mesh.material)mat.dispose()
         if(suit.changedClothes)geom.dispose()
       },
       draw(a,display,camp){
@@ -183,6 +208,10 @@ export async function fieldFigures(scene,pack,tex,line,height=()=>0){
         if(!hand)return
         hand.visible=!!a.hp&&(!camp||i===0)
         hand.matrix.fromArray(writer.matrices[suit.sockets.right])
+        if(grip){
+          if(hand.visible)root.localToWorld(grip.setFromMatrixPosition(hand.matrix))
+          else grip.set(0,-1000,0)
+        }
         hand.matrixWorldNeedsUpdate=true
       },
     }

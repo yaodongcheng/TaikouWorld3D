@@ -147,6 +147,8 @@ export function createPersonal(g, sc, controlId, deployArmy) {
       const task=led===controlId?{kind:'目标',title,detail:labels.arm}:
         !captain?{kind:'随队',title:'跟随'+companyName(row.number)+'队旗',detail:sc.people[row.leader]?.name||post}:
         {kind:'军令',title,detail:commander?'军团长　'+commander.name:post}
+      if(command!=='withdraw'&&(led===controlId||captain)&&enemyLeader?.hp)
+        return {identity,offset,task,opponent:enemyLeader.id}
       return {identity,offset,task}
     },
     pause(reason, on) { return g.pause(reason, on) },
