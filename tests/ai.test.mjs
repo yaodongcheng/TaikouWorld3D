@@ -186,6 +186,7 @@ test('本阵警戒服从目击与遮挡，步骑回援，远射掩护，失去�
   ranks[0].z=-15
   tick(15)
   assert.equal(side.alarm,undefined)
+  assert.equal(front.army.calls,undefined)
   open=true
   tick(30)
   assert.deepEqual(side.alarm,{x:0,z:-15,tick:30})
@@ -201,6 +202,71 @@ test('本阵警戒服从目击与遮挡，步骑回援，远射掩护，失去�
   assert.equal(side.companies[0].order,'advance')
   assert.equal(front.army.decisions.alarms,1)
   assert.equal(front.army.decisions.recalls,2)
+  assert.deepEqual(front.army.calls,[{team:1,kind:'rally',tick:30,speaker:1,intruder:0}])
+  open=true
+  tick(135)
+  assert.equal(front.army.calls.length,1)
+  ranks[0].z=-20
+  tick(150)
+  assert.equal(front.army.calls[1].kind,'resist')
+  assert.equal(front.army.calls[1].intruder,0)
+  side.morale=10
+  tick(151)
+  assert.equal(front.army.calls[2].kind,'withdraw')
+  assert.ok(side.companies.every(g=>g.order==='withdraw'))
+})
+
+test('本阵喊话按实际目击者和闯阵者选择，主将由人接管只听到近卫，换边不改判据',()=>{
+  function stage(team,player,guards=true){
+    const {front,columns,ranks}=skirmishFixture([[team,0,0,1,{command:true}],
+      [team,1,0,1,{guard:1}],[1-team,3,0],[1-team,8,0]])
+    columns[team].commander='s0'
+    if(!guards)ranks[1].hp=0
+    commandRanks(front.army,columns,ranks[player],{
+      move:()=>{},engage:()=>{},visible:()=>true
+    }).step(1,[4,4])
+    return front.army.calls
+  }
+  for(const team of [0,1]){
+    const first=stage(team,3)
+    assert.equal(first[0].intruder,2)
+    assert.equal(first[0].speaker,0)
+    assert.deepEqual(first,stage(team,2))
+    assert.equal(stage(team,0)[0].speaker,1)
+    assert.equal(stage(team,0)[0].kind,'guard')
+    assert.equal(stage(team,0,false),undefined)
+  }
+})
+
+test('同一警戒只交给当时在场的听者，隔幕、远处、延迟到场、换人和读档均不补播',()=>{
+  function hear(x,wall){
+    const {front,ranks,columns}=skirmishFixture([[0,x,0,1,{detail:true}],[1,0,0,1,{command:true}],
+      [1,1,1,1,{guard:1}],[0,5,0,1,{detail:true}]])
+    columns[1].commander='s1'
+    front.actors.push({id:'s3',x:5,y:0,hp:8,dir:0})
+    const site={clear:(a,b)=>!wall||b.pid!=='s0',place:(x,z)=>({x,z}),
+      slide:(x,z,u,v)=>({x:u,z:v}),steer:(a,x,z,u,v)=>({x:u,z:v})}
+    const people=Object.fromEntries(ranks.map(a=>[a.pid,{max:8}]))
+    const mount=f=>fieldArmy(f,columns,people,()=>10,commandRanks,site)
+    const driver=mount(front)
+    front.combatTick=2
+    driver.step({})
+    assert.equal(front.army.calls[0].intruder,3)
+    const resumed=structuredClone(front),again=mount(resumed)
+    resumed.actors[0].x=8
+    resumed.combatTick=4
+    again.step({})
+    assert.deepEqual(resumed.army.calls,front.army.calls)
+    assert.deepEqual(resumed.army.heard,front.army.heard)
+    resumed.actors.reverse()
+    resumed.combatTick=6
+    again.step({})
+    assert.equal(resumed.army.heard,undefined)
+    return front.army.heard
+  }
+  assert.deepEqual(hear(10,false),{index:0,listener:0})
+  assert.equal(hear(18,false),undefined)
+  assert.equal(hear(10,true),undefined)
 })
 
 test('本阵两列步兵和骑兵分用两翼，避开营具和中间的退路，重新分块仍选同一位置',()=>{
@@ -424,7 +490,7 @@ function skirmishFixture(positions){
       driver.step({})
     }
   }
-  return {front,ranks,run}
+  return {front,ranks,columns,run}
 }
 
 test('同一目标留出攻击间隔，旁边的枪兵掩护，个人战目标不受外围伤害',()=>{

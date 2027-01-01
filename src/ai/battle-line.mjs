@@ -57,7 +57,7 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
   function assess(col,tick){
     const i=col.team,chief=chiefs[i],side=sides[i]
     if(!chief)return
-    if(!chief.hp){delete side.alarm;return}
+    if(!chief.active||!chief.hp){delete side.alarm;return}
     let nearest=13*13,seen
     for(const b of ranks){
       if(!b.hp||!b.active||b.team===i)continue
@@ -68,7 +68,30 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     if(seen){
       if(!side.alarm)stats.alarms=(stats.alarms??0)+1
       side.alarm={x:seen.x,z:seen.z,tick}
+      return seen
     }else if(side.alarm&&tick-side.alarm.tick>=90)delete side.alarm
+  }
+  // Emit facts from this decision, never from a render-distance transition
+  // or the remembered location of a contact behind a curtain.
+  function call(team,seen,tick){
+    const chief=chiefs[team],side=sides[team]
+    if(!chief?.active||!chief.hp)return
+    const controlled=actions.controlled?.()??focus.pid
+    const withdrawing=side.order==='withdraw'
+    if(!withdrawing&&!seen)return
+    const guard=!withdrawing&&own[team].find(a=>a.guard&&a.active&&a.hp&&!a.detail&&a.pid!==controlled&&
+      !groups[c.group[a.id]].state.manual&&groups[c.group[a.id]].state.order!=='withdraw')
+    const speaker=chief.pid===controlled?guard:chief
+    if(!speaker)return
+    const close=seen&&range2(seen.x-chief.x,seen.z-chief.z)<49
+    const kind=withdrawing?'withdraw':speaker===guard?'guard':close?'resist':'rally'
+    if(!withdrawing&&!close&&!guard&&!own[team].some(a=>a.hp&&a.active&&a!==chief&&
+      groups[c.group[a.id]].state.order==='rescue'))return
+    // At most one of each per army and encounter. A late sighting cannot
+    // demote a close encounter to a first alarm, even after a save/reload.
+    const calls=army.calls??=[]
+    if(calls.some(e=>e.team===team&&(e.kind===kind||kind==='rally'&&e.kind==='resist')))return
+    calls.push({team,kind,tick,speaker:speaker.id,intruder:withdrawing?null:seen.id})
   }
   function review(g){
     g.line.length=0;g.lost=0
@@ -138,10 +161,11 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
   }
   function command(tick){
     for(const g of groups)review(g)
+    const sightings=[]
     for(const col of columns){
       const s=sides[col.team],members=own[col.team]
       const down=members.reduce((n,a)=>n+Number(!a.hp),0)
-      assess(col,tick)
+      sightings[col.team]=assess(col,tick)
       // Loss of a file is felt at the front before the rear has arrived.
       // Local pressure can halt a push but cannot rout the distant reserves.
       const deployed=members.reduce((n,a)=>n+Number(a.active),0)
@@ -185,6 +209,7 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       }else if(row.arm==='gun'||row.arm==='bow')phase(s,'cover',tick)
       else phase(s,s.leader===focus.pid?'escort':'advance',tick)
     }
+    for(const col of columns)call(col.team,sightings[col.team],tick)
   }
   // Campaign muster belongs to corps.mjs. Fill vacancies only among
   // the people already on this encounter's sealed roster.

@@ -1149,6 +1149,23 @@ function validateArmy(sc,w,sk,front){
     }
   }
   const near=new Map(front.actors.map(a=>[a.id,a]))
+  const {calls=[],heard}=front.army,spoken=new Set()
+  if(!Array.isArray(calls)||calls.length>units.length*4)throw Error('备队喊话记录损坏')
+  for(const [i,e] of calls.entries()){
+    const who=ranks[e?.speaker],key=e?.team+'/'+e?.kind
+    if(!who||!Number.isInteger(e.speaker)||who.team!==e.team||!who.active||
+      !Number.isSafeInteger(e.tick)||e.tick<(calls[i-1]?.tick??0)||e.tick>tick||
+      !['rally','guard','resist','withdraw'].includes(e.kind)||spoken.has(key)||
+      (e.kind==='guard'?!who.guard:who.pid!==(w.units[who.unit]?.acting??sc.units[who.unit]?.leader))||
+      (e.kind==='withdraw'?e.intruder!==null:!Number.isInteger(e.intruder)||
+        !ranks[e.intruder]?.active||ranks[e.intruder].team===e.team))throw Error('备队喊话记录损坏')
+    if(e.recipient!=null&&(!Number.isInteger(e.recipient)||e.recipient===e.speaker||
+      !front.drivers?.includes(ranks[e.recipient]?.pid)))throw Error('备队听者记录损坏')
+    spoken.add(key)
+  }
+  if(heard!=null&&(!Number.isInteger(heard.index)||!calls[heard.index]||
+    !Number.isInteger(heard.listener)||ranks[heard.listener]?.pid!==w.control||
+    calls[heard.index].recipient!==heard.listener))throw Error('备队听者记录损坏')
   if(!Number.isSafeInteger(tick)||tick<0||ranks.length!==index.size||shots.some(s=>!ranks[s.source]||!ranks[s.target]))throw Error('军阵存档损坏')
   for(const [i,a] of ranks.entries()){
     const spec=index.get(a.pid)

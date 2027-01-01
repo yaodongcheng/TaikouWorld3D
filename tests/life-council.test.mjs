@@ -1,3 +1,7 @@
+import {buildHonnoji1582} from '../src/web/sim/chronicle/scenarios.mjs'
+import {createPersonal} from '../src/web/sim/chronicle/personal.mjs'
+import {fieldArmy} from '../src/combat/field-army.mjs'
+import {commandRanks} from '../src/ai/battle-line.mjs'
 import {fixtureContact} from './fixture-contact.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -13,6 +17,38 @@ for(const id of Object.values(gates))roster[id-1]={id,x:id,y:1}
 const survey=process.execArgv.includes('--conditions=astra-test')
   ?{hash:'council-test',roster,grid:{march:(a,b)=>({status:'found',visited:1,path:[b]}),ford:()=>false,landing:({x,y})=>({x,y}),at:()=>1,afloat:()=>false,sight:()=>true}}
   :(await import('./world-grid.cjs')).default
+
+// Real 1582 cast, isolated contact. No claim that either campaign has
+// reached this encounter or that the six-person desk deploys companies.
+test('同一突阵换本能寺攻守双方，听见对方剧本，近卫护主不替玩家发令',()=>{
+  const sc=buildHonnoji1582(survey)
+  for(const [control,enemy,words] of [
+    ['mitsuhide','nobunaga','竟杀到这里来了么！'],
+    ['nobunaga','mitsuhide','到此为止了！'],
+    ['mitsuhide','nobutada','随我迎敌，莫乱了阵脚！']
+  ]){
+    const units=[control,enemy].map(pid=>sc.people[pid].unit)
+    const sk={id:'contact',status:'active',units,next:90,site:enemy==='nobutada'?'nijo':'honnoji'}
+    const state={people:{},units:{},skirmishes:{contact:sk},companies:{},pause:{},riders:{}}
+    for(const unit of units){
+      const {members,leader}=sc.units[unit]
+      state.units[unit]={}
+      state.companies[unit]=[{number:1,arm:'spear',leader,members:members.slice(0,10)}]
+      for(const id of members.slice(0,10))
+        state.people[id]={unit,alive:true,hp:8,max:8,stamina:100,medicine:0,stance:1}
+    }
+    const g={state:()=>state,time:0,control,lockField(){},syncField(){}}
+    const {front,game}=createPersonal(g,sc,control,(...args)=>fieldArmy(...args,commandRanks))
+    const chief=front.army.ranks.find(a=>a.pid===enemy)
+    Object.assign(front.actors[0],{x:chief.x,y:2-chief.z})
+    for(let i=0;i<36&&!game.fieldStatus().call;i++)game.fight({x:0,y:0},fixtureContact)
+    const {calls,ranks}=front.army
+    assert.ok(calls.every(e=>ranks[e.speaker].pid!==control))
+    assert.equal(calls.find(e=>e.team===0)?.kind,'guard')
+    assert.equal(game.fieldStatus().call?.words,words)
+    assert.equal(game.fieldStatus().call.name,'敌将')
+  }
+})
 
 function land(game,id,elapsed=12){
   const position={...survey.grid.landing(survey.roster[id-1]),id}
@@ -702,19 +738,39 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   advance(raid,12)
   assert.ok(!raid.front.roster.includes(chief.pid))
   assert.equal(raid.game.fieldStatus().opponent,undefined)
+  assert.equal(raid.game.fieldStatus().call,undefined)
   open=true
   advance(raid,12)
   assert.equal(raid.front.roster.filter(id=>id===chief.pid).length,1)
-  assert.equal(raid.game.fieldStatus().task.title,'迎战今川义元')
+  if(!raid.game.fieldStatus().call)assert.equal(raid.game.fieldStatus().task.title,'迎战敌将')
   assert.equal(raid.game.fieldStatus().opponent,'yoshimoto')
+  for(let i=0;i<24&&!raid.game.fieldStatus().call;i++)advance(raid,1)
+  const cry=raid.game.fieldStatus().call
+  assert.equal(cry?.name,'今川义元')
+  assert.match(cry.words,/今川义元/)
+  assert.equal(raid.game.fieldStatus().task.title,'迎战今川义元')
+  const calls=structuredClone(raid.front.army.calls)
+  const wrong=game.save(),tampered=JSON.parse(wrong.world)
+  tampered.field.front.army.heard.listener=chief.id
+  assert.throws(()=>experience(survey,{...wrong,world:JSON.stringify(tampered)}),/听者/)
+  const encounter=tampered.field.front.army
+  encounter.calls[encounter.heard.index].recipient=chief.id
+  assert.throws(()=>experience(survey,{...wrong,world:JSON.stringify(tampered)}),/听者/)
+  delete encounter.calls[encounter.heard.index].recipient
+  delete encounter.heard
+  const unaware=experience(survey,{...wrong,world:JSON.stringify(tampered)}).engage(terrain)
+  assert.equal(unaware.game.fieldStatus().task.title,'迎战敌将')
   restore()
   const duel=game.engage(terrain)
   const rival=duel.front.actors.find(a=>a.id===chief.pid)
   assert.ok(rival.leader)
+  assert.deepEqual(duel.front.army.calls,calls)
+  assert.deepEqual(duel.game.fieldStatus().call,cry)
   assert.equal(duel.game.fieldStatus().opponent,chief.pid)
   rival.hp=0
   assert.equal(duel.game.fieldStatus().opponent,undefined)
   advance(duel,64)
+  assert.equal(duel.game.fieldStatus().call,undefined)
   const outcome=duel.game.fight({leave:true},fixtureContact).result
   assert.deepEqual(outcome.fallen,[chief.pid])
   const savedRaid=game.save(),snapshot=JSON.parse(savedRaid.world)

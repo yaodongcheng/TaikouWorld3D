@@ -3,7 +3,7 @@ import * as T from 'three'
 import {createViewRig} from '@astra/engine/controls'
 import {createGamepadReader} from '@astra/engine/input'
 import {createEventTrace} from '@astra/engine/simulation'
-import {taskStrip,fieldDial,fieldHour} from '@shared/field-status'
+import {taskStrip,fieldDial,fieldHour,fieldCall} from '@shared/field-status'
 import {fieldActions} from '@shared/field-actions'
 import {mountField} from 'dojo-field'
 import {createDojoMeters} from 'dojo-meters'
@@ -85,6 +85,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     '.field :is(.tile:has(b),.abilityIcon){pointer-events:auto;cursor:pointer}')
   const meters=createDojoMeters(Uint8Array.from(atob(assets.hudRGB),c=>c.charCodeAt(0)))
   const tags=fig.map(()=>{const el=make('div',hud);meters.attach(el);return el})
+  const updateCall=fieldCall(hud)
   const orders=make('div',hud,'orders')
   let updateTask
   const person=make('div',hud,'partner')
@@ -466,6 +467,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     updateOffer()
     ranks?.(activeFront?.army,camera)
     const status=sim.fieldStatus?.()
+    updateCall(panel.hidden&&!command?.active&&!skip&&status?.call,right)
     const title=status?.identity||sceneLabels.identity||''
     if(identity.textContent!==title)identity.textContent=title
     hour(fieldHour(sim.time,status?.offset))

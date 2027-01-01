@@ -112,6 +112,9 @@ export function buildOwari1560(map) {
         : named[personId] || {name: name + '兵 ' + personId.split('-').at(-1), side, role: 'ashigaru', unit: id}
     }
   }
+  // Character diction only. The same decision events work with other casts.
+  people.yoshimoto.battleLines={rally:'何人喧哗？来人，护住本阵！',resist:'想取我{name}的首级？来啊！',withdraw:'收拢队伍，随本公退下！'}
+  people.nobunaga.battleLines={rally:'慌什么！随我迎敌！',resist:'好胆量！上前来！',withdraw:'勿恋战！收兵！'}
   return materialize({
     id: 'owari1560', version: 'owari-1560.chronicle-1', title: '桶狭间之战', dateLabel: '永禄三年 五月十九日',
     endAt: 86400, endLabel: '尾张一日合卷',
@@ -172,10 +175,13 @@ export function buildHonnoji1582(survey) {
       throw Error('本能寺剧本落点不可通行 ' + id)
   }
   const people = {
-    nobunaga: {name: '织田信长', side: 'oda', role: 'daimyo', unit: 'oda-retinue', commandAll: true},
+    nobunaga: {name: '织田信长', side: 'oda', role: 'daimyo', unit: 'oda-retinue', commandAll: true,
+      battleLines:{rally:'莫慌！近侍随我来！',resist:'竟杀到这里来了么！'}},
     mori_ran: {name: '森乱', side: 'oda', role: 'guard', unit: 'oda-retinue'},
-    mitsuhide: {name: '明智光秀', side: 'akechi', role: 'general', unit: 'akechi-main', commandAll: true},
-    nobutada: {name: '织田信忠', side: 'oda', role: 'heir', unit: 'oda-heir-guard', authority: ['oda-heir-guard']},
+    mitsuhide: {name: '明智光秀', side: 'akechi', role: 'general', unit: 'akechi-main', commandAll: true,
+      battleLines:{rally:'收拢队伍，勿让敌兵穿过！',resist:'到此为止了！'}},
+    nobutada: {name: '织田信忠', side: 'oda', role: 'heir', unit: 'oda-heir-guard', authority: ['oda-heir-guard'],
+      battleLines:{rally:'近侍何在？守住这里！',resist:'随我迎敌，莫乱了阵脚！'}},
     mori_shinsuke: {name: '毛利新介', side: 'oda', role: 'guard', unit: 'oda-nijo-guard', authority: ['oda-nijo-guard']},
     hideyoshi: {name: '羽柴秀吉', side: 'oda', role: 'general', unit: 'hashiba-main', authority: ['hashiba-main', 'hashiba-vanguard']},
     ieyasu: {name: '德川家康', side: 'tokugawa', role: 'daimyo', unit: 'tokugawa-escort', commandAll: true},

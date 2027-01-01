@@ -115,6 +115,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     if (!front.drivers.includes(controlId)) front.drivers.push(controlId)
     labels.speaker = controlId==='nobunaga'?'近侍':'同伴'
     labels.address = controlId==='nobunaga'?'殿下，':''
+    if(front.army)delete front.army.heard
     front.actors[i] = front.actors[0]
     front.actors[0] = next
     front.roster = front.actors.map(a=>a.id)
@@ -123,6 +124,29 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     return next.id
   }
   sync()
+  // Promotion to close combat is a simulation detail, not an introduction.
+  function knownEnemy(pid){
+    const lines=sc.people[pid].battleLines, {ranks,calls}=front.army
+    return calls?.some(e=>ranks[e.speaker].pid===pid&&ranks[e.recipient]?.pid===controlId&&
+      lines?.[e.kind]?.includes('{name}'))
+  }
+  function battleCall(){
+    const army=front.army,heard=army?.heard
+    if(!heard||front.outcome||controlId!==g.control)return
+    const event=army.calls[heard.index],source=army.ranks[event.speaker]
+    const listener=army.ranks[heard.listener]
+    if(listener.pid!==controlId||!source.hp||!listener.hp||army.tick-event.tick>=84)return
+    if(front.actors.some(a=>a.id===source.pid&&(!a.hp||a.hit)))return
+    const person=sc.people[source.pid],same=source.team===listener.team
+    const recognized=same||knownEnemy(source.pid)
+    const guard=event.kind==='guard'
+    const name=guard?(same?'近卫':'敌方近卫'):recognized?person.name:'敌将'
+    const words=person.battleLines?.[event.kind]??{
+      rally:'敌兵闯阵！速来接应！',resist:'休得近前！',
+      guard:'小心！护住大将！',withdraw:'各队撤下，莫要恋战！'
+    }[event.kind]
+    return {name,words:words.replace('{name}',person.name),dx:source.x-listener.x,dz:source.z-listener.z}
+  }
   const sideText = side => sc.factions?.[side]?.name || side
   const game = {
     get time() { return g.time },
@@ -155,8 +179,9 @@ export function createPersonal(g, sc, controlId, deployArmy) {
       const side=front.army.sides?.find(s=>s.unit===unit)
       const command=side?.order
       const enemyLeader=front.actors.find(a=>a.side<0&&a.leader)
+      const foe=enemyLeader&&knownEnemy(enemyLeader.id)?sc.people[enemyLeader.id].name:'敌将'
       const title=command==='withdraw'?'撤回后阵':enemyLeader?
-        (enemyLeader.hp?'迎战'+sc.people[enemyLeader.id].name:sc.people[enemyLeader.id].name+'倒下，收队'):
+        (enemyLeader.hp?'迎战'+foe:foe+'倒下，收队'):
         command==='hold'?'坚守阵位':sk.site==='pass'&&front.actors[0].y>5?'穿过阵门，突入本阵':'击退前锋'
       const task=led===controlId?{kind:'目标',title,detail:labels.arm}:
         !captain?{kind:'随队',title:'跟随'+companyName(row.number)+'队旗',detail:sc.people[row.leader]?.name||post}:
@@ -166,9 +191,12 @@ export function createPersonal(g, sc, controlId, deployArmy) {
         const action={move:'移动',follow:'跟随',charge:'冲锋',hold:'坚守',withdraw:'撤兵'}[file.manual.kind]
         task.detail+='\n'+companyName(file.number)+'已接令·'+action
       }
+      const status={identity,offset,task}
+      const call=battleCall()
+      if(call)status.call=call
       if(command!=='withdraw'&&(led===controlId||captain)&&enemyLeader?.hp)
-        return {identity,offset,task,opponent:enemyLeader.id}
-      return {identity,offset,task}
+        status.opponent=enemyLeader.id
+      return status
     },
     pause(reason, on) { return g.pause(reason, on) },
     play() {},

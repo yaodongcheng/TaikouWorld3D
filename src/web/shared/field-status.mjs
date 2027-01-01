@@ -5,6 +5,31 @@ export function fieldHour(seconds,offset=0){
   return '子丑寅卯辰巳午未申酉戌亥'[Math.floor((hour+1)/2)%12]+'时'
 }
 
+// Vol. 02 K02 r6. A passing voice has no focus, input handler or own timer.
+// Bearing is relative to the current camera, never to the army's team.
+export function fieldCall(parent){
+  const node=document.createElement('div')
+  node.className='field-call'
+  node.hidden=true
+  const bars=[14,25,15,39,25,11,5].map((h,i)=>
+    '<rect x="'+((i-3)*6-2)+'" y="'+(-h/2)+'" width="4" height="'+h+'" rx="2"/>').join('')
+  node.innerHTML='<svg aria-hidden="true" viewBox="-44 -44 88 88">'+
+    '<circle r="26.6" fill="#153848" stroke="#f3d59a" stroke-width="1.8"/>'+
+    '<path d="M0 -43L13 -27L0 -33L-13 -27Z" fill="#ffdf97" stroke="#fbe6ad"/>'+
+    '<g fill="#fff2d2">'+bars+'</g></svg><b></b><span></span>'
+  parent.append(node)
+  const arrow=node.querySelector('path'),name=node.querySelector('b'),words=node.querySelector('span')
+  return (call,right)=>{
+    node.hidden=!call
+    if(!call)return
+    if(name.textContent!==call.name)name.textContent=call.name
+    if(words.textContent!==call.words)words.textContent=call.words
+    const {dx,dz}=call
+    const angle=Math.atan2(dx*right[0]+dz*right[2],dx*right[2]-dz*right[0])
+    arrow.setAttribute('transform','rotate('+Math.round(angle*180/Math.PI)+')')
+  }
+}
+
 let dialNumber=0
 export function fieldDial(parent){
   const sky='hour-sky-'+(++dialNumber)

@@ -202,6 +202,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
     }
   }
   const ai=commandRanks(army,columns,focus,{move,engage,clearShot,visible:site?.clear,blocked:site?.blocked,
+    controlled:()=>front.actors[0].id,
     winding:a=>a.frame<strikes[a.clip][0]})
   function syncOrders(){
     for(const b of front.actors){
@@ -212,6 +213,27 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
     }
   }
   syncOrders()
+  // A listener must be present at emission. Moving into range later, changing
+  // camera or resuming the fight cannot replay another person's experience.
+  function overhear(start){
+    const listener=byId.get(front.actors[0].id)
+    for(let i=start;i<(army.calls?.length??0);i++){
+      const event=army.calls[i],speaker=ranks[event.speaker]
+      if(!listener?.hp||speaker===listener||range(speaker,listener)>16||
+        site&&!site.clear(speaker,listener))continue
+      const previous=army.calls[army.heard?.index]
+      if(previous?.tick===event.tick&&previous.intruder===listener.id)continue
+      army.heard={index:i,listener:listener.id}
+    }
+    const heard=army.heard
+    if(!heard)return
+    const event=army.calls[heard.index],speaker=ranks[event.speaker]
+    const struck=front.actors.some(a=>a.id===speaker.pid&&a.hit)
+    if(!speaker.hp||!listener?.hp||struck||heard.listener!==listener.id||
+      army.tick-event.tick>=84||speaker.impact?.tick>=event.tick||
+      event.intruder!=null&&!ranks[event.intruder].hp)delete army.heard
+    else if(heard.index>=start)event.recipient=listener.id
+  }
   function step(combat){
     copyNear()
     if(front.combatTick%2)return
@@ -233,7 +255,9 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
       if(!a.hp){a.frame=Math.min(a.frame+2,159);continue}
       if(a.aim!=null)advanceStrike(a)
     }
+    const first=army.calls?.length??0
     ai.step(tick,columns.map(col=>formation(col,front.start+Math.floor(front.t))))
+    if(army.heard||army.calls?.length>first)overhear(first)
     grid.clear()
     for(const a of ranks)if(a.active&&a.hp)grid.add(a.x,a.z,a)
     for(const a of ranks)if(a.active&&!a.detail&&a.hp){
