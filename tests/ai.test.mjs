@@ -363,7 +363,9 @@ test('部队依既有备号轮换，伤员、尚未到达者及上一时段已�
   const fit=rows.flatMap(r=>r.members).filter(id=>id!=='1-0')
   const ready=fit.filter(id=>!['0-3','3-7'].includes(id))
   const args={rows,command,commander:'0-0',fit,ready,limit:14,round:0,stance:'强攻',morale:95}
+  command.companies[0].manual={kind:'charge',by:rows[0].leader}
   const first=companyFront(args)
+  assert.equal(command.companies[0].manual,undefined,'现场坐标不能作为下一合的军令')
   assert.equal(new Set(first).size,14)
   assert.ok(first.every(id=>ready.includes(id)&&id!=='0-0'))
   assert.deepEqual(command.companies.map(g=>g.order),['advance','advance','flank','cover','cover'])

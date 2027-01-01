@@ -337,9 +337,17 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
     }else if(d.stage==='reportBattle'){
       const r=d.after
       lines=[['传令兵',r.won?'敌军退了！主公有令，收拢各备，带上伤员回清洲！':
-        r.draw?'两边都撤了！收拢人马，回清洲！':'阵脚散了！别走丢了，跟紧队旗，撤回清洲！']]
+        r.draw?'两边都撤了！收拢人马，回清洲！':'阵脚散了！各备收拢人马，护送伤兵撤回清洲！']]
       for(const name of r.fallen)lines.push(['传令兵',name+'已在本阵战死！'])
-      lines.push(['足轻','木下大人，本队尚有'+r.fit+'人能战。'+
+      const file=r.company,first=d.result?.relief
+      const changed=first&&first.leader!==file?.leader
+      const reason=file?.reliefWounded?'先前接旗的也负伤了。':''
+      let captain=''
+      if(file?.name&&file.leader!==hero.id){
+        captain=changed&&file.name==='同备的足轻'?'又换了人带队，':'现由'+file.name+'带队，'
+      }
+      const strength=file?reason+file.label+captain+'还有'+file.fit+'人能战。':'全军尚有'+r.fit+'人能战。'
+      lines.push(['足轻','木下大人，'+strength+
         (r.wounded?'您的伤已裹好了，回程可别再逞强。':r.credit?'您的战功也记下了，武士功勋上升了1。':'')])
     }else return null
     const [speaker,words]=lines[d.read??0]

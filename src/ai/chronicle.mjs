@@ -6,10 +6,29 @@
 
 import {searchPlan,regressGoals} from './owari.mjs'
 
+// Field coordinates expire when combat returns to campaign time. Reconcile
+// casualties even on the last exchange, when no new front will be selected.
+// The sealed muster stays intact. Survivors already at the front take priority.
+export function relieveCompanies(command,rows,present,front=present){
+  for(const row of rows){
+    const g=command.companies.find(c=>c.number===row.number)
+    const replaced=!present.has(g.leader)||!row.members.includes(g.leader)
+    if(replaced){
+      const fit=row.members.filter(id=>present.has(id))
+      g.leader=fit.find(id=>front.has(id))??fit[0]??null
+      if(g.leader)g.changes++
+    }
+    if(!g.leader)g.order='withdraw'
+    else if(g.manual||replaced)g.order=command.order==='withdraw'?'withdraw':'regroup'
+    delete g.manual
+  }
+}
+
 // The close fight and the next campaign exchange use the same company IDs.
 // 'fit' includes reserves. Only 'ready' may take a place in this exchange.
 export function companyFront({command,commander,rows,fit,ready,limit,round,stance,morale}){
   const present=new Set(fit),available=new Set(ready)
+  relieveCompanies(command,rows,present,available)
   const total=rows.reduce((n,r)=>n+r.members.length,0)
   const pressure=Math.round(100*(total-fit.length)/Math.max(1,total))
   const broken=stance==='撤退'||morale<=20
@@ -21,11 +40,6 @@ export function companyFront({command,commander,rows,fit,ready,limit,round,stanc
   const files=rows.map(row=>{
     const g=command.companies.find(c=>c.number===row.number)
     const alive=row.members.filter(id=>present.has(id))
-    if(!present.has(g.leader)){
-      const acting=alive[0]??null
-      if(acting)g.changes++
-      g.leader=acting
-    }
     const lost=1-alive.length/row.members.length
     g.spirit=Math.max(0,Math.round(morale-45*lost-(g.changes?8:0)))
     const ranged=row.arm==='bow'||row.arm==='gun'

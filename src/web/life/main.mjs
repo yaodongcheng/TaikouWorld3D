@@ -246,8 +246,10 @@ function updateRoute(){
     enterBattle()
   }else{
     const result=game.area.council.dispatch.result
+    const relief=result?.relief
     taskStrip(field,disclosure,'taskDetail')({kind:'军令',title:p.status,detail:p.regroup?
-      (result?.outcome==='负伤'?'同伴将你救下。':'')+(result?.lossText??'')+'本队仍在交锋，随队等候战报。':
+      (result?.outcome==='负伤'?'同伴将你救下。':'')+(relief?relief.name+'接过了'+relief.label+'的队旗。':'')+
+      (result?.lossText??'')+'随队等候战报。':
       '织田信长　'+(p.arrived?'在原地等候后令':'随本队自动行军，可移镜观察。')})
     travelFrame.focus()
   }

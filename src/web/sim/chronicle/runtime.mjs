@@ -10,7 +10,7 @@ import {bodyState} from '../personal.mjs'
 import {withinReach} from '../signals.mjs'
 import {mobilize, validateCorps, staffActions, staffOrder, staffView} from '../corps.mjs'
 import {decide} from '../../../ai/owari.mjs'
-import {agentDecision,prepareObjectives,forecastObjectives,companyFront} from '../../../ai/chronicle.mjs'
+import {agentDecision,prepareObjectives,forecastObjectives,companyFront,relieveCompanies} from '../../../ai/chronicle.mjs'
 import {createRandom} from '@astra/engine/simulation'
 
 const clone = value => structuredClone(value)
@@ -265,7 +265,21 @@ function detectSkirmishes(sc, w, emitted) {
   }
 }
 
+// A fighter who already fought in person may lead but cannot take a second
+// casualty roll. Keep this separate from rankRoster's physical exclusion.
+function refreshCaptains(sc,w,sk,front,final=false){
+  for(const [id,command] of Object.entries(sk.fieldCommands??{})){
+    const rows=w.companies[id],fit=new Set(unitMembers(sc,w,id))
+    relieveCompanies(command,rows,fit,front)
+    if(final)for(const g of command.companies){
+      const row=rows.find(r=>r.number===g.number)
+      g.fit=row.members.filter(pid=>fit.has(pid)).length
+    }
+  }
+}
+
 function endSkirmish(sc, w, emitted, sk, winner, broken, map = null) {
+  refreshCaptains(sc,w,sk,undefined,true)
   const sides = [...new Set(sk.units.map(id => sc.units[id].side))]
   const witnesses = battleWitnesses(sc,w,sk)
   for (const id of sk.units) {
@@ -440,6 +454,7 @@ function resolveSkirmishes(sc, w, emitted, locked = null, map = null) {
       }
       w.random.state = rng.state
       sk.round += 1
+      if(wounded.length)refreshCaptains(sc,w,sk,new Set(attacking))
       sk.next = w.now + 120
       if (emitted) pushEvent(w, 'gate_damaged', attackers[0], sk.id, allWitnesses,
         {skirmish:sk.id, site:sk.site, gate:fort.gate, max:fort.max, beforeGate, damage, prepared:!!prepared, crew:sk.detail, shooters, shots:wounded})
@@ -525,6 +540,7 @@ function resolveSkirmishes(sc, w, emitted, locked = null, map = null) {
       const winner = broken.length === 1 ? sides.find(s => s !== broken[0]) : null
       endSkirmish(sc, w, emitted, sk, winner, broken, map)
     } else {
+      if(wounded.length||arrows.length)refreshCaptains(sc,w,sk,new Set(Object.values(tally).flat()))
       sk.next = w.now + 120
       if (emitted) pushEvent(w, 'skirmish_round', null, sk.id, allWitnesses,
         {skirmish:sk.id, site:sk.site, round:sk.round, losses, survivors, before, wounded, volleys})
@@ -1169,6 +1185,11 @@ export function chronicle(sc, map, options = {}, saved = null) {
   if (sc.muster && !w.corps) muster(sc,w)
   w.riders ||= {}
   w.skirmishes ||= {}
+  // Legacy campaign copies retained local coordinates. Never touch orders
+  // in the live field, or infer historical survivors from today's roster.
+  if(saved)for(const sk of Object.values(w.skirmishes))
+    for(const side of Object.values(sk.fieldCommands??{}))
+      for(const file of side.companies)delete file.manual
   w.aftermath ||= []
   w.owners ||= Object.fromEntries(Object.entries(sc.sites).map(([id, site]) => [id, site.owner ?? null]))
   w.forts ||= Object.fromEntries(Object.entries(sc.forts || {}).map(([id, fort]) => [id, {gate:fort.gate, max:fort.max ?? fort.gate}]))
@@ -1462,13 +1483,24 @@ export function chronicle(sc, map, options = {}, saved = null) {
       weather:weatherAt(sc,w.now)?.kind,count:unitMembers(sc,w,unit).length,
       arrived:!u.path&&(order.state==='completed'||!!u.skirmish)}
   }
+  function flagBearer(pid){
+    const person=sc.people[pid]
+    if(!person)return null
+    return person.role==='ashigaru'&&/兵 \d+$/.test(person.name)?'同备的足轻':person.name
+  }
   function battleReport(id){
     const record=w.aftermath?.find(r=>r.skirmish===id)
     const unit=personUnit(sc,w,w.control),a=w.people[w.control]
     const own=record?.units.find(row=>row.id===unit)
     if(w.mode!=='career'||!own||!record.witnesses.includes(w.control))return null
     const deed=a.deeds?.find(d=>d.record===record.id&&d.kind==='survived_victory')
-    return {id:record.id,skirmish:id,rounds:record.rounds,won:own.side===record.winner,
+    const row=w.companies?.[unit]?.find(r=>r.members.includes(w.control))
+    const file=w.skirmishes[id].fieldCommands?.[unit]?.companies.find(c=>c.number===row?.number)
+    const first=w.skirmishes[id].personal?.[w.control]?.relief
+    const company=Number.isInteger(file?.fit)?{label:companyName(file.number),fit:file.fit,
+      leader:file.leader,name:flagBearer(file.leader),
+      reliefWounded:!!first&&first.leader!==file.leader&&record.wounded.includes(first.leader)}:null
+    return {id:record.id,skirmish:id,rounds:record.rounds,won:own.side===record.winner,company,
       draw:!record.winner,fit:own.fit,wounded:a.wound===id,credit:deed?.id??null,
       fallen:(w.skirmishes[id].personal?.[w.control]?.fallen??[]).map(pid=>sc.people[pid].name)}
   }
@@ -1614,6 +1646,14 @@ export function chronicle(sc, map, options = {}, saved = null) {
     if(w.field?.front?.army?.sides){
       sk.fieldCommands??={}
       for(const side of w.field.front.army.sides)sk.fieldCommands[side.unit]=clone(side)
+      refreshCaptains(sc,w,sk,members)
+      // The rescuers can identify the officer who took the flag here. Do not
+      // stream later changes to a wounded player waiting for the report.
+      const unit=personUnit(sc,w,w.control)
+      const row=w.companies[unit]?.find(r=>r.leader===w.control)
+      const file=sk.fieldCommands[unit]?.companies.find(c=>c.number===row?.number)
+      if(woundedIds.includes(w.control)&&file?.leader&&members.has(file.leader))
+        result={...result,relief:{label:companyName(file.number),leader:file.leader,name:flagBearer(file.leader)}}
     }
     sk.personal ||= {}
     sk.personal[w.control] = clone(result)

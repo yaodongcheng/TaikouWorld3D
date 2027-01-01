@@ -261,6 +261,9 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
     snapshot(){return {x:p.x,y:p.y,mounted:p.mounted,heading:p.heading,id:p.arrived?.id||0,goal:p.goal,mode:multiplier,paused:p.paused,end:p.path.at(-1)}},
     column(v){
       const dx=v.x-p.x,dy=v.y-p.y
+      // Reacquire the player's column when leaving the field and when
+      // the report arrives. Free panning between those transitions stays free.
+      if(!!v.regroup!==!!desk.career.column.regroup)follow(true)
       const elapsed=v.now-desk.career.column.now
       if(elapsed>0)p.marchSpeed=Math.hypot(dx,dy)*(v.arrival-v.issuedAt)/(32*elapsed)
       p.inColumn=true

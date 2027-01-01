@@ -496,6 +496,9 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   assert.equal(live.game.issueCompany('withdraw',{number:1}),false)
   assert.equal(live.game.issueCompany('hold'),true)
   const resumed=experience(survey,copy.save()).engage()
+  assert.deepEqual(resumed.game.fieldStatus().task,{
+    kind:'军令',title:'击退前锋',detail:'军团长　织田信长\n二备已接令·坚守'
+  })
   for(let i=0;i<65;i++)resumed.game.fight({x:0,y:0},fixtureContact)
   const second=resumed.front.army.sides[0].companies[1]
   assert.equal(second.order,'hold')
@@ -516,6 +519,47 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   second.leader=companies.oda[1].members[1]
   assert.equal(resumed.game.companyStatus(),null)
   assert.equal(resumed.game.issueCompany('hold'),false)
+  assert.equal(resumed.game.fieldStatus().task.detail,'军团长　织田信长')
+
+  {
+    // Lose the captain between AI updates, then save before the next exchange.
+    const injury=experience(survey,copy.save()),hurt=injury.engage()
+    hurt.front.actors[0].hp=0
+    const {result}=hurt.game.fight({x:0,y:0},fixtureContact)
+    const injurySave=injury.save(),injuredWorld=JSON.parse(injurySave.world),battleId=hurt.skirmish.id
+    const relay=injuredWorld.skirmishes[battleId].fieldCommands.oda.companies[1]
+    assert.equal(result.outcome,'负伤')
+    assert.equal(relay.manual,undefined)
+    assert.equal(relay.changes,1)
+    assert.ok(companies.oda[1].members.includes(relay.leader))
+    assert.ok(injuredWorld.people[relay.leader].hp>0)
+    assert.equal(result.relief.leader,relay.leader)
+    assert.equal(result.relief.label,'二备')
+    assert.deepEqual(injuredWorld.companies,companies)
+    const recovering=experience(survey,injurySave)
+    for(let i=0;i<100&&!recovering.briefing;i++)recovering.advanceColumn(1)
+    assert.equal(recovering.briefing?.stage,'reportBattle')
+    const end=recovering.save(),final=JSON.parse(end.world),battleEnd=final.skirmishes[battleId]
+    const current=battleEnd.fieldCommands.oda.companies[1]
+    const survivors=companies.oda[1].members.filter(pid=>final.people[pid].alive&&!final.people[pid].wounded&&!final.riders[pid])
+    assert.equal(current.manual,undefined)
+    assert.ok(survivors.length?survivors.includes(current.leader):current.leader===null)
+    assert.equal(battleEnd.wounded.filter(pid=>pid==='hideyoshi').length,1)
+    const received=end.town.council.dispatch.after
+    assert.equal(received.company.fit,survivors.length)
+    assert.equal(received.company.leader,current.leader)
+    assert.equal(received.company.reliefWounded,battleEnd.wounded.includes(relay.leader))
+    assert.doesNotMatch(result.relief.name,/兵 \d+/)
+    assert.equal(end.town.council.dispatch.result.relief.leader,relay.leader)
+    const oldCommand=JSON.parse(end.world)
+    oldCommand.skirmishes[battleId].fieldCommands.oda.companies[1].manual={kind:'charge',by:'hideyoshi'}
+    const again=experience(survey,{...end,world:JSON.stringify(oldCommand)})
+    assert.deepEqual(JSON.parse(again.save().world).skirmishes[battleId].fieldCommands,battleEnd.fieldCommands)
+    while(again.briefing.index+1<again.briefing.total)again.readDispatch()
+    assert.equal(again.briefing.words.includes('先前接旗的也负伤了'),received.company.reliefWounded)
+    assert.doesNotMatch(again.briefing.words,/兵 \d+/)
+    assert.ok(again.briefing.words.includes('二备')&&again.briefing.words.includes(survivors.length+'人'))
+  }
   for(const corrupt of [
     w=>w.companies.oda.push(w.companies.oda[1]),
     w=>w.companies.ima[0].leader='hideyoshi',

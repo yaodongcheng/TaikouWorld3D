@@ -12,7 +12,7 @@
 :is(#field,#ow-theater) .quest button[aria-expanded=true]:after{transform:rotate(225deg)}
 .quest .ribbon{position:absolute;top:0;left:1.3cqw;width:2.86cqw;height:5cqw;background:#16384a;color:#ffebba;clip-path:polygon(0 0,100% 0,100% 100%,50% 93%,0 100%);display:grid;place-items:center;padding-top:.47cqw;font-size:1.36cqw;font-weight:bold;letter-spacing:.21cqw;writing-mode:vertical-rl}
 .quest .ribbon:after{content:"";position:absolute;inset:0 .21cqw;border-inline:1px solid #d8b77f9c;writing-mode:horizontal-tb}
-.quest .detail{padding:0 1.82cqw 1.3cqw 5.31cqw;margin-top:-.3cqw;color:#392c20;font-size:1.41cqw;line-height:1.38;font-weight:bold}
+.quest .detail{white-space:pre-line;padding:0 1.82cqw 1.3cqw 5.31cqw;margin-top:-.3cqw;color:#392c20;font-size:1.41cqw;line-height:1.38;font-weight:bold}
 :is(#field,#ow-theater) .quest button:is(:hover,:focus-visible):after{border-color:#9a3418}
 .quest [hidden],.quest[hidden]{display:none!important}
 .quest .ribbon{box-shadow:1px 3px 4px #36190852}

@@ -152,7 +152,8 @@ export function createPersonal(g, sc, controlId, deployArmy) {
       const identity=actor.name+(post?'　·　'+post:'')
       const offset=state.mode==='career'?8:0
       if(!front.army||!row)return {identity,offset}
-      const command=front.army.sides?.find(s=>s.unit===unit)?.order
+      const side=front.army.sides?.find(s=>s.unit===unit)
+      const command=side?.order
       const enemyLeader=front.actors.find(a=>a.side<0&&a.leader)
       const title=command==='withdraw'?'撤回后阵':enemyLeader?
         (enemyLeader.hp?'迎战'+sc.people[enemyLeader.id].name:sc.people[enemyLeader.id].name+'倒下，收队'):
@@ -160,6 +161,11 @@ export function createPersonal(g, sc, controlId, deployArmy) {
       const task=led===controlId?{kind:'目标',title,detail:labels.arm}:
         !captain?{kind:'随队',title:'跟随'+companyName(row.number)+'队旗',detail:sc.people[row.leader]?.name||post}:
         {kind:'军令',title,detail:commander?'军团长　'+commander.name:post}
+      const file=side?.companies.find(c=>c.number===row.number)
+      if(command!=='withdraw'&&file?.leader===controlId&&file.manual?.by===controlId){
+        const action={move:'移动',follow:'跟随',charge:'冲锋',hold:'坚守',withdraw:'撤兵'}[file.manual.kind]
+        task.detail+='\n'+companyName(file.number)+'已接令·'+action
+      }
       if(command!=='withdraw'&&(led===controlId||captain)&&enemyLeader?.hp)
         return {identity,offset,task,opponent:enemyLeader.id}
       return {identity,offset,task}
@@ -198,7 +204,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
         }
         front.result.fallen = fallenIds
         sync()
-        g.commitPersonal(sk.id, front.actors, front.result, front.drivers)
+        front.result=g.commitPersonal(sk.id, front.actors, front.result, front.drivers)
       } else {
         sync()
       }
