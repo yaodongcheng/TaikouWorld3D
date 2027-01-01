@@ -362,7 +362,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
         tap:pulse.has('light')||pulse.has('heavy')||pulse.has('ability'),charge:keys.has('heavy')||buttons.has(7),
         roll:pulse.has('roll'),use:pulse.has('use'),leave:skip},combat)
       actors=f.actors
-      if(f.result)finish(f.result)
+      if(f.result&&!sim.returnToColumn)finish(f.result)
     }
     pulse.clear()
   }
@@ -372,6 +372,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     if(lock&&!actors.some(b=>b.id===lock&&b.hp&&(!site||combat.visible(a,b))))select()
     const target=actors.find(b=>b.id===lock)
     const view=rig.step(dt,pos(visible[0]),target?pos(visible[actors.indexOf(target)]):null)
+    site?.frameView(view,pos(visible[0]),overhead)
     placeCharacterCamera(camera,view,Math.sin(age*2.4)*impulse)
 
     impulse*=Math.exp(-dt*21)
@@ -445,6 +446,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
       pad(dt)
       if(!running)return
       if(panel.hidden)clock.advance(dt,1,step)
+      if(sim.returnToColumn)return leave('return')
       render(dt)
     }
     requestAnimationFrame(loop)

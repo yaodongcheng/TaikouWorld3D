@@ -243,7 +243,9 @@ function updateRoute(){
   }else if(stage==='personal'){
     enterBattle()
   }else{
-    taskStrip(field,disclosure,'taskDetail')({kind:'军令',title:p.status,detail:p.regroup?'本队仍在交锋，随队等候战报。':
+    const result=game.area.council.dispatch.result
+    taskStrip(field,disclosure,'taskDetail')({kind:'军令',title:p.status,detail:p.regroup?
+      (result?.outcome==='负伤'?'同伴将你救下。':'')+(result?.lossText??'')+'本队仍在交锋，随队等候战报。':
       '织田信长　'+(p.arrived?'在原地等候后令':'随本队自动行军，可移镜观察。')})
     travelFrame.focus()
   }
@@ -285,7 +287,9 @@ addEventListener('message',event=>{
     if(!game.itinerary()){checkpoint(true);closeMap();return}
     if(column){
       updateRoute()
-      if(column.arrived&&!column.waiting||game.now-lastSave>=120)checkpoint(true)
+      // On a rout the unit has already started moving when the report opens.
+      // Persist that boundary before waiting for the reader's next input.
+      if(game.briefing||column.arrived&&!column.waiting||game.now-lastSave>=120)checkpoint(true)
     }
   }else if(data?.type==='life:position'&&game.navigate(data)){
     if(data.enter)closeMap()

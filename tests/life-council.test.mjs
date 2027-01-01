@@ -494,6 +494,7 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
     w=>w.field.front.army.behaviour[1].fire=-1,
     w=>w.field.front.army.sides[1].companies[0].leader='hideyoshi',
     w=>w.field.front.army.sides[0].companies[0].arm='invented',
+    w=>w.field.front.army.sides[0].alarm={x:1,z:2,tick:1e8},
     w=>w.field.front.army.ranks[8].pid='hideyoshi'
   ]){
     const w=JSON.parse(start.world)
@@ -574,6 +575,14 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   assert.equal(game.briefing?.stage,'reportBattle')
   const after=game.area.council.dispatch.after
   const report=JSON.parse(game.save().world).aftermath.find(r=>r.id===after.id)
+  const fought=JSON.parse(game.save().world).skirmishes[after.skirmish]
+  for(const side of Object.values(fought.fieldCommands)){
+    assert.equal(side.round,fought.round-1)
+    assert.equal(side.companies.length,5)
+    assert.equal(side.companies.reduce((n,c)=>n+c.deployed,0),fought.ranks[side.unit].length)
+    assert.ok(fought.ranks[side.unit].length<=fought.width)
+  }
+  assert.equal(new Set(fought.wounded).size,fought.wounded.length)
   assert.equal(report.skirmish,session.skirmish.id)
   assert.equal(after.won,report.winner==='oda')
   assert.deepEqual(after.fallen,[])

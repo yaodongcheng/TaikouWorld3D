@@ -28,6 +28,18 @@ test('坡面高差、幕墙挡刀、弓弧越幕、相机避障与贴地移动',
   for(let i=0;i<35;i++)melee(front,{x:1,y:0},1/60,{contacts(){},site:s})
   assert.ok(actor.x<0&&!s.blocked(actor.x,-actor.y))
 })
+test('营幕近身锁定不会把相机抬上帐顶，俯视、开阔地和敌我视线不变',()=>{
+  const site=curtain(),origin=[-1,0,0]
+  const view={center:[-1,0,1.36],eye:[-.5,0,6],shortening:4,yaw:Math.PI}
+  const high=structuredClone(view),free={...structuredClone(view),shortening:0}
+  site.frameView(high,origin,true)
+  assert.deepEqual(high,view)
+  site.frameView(free,origin,false)
+  assert.deepEqual(free.eye,view.eye)
+  site.frameView(view,origin,false)
+  assert.ok(view.eye[0]>2.5&&view.eye[2]<3.6)
+  assert.equal(site.clear({x:-1,z:0},{x:1,z:0}),false)
+})
 test('士兵沿可通行网格绕过屏障，不被推挤穿幕',()=>{
   const site=curtain(),a={x:-3,z:0}
   assert.deepEqual(site.slide(-1,0,1,0),{x:-1,z:0})

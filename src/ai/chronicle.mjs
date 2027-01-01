@@ -6,6 +6,53 @@
 
 import {searchPlan,regressGoals} from './owari.mjs'
 
+// The close fight and the next campaign exchange use the same company IDs.
+// 'fit' includes reserves. Only 'ready' may take a place in this exchange.
+export function companyFront({command,commander,rows,fit,ready,limit,round,stance,morale}){
+  const present=new Set(fit),available=new Set(ready)
+  const total=rows.reduce((n,r)=>n+r.members.length,0)
+  const pressure=Math.round(100*(total-fit.length)/Math.max(1,total))
+  const broken=stance==='撤退'||morale<=20
+  const order=broken?'withdraw':!commander||stance==='坚守'||morale<40||pressure>=35?'hold':
+    stance==='强攻'?'assault':'advance'
+  // A sighting in the close fight expires before this two-minute exchange.
+  delete command.alarm
+  Object.assign(command,{round,commander,order,morale,pressure,stance})
+  const files=rows.map(row=>{
+    const g=command.companies.find(c=>c.number===row.number)
+    const alive=row.members.filter(id=>present.has(id))
+    if(!present.has(g.leader)){
+      const acting=alive[0]??null
+      if(acting)g.changes++
+      g.leader=acting
+    }
+    const lost=1-alive.length/row.members.length
+    g.spirit=Math.max(0,Math.round(morale-45*lost-(g.changes?8:0)))
+    const ranged=row.arm==='bow'||row.arm==='gun'
+    const exhausted=g.spirit<20&&g.order!=='regroup'
+    g.order=broken||!alive.length||!g.spirit?'withdraw':exhausted?'regroup':
+      ranged?'cover':order==='hold'?'hold':row.arm==='horse'?
+        ['flank','charge','regroup'][round%3]:'advance'
+    const file=alive.filter(id=>available.has(id)&&id!==commander)
+    const shift=(round*3)%Math.max(1,file.length)
+    const weight=g.order==='withdraw'||g.order==='regroup'?0:g.order==='charge'?4:
+      g.order==='hold'||g.order==='advance'?3:g.order==='cover'?2:1
+    g.deployed=0
+    return {g,weight,queue:file.slice(shift).concat(file.slice(0,shift))}
+  })
+  const line=[]
+  if(files.length&&files.every(f=>f.g.order==='withdraw'))command.order='withdraw'
+  while(line.length<limit){
+    let next
+    for(const f of files)if(f.weight&&f.queue.length&&
+      (!next||(f.g.deployed+1)*next.weight<(next.g.deployed+1)*f.weight))next=f
+    if(!next)break
+    line.push(next.queue.shift())
+    next.g.deployed++
+  }
+  return line
+}
+
 // Prepare public objectives from the scenario and terrain alone. Opportunity
 // status, hidden enemy positions and other people's mail never enter this plan.
 export function prepareObjectives(sc,travel) {

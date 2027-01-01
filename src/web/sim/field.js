@@ -117,12 +117,12 @@ if(assets.weather==='rain'){
   scene.add(shower)
 }
 const blocked=barrierTest(battleBarriers)
-const {fig,combat}=await fieldFigures(scene,assets.field,tex,site?.clear??fieldSight(blocked),elevation)
+const {fig,combat,officers}=await fieldFigures(scene,assets.field,tex,site?.clear??fieldSight(blocked),elevation)
 combat.site=site
 const clearance=[viewClearance(site?((x,z,r,y)=>site.occluded(x,z,y,r)):blocked),viewClearance(barrierTest(campBarriers))]
 canvas.dataset.cast=[assets.field.oda.name,assets.field.foot.name].join(',')
 delete assets.field
-const ranks=openField?await formationFigures(scene,renderer,sun,assets.formations,elevation):null
+const ranks=openField?await formationFigures(scene,renderer,sun,assets.formations,elevation,officers):null
 return bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,fort,forest,sun,scene,assets,clock,clearance})
 }
 import {createFixedClock} from '@astra/engine/simulation'

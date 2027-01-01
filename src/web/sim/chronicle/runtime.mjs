@@ -10,7 +10,7 @@ import {bodyState} from '../personal.mjs'
 import {withinReach} from '../signals.mjs'
 import {mobilize, validateCorps, staffActions, staffOrder, staffView} from '../corps.mjs'
 import {decide} from '../../../ai/owari.mjs'
-import {agentDecision,prepareObjectives,forecastObjectives} from '../../../ai/chronicle.mjs'
+import {agentDecision,prepareObjectives,forecastObjectives,companyFront} from '../../../ai/chronicle.mjs'
 import {createRandom} from '@astra/engine/simulation'
 
 const clone = value => structuredClone(value)
@@ -340,6 +340,24 @@ function resolveSkirmishes(sc, w, emitted, locked = null, map = null) {
     const began=sk.next-120
     const ranks=deployRanks(sk.units,width,sk.round,id=>sc.units[id].side,
       id=>rankRoster(sc,w,sk,id,began).reverse(),id=>sk.relieve?.includes(id))
+    for(const id of sk.units){
+      const command=sk.fieldCommands?.[id]
+      if(!command||!w.companies?.[id]||w.forts?.[sk.site]?.gate)continue
+      const side=sc.units[id].side,fit=unitMembers(sc,w,id)
+      let commander=leaderOf(sc,w,id)
+      if(!fit.includes(commander)){
+        const previous=commander
+        commander=command.companies.map(c=>c.leader).find(pid=>pid!==w.control&&fit.includes(pid))??
+          fit.find(pid=>pid!==w.control)??null
+        if(commander){
+          w.units[id].acting=commander
+          pushEvent(w,'acting_leader',commander,id,fit,{unit:id,previous})
+        }
+      }
+      ranks[id]=companyFront({command,commander,rows:w.companies[id],fit,
+        ready:rankRoster(sc,w,sk,id,began),limit:ranks[id].length,round:sk.round,
+        stance:sk.stances[side],morale:sk.morale[side]})
+    }
     // Crew already at the gate hold their places across routine rotations.
     for(const pid of sk.detail || []){
       const id=w.people[pid].unit, rank=ranks[id]
@@ -498,7 +516,11 @@ function resolveSkirmishes(sc, w, emitted, locked = null, map = null) {
     w.random.state = rng.state
     sk.round += 1
     const survivors = Object.fromEntries(sides.map(side => [side, activeSide(sc, w, sk, side).length]))
-    const broken = sides.filter(side => survivors[side] === 0 || sk.morale[side] <= 20 || sk.stances[side] === '撤退')
+    const broken = sides.filter(side => survivors[side] === 0 || sk.morale[side] <= 20 || sk.stances[side] === '撤退' ||
+      sk.units.filter(id=>sc.units[id].side===side).every(id=>{
+        const command=sk.fieldCommands?.[id]
+        return command?.round===sk.round-1&&command.order==='withdraw'
+      }))
     if (broken.length) {
       const winner = broken.length === 1 ? sides.find(s => s !== broken[0]) : null
       endSkirmish(sc, w, emitted, sk, winner, broken, map)
@@ -1090,13 +1112,16 @@ function validateArmy(sc,w,sk,front){
       throw Error('备队决策记录损坏')
     for(const [team,u] of units.entries()){
       const side=sides[team],rows=w.companies[u]
+      const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<=27&&Math.abs(p.z)<=27
       if(side?.unit!==u||!percent(side.morale)||!percent(side.pressure)||
+          side.post!=null&&!point(side.post)||
+          side.alarm!=null&&(!point(side.alarm)||!count(side.alarm.tick)||side.alarm.tick>tick)||
           !phase(side,['advance','assault','hold','withdraw'])||side.companies?.length!==rows.length)
         throw Error('备队军令损坏')
       for(const [n,c] of rows.entries()){
         const g=side.companies[n]
         if(g?.number!==c.number||g.arm!==c.arm||!count(g.changes)||!percent(g.spirit)||
-            !phase(g,['form','advance','hold','withdraw','escort','cover','flank','charge','regroup'])||
+            !phase(g,['form','advance','hold','withdraw','escort','cover','flank','charge','regroup','rescue'])||
             (g.leader!==null&&!c.members.includes(g.leader))||(!g.changes&&g.leader!==null&&g.leader!==c.leader))
           throw Error('备队指挥记录损坏')
       }
@@ -1106,7 +1131,8 @@ function validateArmy(sc,w,sk,front){
   if(!Number.isSafeInteger(tick)||tick<0||ranks.length!==index.size||shots.some(s=>!ranks[s.source]||!ranks[s.target]))throw Error('军阵存档损坏')
   for(const [i,a] of ranks.entries()){
     const spec=index.get(a.pid)
-    if([a.evadeAfter,a.evadeUntil,a.fallBackUntil,a.rejoinUntil,a.lastThreat].some(t=>t!=null&&(!Number.isSafeInteger(t)||t<0))||
+    if(a.guard!=null&&![0,-1,1].includes(a.guard)||
+        [a.evadeAfter,a.evadeUntil,a.fallBackUntil,a.rejoinUntil,a.lastThreat].some(t=>t!=null&&(!Number.isSafeInteger(t)||t<0))||
         a.fallBackUntil!=null&&![a.coverX,a.coverZ].every(Number.isFinite)||
         [a.impact,a.muzzle].some(p=>p!=null&&(!Number.isInteger(p.tick)||p.tick<0||p.tick>tick||![p.x,p.z].every(Number.isFinite)))||
         a.impact!=null&&![a.impact.dx,a.impact.dz].every(Number.isFinite)||
@@ -1422,7 +1448,8 @@ export function chronicle(sc, map, options = {}, saved = null) {
     // A rout has a real path but no new order. Never mistake completion
     // of the outbound order for arrival back at the garrison.
     const target=u.path?.goal??order.to
-    return {company:squad?companyName(squad.number):null,x:point.x,y:point.y,heading:Math.atan2(next.y-point.y,next.x-point.x),
+    return {company:squad?companyName(squad.number):null,commander:leaderOf(sc,w,unit),
+      x:point.x,y:point.y,heading:Math.atan2(next.y-point.y,next.x-point.x),
       unit,issuedAt:u.path?.start??order.issuedAt,arrival:u.path?.end??order.arrival,now:w.now,site:u.at,
       target,siteName:sc.sites[u.at]?.name,goalName:sc.sites[target]?.name,contact:u.skirmish,
       moving:!!u.path,round:w.skirmishes[u.skirmish]?.round,
@@ -1598,8 +1625,14 @@ export function chronicle(sc, map, options = {}, saved = null) {
         pushEvent(w,'march',id,spec.goal,unitMembers(sc,w,id),{standing:true})
     }
     w.agency ||= {}
-    for (const id of sc.autonomy || []) {
-      if (id === w.control || !w.people[id]?.alive) continue
+    // Campaign commanders share the same stance policy as autonomous units,
+    // including a relief officer. No new march objective is granted here.
+    const agents=new Set(sc.autonomy||[])
+    if(w.mode==='career'&&w.companies)for(const unit of Object.keys(w.companies)){
+      if(w.units[unit]?.skirmish)agents.add(leaderOf(sc,w,unit))
+    }
+    for (const id of agents) {
+      if (id === w.control || !w.people[id]?.alive || w.people[id].wounded) continue
       const memory = w.agency[id] ||= {next: 0, done: {}}
       memory.done ||= {}
       if (w.now < (memory.next || 0)) continue

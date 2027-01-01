@@ -17,8 +17,10 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
   const old=front.army
   if(!old){
     const ranks=[]
-    for(const {team,unit,rows} of columns){
+    for(const {team,unit,rows,commander} of columns){
       let order=0
+      let guards=0
+      const post=team&&site?.standard?site.standard:{x:-10,z:team?-24:24}
       // Stagger the files, keeping the captains with their own formations.
       const files=[0,-10,0,10,-20,20]
       let vanguard=0
@@ -32,9 +34,11 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
         let z=(team?-1:1)*(9+Math.floor(i/7)*1.65+(role===2||role===4?4:0))
         // Keep both army commanders under their standards. The player's
         // own files enter alongside the close escort, not behind the camera.
-        const command=c.leader===pid&&c.number===1
-        if(command){x=files[c.number];z=team?-24:24}
-        if(command&&team&&site?.standard)({x,z}=site.standard)
+        const command=commander?commander===pid:c.leader===pid&&c.number===1
+        if(command)({x,z}=post)
+        const guard=commander&&c.leader===commander&&role===1&&!command&&!detail&&guards<2
+          ?(++guards===1?-1:1):0
+        if(guard){x=post.x+guard*1.8;z=post.z+(team?3:-3)}
         const escort=!team&&c.members.includes(front.actors[0].id)&&!detail&&role===1&&vanguard<4
         if(escort){
           x=(vanguard%2?1:-1)*(3.7+Math.floor(vanguard/2)*1.25)
@@ -42,7 +46,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
           vanguard++
         }
         ranks.push({pid,id:ranks.length,team,unit,number:c.number,role,captain:c.leader===pid,
-          command,escort,standard:escort&&vanguard===1,
+          command,guard,escort,standard:escort&&vanguard===1,
           hp:people[pid].hp,x,z,y:0,yaw:team?0:Math.PI,home:x,detail,
           order:order++,active:detail,clip:'ready',frame:(order*37)%130,mark:null})
       }
@@ -151,7 +155,8 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
     if(a.frame>=end){a.clip='ready';a.frame=0;delete a.aim}
   }
   function nearby(combat){
-    const exposed=chief?.hp&&!chief.detail&&range(chief,focus)<7&&(!site||site.clear(chief,focus))
+    const exposed=chief?.hp&&!chief.detail&&range(chief,focus)<7&&(!site||site.clear(chief,focus))&&
+      chief.aim==null&&!army.shots.some(s=>s.target===chief.id)&&!ranks.some(a=>a.aim===chief.id)
     // Never steal a live attack or projectile target from either solver.
     for(let i=1;i<front.actors.length;i++){
       const actor=front.actors[i],out=byId.get(actor.id)
@@ -182,7 +187,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
       combat.replace?.(front.actors,i)
     }
   }
-  const ai=commandRanks(army,columns,focus,{move,engage,clearShot})
+  const ai=commandRanks(army,columns,focus,{move,engage,clearShot,visible:site?.clear})
   function step(combat){
     copyNear()
     if(front.combatTick%2)return

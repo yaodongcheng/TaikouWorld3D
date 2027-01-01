@@ -122,7 +122,7 @@
     "src/web/kiyosu/visit.js":"mountField@streetReview",
     "src/web/shared/character-render.mjs":"compileAssembly@characterWardrobe createPoseWriter@bindInfantry createPoseWriter@skinnedCharacter",
     "src/combat/field-army.mjs":"applyDamage@damage fieldEquipment@nearby landProjectile@step",
-    "src/web/sim/actors.mjs":"makeAtlas bakeInfantry bindInfantry poseTexture characterBatch@batch infantryLoadouts animationLOD samplePoseRows decodeSheet@model decodeSheet@fieldFigures skinnedCharacter fittedModel characterWardrobe@fieldFigures battlePresentation",
+    "src/web/sim/actors.mjs":"makeAtlas bakeInfantry bindInfantry poseTexture characterBatch@batch infantryLoadouts animationLOD samplePoseRows samplePose@officers decodeSheet@model decodeSheet@fieldFigures skinnedCharacter fittedModel characterWardrobe@fieldFigures battlePresentation",
     "src/web/sim/desk.mjs":"createGamepadReader@campaignDesk game.act@back game.act@begin game.act@issue game.act@onclick game.view@draw menuButton@bookPad",
     "src/ai/chronicle.mjs":"regressGoals@prepareObjectives regressGoals@forecastObjectives searchPlan@localPlan",
     "src/web/sim/chronicle/runtime.mjs":"fieldEquipment@chronicle fieldEquipment@bindResident deployRanks@resolveSkirmishes scanContacts@encounterColumns forecastObjectives@projection prepareObjectives@chronicle prepareObjectives@mobilizeCareer staffOrder@commandStaff staffView@view commitWounds@resolveSkirmishes commitWounds@commitPersonal decide@answerOrder advanceWorld@advance priorReceipt@request transferControl@request transferControl@switchField mobilize@muster validateCorps@checkChronicle withinReach@updateMail agentDecision@runAgency",

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {battlePresentation} from '@combat/character-pose'
 import {fieldCombat} from '@combat/pose'
-import {animationLOD,deformationThresholds,samplePoseRows} from '@astra/engine/animation'
+import {animationLOD,deformationThresholds,samplePoseRows,samplePose} from '@astra/engine/animation'
 import {bindInfantry,bakeInfantry,makeAtlas,poseTexture,characterBatch,infantryLoadouts} from '@shared/character-render'
 import {weapon,siegeWeapon,armyWeapon} from '@combat/weapon-mesh'
 
@@ -198,7 +198,7 @@ export async function fieldFigures(scene,pack,tex,line,height=()=>0){
     melee:{katana:{parts:[sword],uses:['left','right']}}
   })
   const suits=new Map()
-  const fig=Array.from({length:6},(_,i)=>{
+  function wearer(i){
     // Resolve the wearer on every roster handoff. Camp, reinforcements and
     // returning from a save can reuse an existing slot with a different person.
     const rigs=new Map()
@@ -224,13 +224,28 @@ export async function fieldFigures(scene,pack,tex,line,height=()=>0){
       if(next!==active){active?.hide();active=next}
       active.draw(a,display,camp)
     }
-  })
-  return {fig,combat}
+  }
+  const fig=Array.from({length:6},(_,i)=>wearer(i))
+  // The command post uses the same wardrobe as the duel. It owns no
+  // collision rig and yields its model in the very frame of handoff.
+  const posts=[wearer(1),wearer(3)],pose=new Float32Array(392)
+  function officers(army){
+    for(const [team,draw] of posts.entries()){
+      const a=army?.ranks.find(r=>r.team===team&&r.command&&r.active&&!r.detail)
+      if(!a||!named.has(a.pid)){draw(null);continue}
+      const clip=!a.hp?pack.clips.fallBack:a.clip==='hurt'?pack.clips.hurt:
+        a.clip==='charge'?pack.clips.sprint:pack.clips.stand
+      samplePose(pose,clip.data,clip.n,a.frame,!!a.hp)
+      draw({id:a.pid,hp:a.hp},{x:a.x,y:-a.z,yaw:a.yaw,pose},false)
+    }
+    return named
+  }
+  return {fig,combat,officers}
 }
 
 // Ranks share the same 68-joint writer, infantry atlas and instancing path
 // as the field lab. Their simulation never reads the camera or mesh tier.
-export async function formationFigures(scene,renderer,sun,pack,height=()=>0){
+export async function formationFigures(scene,renderer,sun,pack,height=()=>0,officers){
   const sheet=list=>makeAtlas(T,renderer,list,5120,()=>'png')
   const [fabric,relief]=await Promise.all([sheet(pack.textures),sheet(pack.normals)])
   const clips=pack.army
@@ -300,6 +315,7 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0){
     mesh.setMatrixAt(mesh.count++,obj.matrix)
   }
   return (army,camera)=>{
+    const leaders=officers?.(army)
     for(const b of batches)b.g.instanceCount=0
     for(const mesh of [flags,poles,bolts,shadows,flash,smoke,trace])mesh.count=0
     if(!army)return
@@ -323,7 +339,7 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0){
         put(flags,x+.15*Math.cos(a.yaw),ground+2.12,z-.15*Math.sin(a.yaw),a.yaw,0,.5)
         put(poles,x,ground+1.68,z,a.yaw,0,.5)
       }
-      if(a.detail)continue
+      if(a.detail||a.command&&leaders?.has(a.pid))continue
       point.set(a.x,ground+1,a.z).applyMatrix4(camera.matrixWorldInverse)
       const depth=-point.z
       if(depth<.3||Math.abs(point.x)>depth*camera.aspect*.62+2||Math.abs(point.y)>depth*.62+2)continue

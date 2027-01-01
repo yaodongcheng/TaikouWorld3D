@@ -79,7 +79,22 @@ export function approach(data){
     return {x,z}
   }
   // Local coordinates of the standard behind the central curtain opening.
-  return {height,grid,blocked,occluded,clear,place,steer,slide,data,standard:{x:0,z:-23}}
+  return {height,grid,blocked,occluded,clear,place,steer,slide,data,standard:{x:0,z:-23},frameView}
+}
+
+// A compressed follow boom normally rises over the obstacle. Inside a roofed
+// enclosure keep the player in front of the lens and cut only foreground cloth.
+function frameView(view,origin,overhead){
+  const {eye,center,yaw,shortening}=view
+  if(!overhead&&shortening>0){
+    const flat=Math.hypot(center[0]-eye[0],center[1]-eye[1])
+    const restore=Math.min(shortening,Math.max(0,3.6-flat))
+    eye[0]-=restore*Math.cos(yaw)
+    eye[1]-=restore*Math.sin(yaw)
+    eye[2]-=restore*.82
+    eye[2]=Math.min(eye[2],center[2]+Math.max(1.85,(flat+restore)*.59))
+  }
+  this.foreground?.set(origin[0],origin[2]+1.16,-origin[1])
 }
 
 export function dressApproach(T,scene,mats,site,rain){
@@ -131,14 +146,19 @@ export function dressApproach(T,scene,mats,site,rain){
     ;(timber[id]??timber[1]).toArray(color,3*i)
   }
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide})
+  site.foreground=new T.Vector3()
   material.onBeforeCompile=shader=>{
+    shader.uniforms.focusPoint={value:site.foreground}
     shader.uniforms.noiseMap={value:mats.wood.map}
     shader.vertexShader='attribute float fabric; varying vec3 woven; varying vec3 sitePos;\n'+shader.vertexShader
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         woven=vec3(uv,fabric-8192.);
         sitePos=(instanceMatrix*vec4(position,1.)).xzy;`)
-    shader.fragmentShader='uniform sampler2D noiseMap; varying vec3 woven; varying vec3 sitePos;\n'+shader.fragmentShader
+    shader.fragmentShader='uniform sampler2D noiseMap; uniform vec3 focusPoint; varying vec3 woven; varying vec3 sitePos;\n'+shader.fragmentShader
       .replace('#include <color_fragment>',`#include <color_fragment>
+        vec3 arm=focusPoint-cameraPosition, delta=sitePos.xzy-cameraPosition;
+        float along=dot(delta,arm)/max(.01,dot(arm,arm));
+        if(along>0.&&along<.98&&distance(delta,arm*along)<mix(.9,1.45,along))discard;
         if(woven.z>=0.){
           vec3 world=sitePos,albedo=vec3(1.);
           int slot=int(woven.z+.5);

@@ -50,6 +50,26 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     }
   }
   const own=columns.map(col=>ranks.filter(a=>a.team===col.team))
+  const chiefs=columns.map(col=>col.commander&&own[col.team].find(a=>a.pid===col.commander))
+  const posts=chiefs.map((a,i)=>a&&(sides[i].post??={x:a.x,z:a.z}))
+  // Reports are local sightings, not a permanent handle to an opponent.
+  // Retain the last position briefly when a curtain breaks line of sight.
+  function assess(col,tick){
+    const i=col.team,chief=chiefs[i],side=sides[i]
+    if(!chief)return
+    if(!chief.hp){delete side.alarm;return}
+    let nearest=13*13,seen
+    for(const b of ranks){
+      if(!b.hp||!b.active||b.team===i)continue
+      const d=range2(b.x-chief.x,b.z-chief.z)
+      if(d>=nearest||actions.visible&&!actions.visible(chief,b))continue
+      nearest=d;seen=b
+    }
+    if(seen){
+      if(!side.alarm)stats.alarms=(stats.alarms??0)+1
+      side.alarm={x:seen.x,z:seen.z,tick}
+    }else if(side.alarm&&tick-side.alarm.tick>=90)delete side.alarm
+  }
   function review(g){
     g.line.length=0;g.lost=0
     for(const a of g.members)if(a.active){
@@ -62,11 +82,14 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     for(const col of columns){
       const s=sides[col.team],members=own[col.team]
       const down=members.reduce((n,a)=>n+Number(!a.hp),0)
-      // Hold the commander at the standard. A decimated advance guard can
-      // regroup without ending an entire strategic battle.
-      s.pressure=Math.round(100*down/Math.max(1,members.length))
-      const retreat=s.stance==='撤退'||s.morale<=20
-      const hold=s.stance==='坚守'||s.pressure>=30
+      assess(col,tick)
+      // Loss of a file is felt at the front before the rear has arrived.
+      // Local pressure can halt a push but cannot rout the distant reserves.
+      const deployed=members.reduce((n,a)=>n+Number(a.active),0)
+      s.pressure=Math.round(100*down/Math.max(1,deployed))
+      const chief=chiefs[col.team]
+      const retreat=s.stance==='撤退'||s.morale<=20||chief&&!chief.hp&&s.pressure>=30
+      const hold=s.alarm||chief&&!chief.hp||s.stance==='坚守'||s.pressure>=(s.order==='hold'?25:40)
       phase(s,retreat?'withdraw':hold?'hold':s.stance==='强攻'?'assault':'advance',tick)
       stats.commands++
     }
@@ -87,6 +110,11 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
         if(s.order!=='withdraw')stats.withdrawals++
         phase(s,'withdraw',tick)
       }else if(s.order==='withdraw'&&tick-s.since<90)continue
+      else if(side.alarm&&s.leader!==focus.pid&&(row.arm==='spear'||row.arm==='horse')){
+        if(s.order!=='rescue')stats.recalls=(stats.recalls??0)+1
+        phase(s,'rescue',tick)
+      }
+      else if(side.alarm&&(row.arm==='gun'||row.arm==='bow'))phase(s,'cover',tick)
       else if(side.order==='hold')phase(s,'hold',tick)
       else if(row.arm==='horse'){
         if(s.order==='charge'&&tick-s.since>=105)phase(s,'regroup',tick)
@@ -112,6 +140,9 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
         if(!a||capacity<=0)return
         a.active=true;capacity--
       }
+      const chief=chiefs[col.team]
+      if(chief?.hp&&!chief.active)send(chief)
+      for(const a of members)if(a.guard&&a.hp&&!a.active)send(a)
       for(const a of members)if(a.escort&&a.hp&&!a.active&&groups[c.group[a.id]].state.order!=='withdraw')send(a)
       while(capacity>0){
         const before=capacity
@@ -144,7 +175,28 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       const lateral=(file%5===0?0:(file%2?1:-1)*Math.ceil(file%5/2))
       const home=a.home,axis=c.axis[k]
       let x=axis*.6+lateral*1.35,z=sign*(1-row*1.5),speed=3.45
-      switch(s.order){
+      const chief=chiefs[a.team],post=posts[a.team],alarm=g.side.alarm
+      if(a===chief){
+        x=post.x;z=post.z
+        if(alarm||s.order==='withdraw'){
+          // Yield toward our own rear, never through the intruder.
+          x+=alarm?(alarm.x>=post.x?-2:2):0
+          z-=sign*2
+          speed=3.8
+        }
+      }else if(a.guard&&chief?.hp&&s.order!=='withdraw'){
+        x=chief.x+a.guard*1.7;z=chief.z+sign*3
+        if(alarm){
+          const dx=alarm.x-chief.x,dz=alarm.z-chief.z,d=Math.hypot(dx,dz)||1
+          x=chief.x+(dx*Math.min(d*.6,4)+a.guard*dz*1.2)/d
+          z=chief.z+(dz*Math.min(d*.6,4)-a.guard*dx*1.2)/d
+          speed=4.7
+        }
+      }else switch(s.order){
+        case 'rescue':
+          x=(alarm?.x??post.x)+lateral*1.4
+          z=(alarm?.z??post.z)+sign*(a.role===3?3:1.5)
+          speed=a.role===3?6.6:4.5;break
         case 'withdraw':x=home;z=-sign*(22+row);speed=4.1;break
         case 'hold':z=-sign*(5+row*1.6);break
         case 'cover':x=axis*.68+lateral*1.45;z=-sign*((a.role===4?10:13)+row*1.6);speed=2.4;break
@@ -166,7 +218,9 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
   }
   function radius(k){
     const {order}=groups[c.group[k]].state,a=ranks[k]
+    if(a===chiefs[a.team])return 0
     if(order==='withdraw'||order==='regroup'||order==='flank')return 0
+    if(a.guard&&chiefs[a.team]?.hp||order==='rescue')return 4.5
     if(a.role===4)return 38
     if(a.role===2)return 42
     return order==='escort'?4.5:order==='hold'?4:order==='charge'?16:10
@@ -319,6 +373,18 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     const order=g.state.order,ranged=a.role===4||a.role===2
     const threat=points[c.threat[i]]
     const away=range2(c.x[i]-c.atX[i],c.z[i]-c.atZ[i])
+    if(a===chiefs[a.team]){
+      a.mark=null
+      if(away>.36)return head(a,'rally',c.atX[i],c.atZ[i],c.speed[i],dt)
+      act(a,'command')
+      const alarm=g.side.alarm
+      a.yaw=alarm?Math.atan2(alarm.x-a.x,alarm.z-a.z):a.team?0:Math.PI
+      return true
+    }
+    if((order==='rescue'||a.guard&&chiefs[a.team]?.hp)&&away>25&&order!=='withdraw'){
+      a.mark=null
+      return head(a,'relieve',c.atX[i],c.atZ[i],c.speed[i],dt)
+    }
     a.mark=j<0?null:j
     // A wounded soldier breaks contact briefly, then returns without
     // healing or consuming a reinforcement. Committed attacks finish first.

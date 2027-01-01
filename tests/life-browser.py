@@ -1000,32 +1000,45 @@ try:
     shot('strike',1)
     menu=host+".querySelector('.court')"
     for j in range(16):
-     if ev("!"+menu+".hidden"):break
+     if ev(host+".hidden || !"+menu+".hidden"):break
      mouse('left',False);mouse('left',True)
      time.sleep(.6)
      if j in [4,10]:shot('combat'+str(j))
     mouse('left',False)
-    if ev(menu+".hidden"):
+    if ev("!"+host+".hidden && "+menu+".hidden"):
      tap('Escape',.8)
      if ev(menu+".innerText.includes('收队')"):
       shot('commands')
       tap('ArrowUp',.4);tap()
-    wait_for(menu+".innerText.includes('返回军阵')",60)
-    shot('outcome',1)
-    tap(delay=.8)
+    wait_for(host+".hidden || "+menu+".innerText.includes('返回军阵')",60)
+    manual=not ev(host+".hidden")
+    if manual:
+     shot('outcome',1)
+     tap(delay=.8)
     wait_for(host+".hidden",15)
     shot('regroup',1)
     settled=save_world()
     assert settled['field'] is None
-    fight=settled['skirmishes'][settled['units']['oda']['skirmish']]
+    fight=settled['skirmishes'][settled['council']['dispatch']['battle']]
     result=fight['personal']['hideyoshi']
-    assert result['bodies'][0]=='hideyoshi' and set(fight['physical'])==set(result['bodies'])
+    assert result['bodies'][0]=='hideyoshi'
+    if not fight['round']:assert set(fight['physical'])==set(result['bodies'])
+    else:
+     assert not fight['physical'] and len(fight['wounded'])==len(set(fight['wounded']))
+     assert set(fight['fieldCommands'])==set(fight['units'])
+    if not manual:
+     assert result['outcome'] in ('负伤','击退','收队')
+     wait_for(stage+"==='reportBattle'",150)
+     end=save_world()['skirmishes'][fight['id']]
+     assert end['status']=='ended' and end['round']>0
+     shot('battleReport')
     assert len(result['bodies'])==len(set(result['bodies']))>6
     for unit in fight['units']:
      rows=settled['companies'][unit]
      assert 1<=len(rows)<=5 and all(c['arm'] and c['leader'] in c['members'] for c in rows)
     assert settled['companies']['oda'][1]['leader']=='hideyoshi'
-    assert settled['people']['hideyoshi']['money']==20 and settled['people']['hideyoshi']['merit']==28
+    credited=any(d['skirmish']==fight['id'] for d in settled['people']['hideyoshi'].get('deeds',[]))
+    assert settled['people']['hideyoshi']['money']==20 and settled['people']['hideyoshi']['merit']==28+int(credited)
     (dst/'接战状态.json').write_text(json.dumps(settled,ensure_ascii=False,indent=1),'utf8')
     print('CONTACT OK',result,flush=True)
    c('Page.stopScreencast');time.sleep(.25)

@@ -1,5 +1,6 @@
 import {fieldArmy} from '../src/combat/field-army.mjs'
 import {commandRanks} from '../src/ai/battle-line.mjs'
+import {companyFront} from '../src/ai/chronicle.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createSlots} from '@astra/engine/motion'
@@ -162,6 +163,71 @@ test('分块和显隐不改变千人军阵的命令、局部选敌与补位',()=
     return {army,hits}
   }
   assert.deepEqual(fixture(1),fixture(64))
+})
+
+test('本阵警戒服从目击与遮挡，步骑回援，远射掩护，失去目标不再追踪',()=>{
+  const {ranks,front}=skirmishFixture([[0,0,0,1,{detail:true}],
+    [1,0,-23,1,{command:true}],[1,1,-20,1,{guard:1}],[1,-1,-20,1,{guard:-1}],
+    [1,4,-8,2],[1,8,-5,3],[1,1,-8,4]])
+  const column={unit:'side',team:1,commander:'s1',width:6,rows:['spear','bow','horse','gun'].map((arm,i)=>{
+    const members=ranks.filter(a=>a.team&&a.number===i+1).map(a=>a.pid)
+    return {number:i+1,leader:members[0],members,arm}
+  })}
+  const units=[{unit:'us',team:0,width:1,rows:[{number:1,leader:'s0',members:['s0'],arm:'spear'}]},column]
+  let open=false
+  const moves=new Map()
+  const ai=commandRanks(front.army,units,ranks[0],{
+    visible:()=>open,move:(a,x,z)=>moves.set(a.id,{x,z}),engage:()=>{}
+  })
+  const tick=t=>ai.step(t,[1,6])
+  tick(1)
+  const side=front.army.sides[1]
+  ranks[0].z=-15
+  tick(15)
+  assert.equal(side.alarm,undefined)
+  open=true
+  tick(30)
+  assert.deepEqual(side.alarm,{x:0,z:-15,tick:30})
+  assert.deepEqual(side.companies.map(g=>g.order),['rescue','cover','rescue','cover'])
+  assert.ok(moves.get(1).z<-23)
+  assert.ok(moves.get(5).z<-5)
+  assert.ok(moves.get(2).x*moves.get(3).x<0)
+  open=false;ranks[0].x=6
+  tick(60)
+  assert.equal(side.alarm.x,0)
+  tick(120)
+  assert.equal(side.alarm,undefined)
+  assert.equal(side.companies[0].order,'advance')
+  assert.equal(front.army.decisions.alarms,1)
+  assert.equal(front.army.decisions.recalls,2)
+})
+
+test('部队依既有备号轮换，伤员、尚未到达者及上一时段已结算者不能填补阵线',()=>{
+  const rows=['spear','spear','horse','bow','gun'].map((arm,i)=>{
+    const members=Array.from({length:8},(_,j)=>i+'-'+j)
+    return {number:i+1,leader:members[0],members,arm}
+  })
+  const command={companies:rows.map(({number,leader,arm})=>({number,leader,arm,changes:0,order:'advance'}))}
+  const fit=rows.flatMap(r=>r.members).filter(id=>id!=='1-0')
+  const ready=fit.filter(id=>!['0-3','3-7'].includes(id))
+  const args={rows,command,commander:'0-0',fit,ready,limit:14,round:0,stance:'强攻',morale:95}
+  const first=companyFront(args)
+  assert.equal(new Set(first).size,14)
+  assert.ok(first.every(id=>ready.includes(id)&&id!=='0-0'))
+  assert.deepEqual(command.companies.map(g=>g.order),['advance','advance','flank','cover','cover'])
+  assert.equal(command.companies[1].leader,'1-1')
+  const horses=command.companies[2].deployed
+  const second=companyFront({...args,round:1})
+  assert.notDeepEqual(first,second)
+  assert.ok(command.companies[2].deployed>horses)
+  companyFront({...args,round:2,morale:39})
+  assert.equal(command.order,'hold')
+  assert.deepEqual(companyFront({...args,round:3,stance:'撤退'}),[])
+  assert.equal(command.companies[1].changes,1)
+  const remnant=rows.map(row=>row.members[1])
+  assert.deepEqual(companyFront({...args,round:4,morale:30,fit:remnant,ready:remnant}),[])
+  assert.equal(command.order,'withdraw')
+  assert.ok(command.companies.every(g=>g.order==='withdraw'))
 })
 
 test('二备护卫按来向留在各翼，前列伤亡不会让后列穿过队长',()=>{

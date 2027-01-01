@@ -828,6 +828,10 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
         d.battle=session.skirmish.id
         d.fraction=0
         d.result=frame.result
+        // An incapacity or the end of a watch is not a decision. The map
+        // keeps running to the witnessed report. Explicit withdrawal retains
+        // its existing acknowledgement.
+        session.game.returnToColumn=!input.leave
         const actor=frame.actors[0]
         Object.assign(hero,{hp:actor.hp,stamina:actor.stamina,medicine:actor.medicine})
         note('本队接战 · '+frame.result.outcome)

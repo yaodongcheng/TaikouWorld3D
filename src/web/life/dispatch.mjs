@@ -307,9 +307,9 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
     if(!point)return null
     const waiting=d.stage==='gather'
     point.waiting=waiting||d.stage==='regroup'
-    point.engaging=d.stage==='contact'
+    point.engaging=!!point.contact&&(d.stage==='contact'||d.stage==='regroup')
     point.regroup=d.stage==='regroup'
-    point.status=point.regroup?'本队交锋 · 第'+(point.round+1)+'合':d.stage==='returning'?
+    point.status=point.regroup?(d.result?.outcome==='负伤'?'负伤归队':'本队交锋')+' · 第'+(point.round+1)+'合':d.stage==='returning'?
       (d.after.won?'班师':'撤回')+' · '+point.goalName:point.contact?'两军接战':
       waiting?'热田 · 等候后队':point.arrived?point.siteName+' · 候命':'随军赴'+point.goalName
     return point
@@ -370,7 +370,7 @@ export function dispatch({s,g,hero,me,person,home,spots,show,phase,resume,dist,t
     }else if(line.stage==='reportBattle'){
       const point=column()
       if(!point.moving){
-        const result=g.depart(person('lord').id,s.trip.from)
+        const result=g.depart(point.commander,s.trip.from)
         if(!result.ok){d.error=result.error;d.read=line.index;return false}
         d.order=s.trip.order=result.order.id
       }else hero.careerSite=null
