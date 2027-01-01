@@ -139,7 +139,7 @@ async function loadMapHud(){
     pen.shadowColor='#000';pen.shadowBlur=5;pen.shadowOffsetY=2
     pen.lineWidth=3;pen.strokeStyle='#0b1213b0';pen.fillStyle='#bfe3dc'
     pen.font=height+'px KaiTi,STKaiti,serif'
-    const name='旅人'
+    const name=p.name||'旅人'
     pen.textAlign='center'
     pen.strokeText(name,0,height*1.68);pen.fillText(name,0,height*1.68)
     pen.drawImage(pieces.mount,-1.53*height,0,height*1.18,height*1.15)

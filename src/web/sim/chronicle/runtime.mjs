@@ -146,6 +146,8 @@ function unitPoint(sc, w, unitId) {
 }
 
 function personPoint(sc, w, personId) {
+  const site=w.people[personId]?.careerSite
+  if(w.mode==='career'&&site&&sc.sites[site])return pointOfSite(sc,site)
   return unitPoint(sc, w, personUnit(sc, w, personId))
 }
 
@@ -1064,6 +1066,14 @@ function request(sc, map, w, input) {
 export function chronicle(sc, map, options = {}, saved = null) {
   if (!sc?.id || !sc.version || !map?.grid) throw Error('缺少剧本或地图')
   const w = saved === null ? initial(sc, map, options) : (typeof saved === 'string' ? JSON.parse(saved) : clone(saved))
+  // Only an explicitly added civilian may be absent from an earlier career save.
+  // Validate all original people (including the lord and the controlled actor).
+  if(saved && w.mode==='career' && w.people){
+    for(const id of sc.addedResidents??[]){
+      if(sc.people[id]?.role==='civilian' && !Object.hasOwn(w.people,id))
+        w.people[id]=initial(sc,map,options).people[id]
+    }
+  }
   checkChronicle(sc, map, w)
   if (sc.muster && !w.corps) muster(sc,w)
   w.riders ||= {}
@@ -1303,6 +1313,26 @@ export function chronicle(sc, map, options = {}, saved = null) {
     person.equipment=fieldEquipment(a)
     person.weapon=person.equipment.melee
     a.equipment=person.equipment
+    // Live projections keep the scene, the commander's records and the save in sync.
+    for(const key of ['money','rice','merit','publicFunds','careerSite','assignment']){
+      if(!person.careerBound && a[key]!=null && key!=='assignment')person[key]=key==='merit'?Math.max(person.merit,a[key]):a[key]
+      Object.defineProperty(a,key,{enumerable:true,configurable:true,
+        get:()=>person[key],set:value=>{person[key]=value}})
+    }
+    person.careerBound=true
+  }
+
+  function bindCouncil(local){
+    if(w.mode!=='career')throw Error('非生涯世界')
+    w.council??=local
+    const c=w.council
+    c.accounts??={}
+    c.assignments??={}
+    for(const [id,order] of Object.entries(c.assignments)){
+      if(!w.people[id]||order.actorId!==id)throw Error('主命归属异常')
+      w.people[id].assignment=order
+    }
+    return c
   }
 
   function save() {
@@ -1427,7 +1457,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       if (on) w.pause[reason] = true
       else delete w.pause[reason]
       return true
-    }, view, save, bindResident, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
+    }, view, save, bindResident, bindCouncil, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
     get paused() { return Object.keys(w.pause).length > 0 }, state() { return clone(w) },
     lockField, unlockField, syncField, switchField, commitPersonal, fieldAdvance}
 }

@@ -115,6 +115,6 @@ def build_life(root,kiyosu=False,*,preview_dir=None):
     target = out/('life-kiyosu.html' if kiyosu else 'life.html')
     write_preview(target,html.encode())
     print(target.name,len(html),'characters')
-    if not kiyosu:
+    if preview_dir is None:
         from world_preview import build_world
         build_world(root)

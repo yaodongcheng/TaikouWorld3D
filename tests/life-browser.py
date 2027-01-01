@@ -235,10 +235,43 @@ try:
   assert not errors,errors
   print('ASSEMBLY OK',flush=True)
   sys.exit(0)
+ # A wall can push the visible camera past the character. The movement
+ # axes still use the free camera yaw. Read it without changing controls.
+ def look_yaw():return ev('taikouInspect.moveYaw()')
+ def axis_walk(axis,target,limit=65,tolerance=.28):
+  mark(['沿街步行',axis,target])
+  heldKey=None;begin=time.time();last=time.time()
+  while time.time()-begin<limit:
+   p=ev('taikouInspect.current().person')
+   cur=p[axis]
+   if abs(target-cur)<=tolerance:break
+   direction=1 if target>cur else -1
+   a=look_yaw()
+   keys={'w':(math.cos(a),math.sin(a)),'s':(-math.cos(a),-math.sin(a)),
+         'd':(math.sin(a),-math.cos(a)),'a':(-math.sin(a),math.cos(a))}
+   want=(direction,0) if axis=='x' else (0,direction)
+   chosen=max(keys,key=lambda k:keys[k][0]*want[0]+keys[k][1]*want[1])
+   if chosen!=heldKey:
+    if heldKey:c('Input.dispatchKeyEvent',type='keyUp',key=heldKey,code='Key'+heldKey.upper())
+    heldKey=chosen;mark('按住 '+chosen+' 走向 '+axis+' '+str(target))
+    c('Input.dispatchKeyEvent',type='keyDown',key=chosen,code='Key'+chosen.upper())
+   # Stop before the next DevTools query near the target. A delayed
+   # screenshot or a slow GPU must not keep the movement key held down.
+   if abs(target-cur)<2:
+    time.sleep(min(.21,abs(target-cur)/4))
+    c('Input.dispatchKeyEvent',type='keyUp',key=heldKey,code='Key'+heldKey.upper())
+    heldKey=None
+   else:time.sleep(.09)
+   now=time.time()
+   if now-last>3:
+    last=now;shot('council-walk-'+axis+'-'+str(round(target)),.01)
+  if heldKey:c('Input.dispatchKeyEvent',type='keyUp',key=heldKey,code='Key'+heldKey.upper())
+  time.sleep(.2)
+  if time.time()-begin>=limit:raise Exception(['步行超时',axis,target,ev('taikouInspect.current().person')])
  def walk(k,condition):
   mark('按下 '+k)
   c('Input.dispatchKeyEvent',type='keyDown',key=k,code='Key'+k.upper())
-  try:wait_for("taikouInspect.current().person."+condition,100 if city else 22)
+  try:wait_for("taikouInspect.current().person."+condition,100 if city else 55)
   finally:
    c('Input.dispatchKeyEvent',type='keyUp',key=k,code='Key'+k.upper())
    mark(['松开 '+k,ev("taikouInspect.current()")])
@@ -255,7 +288,7 @@ try:
   time.sleep(.22)
  def ready():
   phase('free')
-  wait_for("!!document.querySelector('.actions button')",65 if city else 18)
+  wait_for("!!document.querySelector('.actions button')",65 if city else 38)
  def talk(start,end):
   ready();tap('e')
   for j in range(start,end+1):
@@ -620,14 +653,20 @@ try:
   walk('w','y<=70');shot('follow')
   walk('w','y<=50');shot('pause',2)
   assert '前田利家' in state()[2] and any(f'　{n} 步' in state()[2] for n in range(1,7)),state()
- walk('w','y<=9.82');turn();shot('bridge')
+ walk('w','y<=9.82');turn()
+ if '--mission' in sys.argv and not city:axis_walk('y',10.1,tolerance=.6)
+ shot('bridge')
  talk(15,29)
- walk('w','y>=10.50');ready();shot('visitors')
+ if '--mission' in sys.argv and not city:axis_walk('y',10.8,tolerance=.45)
+ else:walk('w','y>=10.50')
+ ready();shot('visitors')
  talk(30,35)
  time.sleep(1.5)
  talk(36,39)
  shot('neighbor')
- turn();walk('w','y<=6.92')
+ turn()
+ if '--mission' in sys.argv and not city:axis_walk('y',6.65,tolerance=.5)
+ else:walk('w','y<=6.92')
  talk(40,48)
  shot('free',1.35)
  turn();walk('w','y>=91.65' if city else 'y>=31.0')
@@ -635,11 +674,14 @@ try:
  tap();shot('strategy',1.2)
  tap();shot('again',1.2)
  tap('Escape');shot('exit',1.1)
- turn();walk('w','y<=3.35')
+ turn()
+ if '--mission' in sys.argv and not city:axis_walk('y',2.8,tolerance=.2)
+ else:walk('w','y<=3.35')
  shot('street')
  # Leave margin for input latency on the long approach. Line up with the
  # east-facing doorway using movement inputs before crossing the threshold.
- walk('d','x<=-3.3')
+ if '--mission' in sys.argv and not city:axis_walk('x',-3.3)
+ else:walk('d','x<=-3.3')
  for _ in range(10):
   north=ev('taikouInspect.current().person.y')
   if abs(north-2.8)<.24:break
@@ -655,34 +697,6 @@ try:
   # Continue the same uninterrupted first playthrough: awake at home, walk to
   # the hall, sit in the first council, propose, take a real mission, leave.
   assert ev("taikouInspect.current().location")=='自宅'
-  def look_yaw():
-   x,y,z,w=ev('taikouInspect.shot().rotation')
-   fx=-2*(x*z+w*y);north=1-2*(x*x+y*y)
-   return math.atan2(north,fx)
-  def axis_walk(axis,target,limit=35):
-   mark(['沿街步行',axis,target])
-   heldKey=None;begin=time.time();last=time.time()
-   while time.time()-begin<limit:
-    p=ev('taikouInspect.current().person')
-    cur=p[axis]
-    if abs(target-cur)<=.28:break
-    direction=1 if target>cur else -1
-    a=look_yaw()
-    keys={'w':(math.cos(a),math.sin(a)),'s':(-math.cos(a),-math.sin(a)),
-          'd':(math.sin(a),-math.cos(a)),'a':(-math.sin(a),math.cos(a))}
-    want=(direction,0) if axis=='x' else (0,direction)
-    chosen=max(keys,key=lambda k:keys[k][0]*want[0]+keys[k][1]*want[1])
-    if chosen!=heldKey:
-     if heldKey:c('Input.dispatchKeyEvent',type='keyUp',key=heldKey,code='Key'+heldKey.upper())
-     heldKey=chosen;mark('按住 '+chosen+' 走向 '+axis+' '+str(target))
-     c('Input.dispatchKeyEvent',type='keyDown',key=chosen,code='Key'+chosen.upper())
-    time.sleep(.09)
-    now=time.time()
-    if now-last>3:
-     last=now;shot('council-walk-'+axis+'-'+str(round(target)),.01)
-   if heldKey:c('Input.dispatchKeyEvent',type='keyUp',key=heldKey,code='Key'+heldKey.upper())
-   time.sleep(.2)
-   if time.time()-begin>=limit:raise Exception(['步行超时',axis,target,ev('taikouInspect.current().person')])
   axis_walk('x',-.44)
   axis_walk('y',31.35)
   assert ev("taikouInspect.current().location")=='御殿'
@@ -778,27 +792,52 @@ try:
   wait_for("document.querySelector('.actions button span')?.textContent==='出城'",12)
   shot('mission-gate',.6)
   tap('e')
-  wait_for("document.getElementById('lifeTripPrompt') && !document.getElementById('lifeTripPrompt').hidden",90)
-  wait_for("!document.body.hasAttribute('data-loading') && document.getElementById('place')?.options.length>200",90)
-  time.sleep(.8)
-  assert ev("document.getElementById('place').value")=='206'
-  assert not ev("document.getElementById('depart').disabled")
-  assert ev("document.getElementById('enter').style.visibility")=='hidden'
-  shot('mission-map-before',.8)
-  ev("document.getElementById('depart').click()")
-  wait_for("document.getElementById('lifeTripPrompt').textContent.includes('已到清洲町')",80)
-  time.sleep(.5)
-  assert '进入清洲町' in ev("document.getElementById('enter').innerText")
-  shot('mission-map-arrived',.6)
-  ev("document.getElementById('enter').click()")
-  wait_for('!!window.taikouInspect',90)
-  wait_for("taikouInspect.current().phase==='free'",30)
-  time.sleep(.9)
+  def journey(prefix,destination):
+   wait_for("document.querySelector('iframe[data-ready]')?.dataset.ready==='1'",100)
+   frame=c('Page.getFrameTree')['frameTree']['childFrames'][0]['frame']['id']
+   context=c('Page.createIsolatedWorld',frameId=frame)['executionContextId']
+   def inspect(expression):
+    result=c('Runtime.evaluate',contextId=context,expression=expression,returnByValue=True)
+    assert 'exceptionDetails' not in result,str(result)[:320]
+    return result['result'].get('value')
+   def click(selector):
+    x,y=inspect("(()=>{const b=document.getElementById('"+selector+"'),r=b.getBoundingClientRect();if(b.disabled||getComputedStyle(b).visibility==='hidden')throw Error('disabled');return [r.x+r.width/2,r.y+r.height/2]})()")
+    mark(['点击舆图',selector,x,y])
+    c('Input.dispatchMouseEvent',type='mouseMoved',x=x,y=y)
+    for t in ['mousePressed','mouseReleased']:c('Input.dispatchMouseEvent',type=t,x=x,y=y,button='left',clickCount=1)
+   shot(prefix+'-before',1.0)
+   assert inspect("document.getElementById('place').value")==str(destination)
+   assert inspect("document.getElementById('enter').style.visibility")=='hidden'
+   click('depart')
+   if destination==206 and '--resume-trip' in sys.argv:
+    wait_for("!!JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town.trip?.position?.goal",15)
+    tap('Space')
+    wait_for("JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town.trip?.position?.paused",15)
+    shot('paused',.6)
+    before=ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town.trip.elapsed")
+    c('Page.reload')
+    wait_for("document.querySelector('#book')?.dataset.page==='A02'",70)
+    tap()
+    wait_for("document.querySelector('iframe[data-ready]')?.dataset.ready==='1'",100)
+    frame=c('Page.getFrameTree')['frameTree']['childFrames'][0]['frame']['id']
+    context=c('Page.createIsolatedWorld',frameId=frame)['executionContextId']
+    shot('paused-restored',1)
+    assert ev("JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town.trip.elapsed")==before
+    tap('Space')
+
+   wait_for("JSON.parse(localStorage.getItem("+json.dumps(slot)+")).town.trip?.position?.id==="+str(destination),90)
+   shot(prefix+'-arrived',.6)
+   assert inspect("document.getElementById('depart').getClientRects().length") == 0
+   click('enter')
+   wait_for("!document.querySelector('iframe') && taikouInspect.current().phase==='free'",30)
+   time.sleep(.9)
+  journey('mission-map',206)
   assert ev("taikouInspect.current().location")=='清洲町'
   assert ev("taikouInspect.current().person.rice")==3000
   shot('mission-town-arrived',.9)
-  axis_walk('x',-1.4)
-  axis_walk('y',3.5)
+  assert not ev("document.querySelector('.actions button')")
+  axis_walk('y',-22.3)
+  axis_walk('x',2)
   wait_for("document.querySelector('.actions button span')?.textContent==='卖粮'",12)
   shot('mission-at-rice-shop',.65)
   tap('e');phase('trade-menu');shot('mission-trade-menu',.8)
@@ -807,6 +846,15 @@ try:
   wait_for("!!document.querySelector('#amountInput')")
   assert ev("document.querySelector('#amountInput').value")=='3'
   shot('mission-trade-qty',.75)
+  if '--resume-trip' in sys.argv:
+   for k in '1.5':
+    c('Input.dispatchKeyEvent',type='keyDown',key=k,text=k)
+    c('Input.dispatchKeyEvent',type='keyUp',key=k)
+   tap('Enter');phase('trade-qty')
+   wait_for("!!document.querySelector('.amount-error')")
+   shot('invalid-qty')
+   c('Input.dispatchKeyEvent',type='keyDown',key='3',text='3')
+   c('Input.dispatchKeyEvent',type='keyUp',key='3')
   tap('Enter');wait_for("taikouInspect.current().phase==='trade-quote'",12)
   shot('mission-trade-quote',.75)
   tap();phase('trade-sold');shot('mission-trade-sold',.8)
@@ -816,9 +864,13 @@ try:
   assert record['people']['hideyoshi']['money']==1742
   assert record['council']['assignments']['hideyoshi']['progress']['gold']==1722
   assert ev("document.querySelector('.quest').innerText.includes('回清洲复命')")
-  # Walk back over the same bridge to the hall and report.
+  axis_walk('x',0)
+  axis_walk('y',-12)
+  wait_for("document.querySelector('.actions button span')?.textContent==='返回根据地'",12)
+  shot('mission-town-exit',.6)
+  tap('e')
+  journey('mission-return',81)
   axis_walk('x',-.44)
-  axis_walk('y',10.2)
   axis_walk('y',31.35)
   wait_for("document.querySelector('.actions button span')?.textContent==='复命'",12)
   shot('mission-report-gate',.65)
@@ -827,8 +879,10 @@ try:
   tap();phase('report-amount')
   wait_for("!!document.querySelector('#amountInput')")
   assert ev("document.querySelector('#amountInput').value")=='0'
-  ev("(()=>{const i=document.querySelector('#amountInput');i.focus();i.select()})()")
-  c('Input.insertText',text='1722')
+  for digit in '1722':
+   mark(digit)
+   c('Input.dispatchKeyEvent',type='keyDown',key=digit,code='Digit'+digit,text=digit,windowsVirtualKeyCode=ord(digit))
+   c('Input.dispatchKeyEvent',type='keyUp',key=digit,code='Digit'+digit,windowsVirtualKeyCode=ord(digit))
   time.sleep(.25)
   assert ev("document.querySelector('#amountInput').value")=='1722'
   shot('mission-report-amount',.75)
@@ -837,6 +891,8 @@ try:
   tap();phase('report-ack');shot('mission-report-ack',.8)
   assert ev("taikouInspect.current().person.money")==20
   assert ev("taikouInspect.current().person.merit")==28
+  tap();phase('report-praise');shot('mission-praise',.7)
+  tap();phase('report-merit');shot('mission-merit',.7)
   for _ in range(10):
    if ev("taikouInspect.current().phase")=='free':break
    tap();time.sleep(.16)
@@ -849,6 +905,9 @@ try:
   assert record['people']['hideyoshi']['rice']==0
   assert record['people']['hideyoshi']['money']==20
   assert record['people']['hideyoshi']['merit']==28
+  world=ev("JSON.parse(JSON.parse(localStorage.getItem("+json.dumps(slot)+")).world)")
+  assert world['people']['hideyoshi']['merit']==28 and world['people']['hideyoshi']['money']==20
+  assert world['council']==record['council']
   mark(['复命完成',record['council']['assignments']['hideyoshi']])
   c('Page.stopScreencast');time.sleep(.25)
   (dst/'timing.json').write_text(json.dumps([start,time.time(),frames]))

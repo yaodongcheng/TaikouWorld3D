@@ -60,11 +60,17 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)mixer?.clea
 const slot=data.kiyosu?'taikou-life-kiyosu-01':'taikou-life-01'
 let saved
 try{saved=JSON.parse(localStorage.getItem(slot))}catch{}
-let developer=false,game,scene,loading=false,last=0,previous='',lastSave=0,navigatingTrip=false
+let developer=false,game,scene,loading=false,last=0,previous='',lastSave=0,travelFrame=null
 const shift=shiftGesture(),mouse=mouseLook()
 const keys=new Set(),sample=createGamepadReader()
 const prepare=Promise.all([townScene(canvas,data,play),roads(data.roads)])
-const date=()=>game.now>=86400?'三月初一':'二月三十'
+const date=()=>{
+  const days=Math.floor(game.now/86400)
+  if(!days)return '二月三十'
+  const digits='〇一二三四五六七八九',n=(days-1)%30+1
+  const label=n<10?'初'+digits[n]:n===10?'初十':(n>=20?digits[Math.floor(n/10)]:'')+'十'+(digits[n%10]==='〇'?'':digits[n%10])
+  return digits[3+Math.floor((days-1)/30)]+'月'+label
+}
 function checkpoint(force=false){
   if(developer||!game||(!force&&game.area.phase!=='free'))return
   const stamp={...game.save(),label:game.place+'　'+date()}
@@ -110,7 +116,7 @@ function orient(){
   const steps=Math.ceil(Math.hypot(target.x-game.player.x,target.y-game.player.y)/.775)
   const name=role==='elder'&&!ready?'武士':target.name
   const text=ready?'':name+'　'+steps+' 步'
-  marker.classList.toggle('near',ready)
+  marker.classList.toggle('near',!!ready)
   if(marker.textContent!==text)marker.textContent=text
   marker.style.left=x+'%'
   // Never drag a distant landmark upwards with the traveller's jumping feet.
@@ -177,7 +183,6 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
   loading=true
   const [view,map]=await prepare
   scene=view;game=experience(map,bookmark,sunrise(map,data.dialogue),view.district,view.control)
-  if(location.search){history.replaceState(null,'',location.pathname);localStorage.removeItem('taikou-life-trip-01')}
   view.control.bind(game.player)
   await scene.render(game,.04)
   book.hidden=true;field.hidden=false;keys.clear()
@@ -185,7 +190,7 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
   display()
   if(game.area.phase==='travel')startWorldTrip()
   Object.defineProperty(window,'taikouInspect',{value:Object.freeze({
-    shot:scene.shot,wind:scene.breeze.set,windAt:(east,north,height)=>scene.breeze.wind([east,height,-north]),
+    moveYaw:()=>scene.heading-Math.PI/2,shot:scene.shot,wind:scene.breeze.set,windAt:(east,north,height)=>scene.breeze.wind([east,height,-north]),
     outfit:selection=>{
       if(game.area.phase!=='free'||!scene.outfit(game.player,selection))return false
       developer=true
@@ -196,13 +201,30 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
   })})
 })
 function startWorldTrip(){
-  if(navigatingTrip||!game||game.area.phase!=='travel'||!game.area.trip)return
-  navigatingTrip=true
-  game.area.trip.startedWall=Date.now()
-  try{localStorage.setItem('taikou-life-trip-01',JSON.stringify({...game.area.trip,slot}))}catch{}
+  if(travelFrame||!game.itinerary())return
+  releaseMouse();keys.clear();mouse.clear();shift.clear();press=null;anchor=null
   checkpoint(true)
-  location.href='world.html?life=1'
+  travelFrame=document.createElement('iframe')
+  travelFrame.title='天下舆图'
+  travelFrame.src='world.html?life=1'
+  document.body.append(travelFrame)
 }
+function closeMap(){
+  travelFrame.remove();travelFrame=null
+  last=performance.now();previous='';display()
+}
+addEventListener('message',event=>{
+  if(!travelFrame||event.source!==travelFrame.contentWindow)return
+  const data=event.data
+  if(data?.type==='life:request'){
+    event.source.postMessage({type:'life:route',route:{...game.itinerary(),date:date()}},'*')
+  }else if(data?.type==='life:ready'){
+    travelFrame.dataset.ready='1';travelFrame.focus()
+  }else if(data?.type==='life:position'&&game.navigate(data)){
+    if(data.enter)closeMap()
+    else if(data.position.id||data.position.paused||game.now>lastSave)checkpoint(true)
+  }
+})
 function send(action,id){
   if(!action||loading)return
   if(!game)return menu(action)
@@ -215,6 +237,7 @@ function send(action,id){
 const binds={Enter:'ok',' ':'ok',Escape:'back',Backspace:'back',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'up',ArrowRight:'down',
   e:'ok',E:'ok',Tab:'list'}
 addEventListener('keydown',event=>{
+  if(event.target.closest('.amount-paper')&&(event.key==='Tab'||event.target.matches('button')&&['Enter',' '].includes(event.key)))return
   if(event.target.matches('input,select')&&event.key!=='Escape')return
   hint(null)
   if(event.repeat)return
@@ -321,6 +344,7 @@ let held,padKeys=[]
 async function frame(t){
   // Keep the 60 Hz street simulation in real time through short render stalls.
   // Still bound catch-up on tab resume, loading and dialogue transitions.
+  if(travelFrame){requestAnimationFrame(frame);return}
   const cap=game?.area.phase==='free'&&!loading&&!document.hidden ? .2 : .1
   const dt=Math.max(0,Math.min(cap,(t-last)/1000));last=t
   const {device,disconnected}=sample(),button=menuButton(device).key
@@ -365,6 +389,3 @@ async function frame(t){
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
-if(new URLSearchParams(location.search).get('trip')==='arrived'&&saved){
-  setTimeout(()=>menu('ok'),0)
-}

@@ -10,7 +10,7 @@ export const cast={
   elder:['shibata','柴田胜家','家老','shibata',1.8,15,'入城办事',[[3.5,24]]],
   rival:['sassa','佐佐成政','家臣','0810',1.8,16,'跟随胜家',[[3.6,22]]],
   neighbor:['nene','宁宁','町人','0868',1.2,4,'返回町内',[[2.3,1]]],
-  merchant:['rice_merchant','米屋老板','町人','0806',-2.6,3.5,'在米屋照料生意',[[-2.6,3.5]]]
+  merchant:['rice_merchant','米屋老板','町人','0806',4.08,-22.3,'在米屋照料生意',[[4.08,-22.3]]]
 }
 export function sunrise(map,script={}){
   const sc=buildOwari1560({...map,sites:{}})
@@ -19,6 +19,7 @@ export function sunrise(map,script={}){
     muster:false,objectives:{},opportunities:[{id:'spring-council',title:'清洲评定',window:[86400,5*86400],
       requires:[{type:'personAt',person:cast.lord[0],site:'kiy'}]}],standing:[],autonomy:[],weather:[],hostile:[],initialFacts:{},endAt:null})
   for(const unit of Object.values(sc.units)){unit.goal=unit.home;unit.prep=0}
+  sc.addedResidents=[cast.merchant[0]]
   const local={}
   let next=3
   for(const [role,[id,name,rank,model,x,y,work,stations]] of Object.entries(cast)){

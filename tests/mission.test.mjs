@@ -70,3 +70,19 @@ test('期限按世界时间向下取整至日，满六十日归零但不丢原�
   assert.equal(remainingDays(assignment, assignment.dueAt + 100), 0)
   assert.equal(assignment.dueAt, 86420 + 60 * 86400)
 })
+
+test('非本人、过期、未卖完和未核对的缴款不结算，不允许冒领奖励',()=>{
+  const {actor,assignment}=riceMission()
+  const other={...actor,id:'sassa'}
+  assert.equal(sellRice(assignment,other,3,86600).ok,false)
+  assert.equal(sellRice(assignment,actor,3,assignment.dueAt).ok,false)
+  assert.equal(sellRice(assignment,actor,3,86600,-1).ok,false)
+  assert.equal(reportRice(assignment,{...actor,money:1800},1722,86600).ok,false)
+  assert.equal(sellRice(assignment,actor,3,86600).ok,true)
+  const before=JSON.stringify({actor,assignment})
+  for(const amount of [1200,1721,1723,1742,1722.1])
+    assert.equal(reportRice(assignment,actor,amount,87000).ok,false)
+  assert.equal(reportRice(assignment,actor,1722,assignment.dueAt).ok,false)
+  assert.equal(reportRice(assignment,{...other,money:1742},1722,87000).ok,false)
+  assert.equal(JSON.stringify({actor,assignment}),before)
+})

@@ -155,13 +155,13 @@ export function amountPaper(parent, view, make, send) {
   const icon = make('i', title, 'paper-icon')
   icon.setAttribute('aria-hidden', 'true')
   title.prepend(icon)
-  make('p', paper, 'amount-hint', view.hint)
+  make('p', paper, 'amount-hint', view.kind==='sale'?view.hint+'　主命至少 '+view.goal+' 贯':view.hint)
   make('p', paper, 'amount-prompt', view.prompt)
   const row = make('div', paper, 'amount-row')
   const low = button('button', row, 'paper-button amount-quick', '最小')
   const box = make('label', row, 'amount-box')
   const input = document.createElement('input')
-  input.type = 'number'
+  input.type = 'text'
   input.id = 'amountInput'
   input.min = String(view.min)
   input.max = String(view.max)
@@ -172,11 +172,16 @@ export function amountPaper(parent, view, make, send) {
   box.append(input)
   make('span', box, 'amount-unit', view.unit)
   const high = button('button', row, 'paper-button amount-quick', '最大')
+  const quantity = () => /^[0-9]+$/.test(input.value) ? Number(input.value) : NaN
   const total = make('p', paper, 'amount-total')
   const update = () => {
-    const value = Number(input.value) || 0
+    const value = quantity()
+    if(!Number.isSafeInteger(value)||value<view.min||value>view.max){
+      total.textContent='请输入 '+view.min+'～'+view.max+' 之间的整数'
+      return
+    }
     total.textContent = view.kind === 'sale'
-      ? `${value}千石 → ${value * Math.max(1, Math.round((view.amount || 0) / Math.max(1, view.value)))}贯　｜　兵粮 ${view.rice} 石　｜　私财 ${view.money} 贯`
+      ? `${value}千石 → ${value * view.price}贯　｜　兵粮 ${view.rice} 石　｜　私财 ${view.money} 贯`
       : `缴纳 ${value} 贯　｜　私财 ${view.money} 贯 → ${Math.max(0, view.money - value)} 贯`
   }
   input.oninput = update
@@ -188,7 +193,7 @@ export function amountPaper(parent, view, make, send) {
   const back = button('button', actions, 'paper-button', '返回')
   back.onclick = () => send('back')
   const ok = button('button', actions, 'paper-button primary', '决定')
-  ok.onclick = () => send('amount', Number(input.value))
+  ok.onclick = () => send('amount', quantity())
   input.onkeydown = event => {
     if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); ok.click() }
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); back.click() }

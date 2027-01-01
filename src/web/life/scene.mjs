@@ -54,6 +54,54 @@ function furnish(scene,atlas){
   for(const dx of [-.59,.59])box(-7.14+dx,.16,1.66,.07,.32,.57,wood)
   for(let i=0;i<3;i++)box(-7.4+i*.03,.4+i*.047,1.65,.39,.044,.29,i===1?0xb39969:0x22354c)
 }
+// Street-facing rice counter at the existing west-facing store. Keep the
+// merchant behind the counter and the weighing station beside the passage.
+function riceCounter(scene,atlas){
+  const lot=houses.find(l=>l.id==='rice-store')
+  if(!lot)return
+  const root=new T.Group()
+  root.position.set(lot.x-lot.depth/2,floorHeight(lot.x-lot.depth/2,lot.y),-lot.y)
+  root.rotation.y=-Math.PI/2
+  scene.add(root)
+  const wood=new T.MeshStandardMaterial({color:0x895738,roughness:.94})
+  const trim=new T.MeshStandardMaterial({color:0x4c3023})
+  const rope=new T.MeshStandardMaterial({color:0x79512e})
+  const mat=atlas.clone()
+  mat.wrapS=mat.wrapT=T.RepeatWrapping;mat.repeat.set(.19,.16);mat.needsUpdate=true
+  const straw=new T.MeshStandardMaterial({color:0xf4ce84,map:mat,roughness:.96})
+  const add=(geom,m,x,y,z)=>{
+    const a=new T.Mesh(geom,m);root.add(a);a.position.set(x,y,z)
+    a.castShadow=a.receiveShadow=true
+    return a
+  }
+  const board=(x,y,z,w,h,d,m=wood)=>add(new T.BoxGeometry(w,h,d),m,x,y,z)
+  const bale=new T.CylinderGeometry(.235,.235,.68,20)
+  const cord=new T.TorusGeometry(.237,.016,5,24)
+  for(const side of [-1,1]){
+    board(side*1.73,.14,1.18,1.58,.26,1.16,trim)
+    for(let row=0;row<3;row++)for(let i=0;i<3-row;i++)for(const z of [.94,1.46]){
+      const x=side*1.73+(i-(2-row)/2)*.52,y=.52+row*.435
+      add(bale,straw,x,y,z).rotation.x=Math.PI/2
+      for(const offset of [-.19,.19])add(cord,rope,x,y,z+offset)
+    }
+  }
+  board(0,.46,1.63,1.92,.92,.54,trim)
+  for(let i=-5;i<=5;i++)board(.17*i,.48,1.91,.157,.8,.04)
+  board(0,.97,1.63,2.03,.11,.72)
+  board(-.59,1.15,1.65,.39,.25,.35)
+  board(-.59,1.28,1.65,.34,.015,.30,new T.MeshStandardMaterial({color:0xffedc8}))
+  for(const x of [-2.5,2.5])board(x,1.28,1.66,.085,2.56,.085,trim)
+  const cloth=document.createElement('canvas');cloth.width=1024;cloth.height=160
+  const ctx=cloth.getContext('2d')
+  ctx.fillStyle='#293d49';ctx.fillRect(0,0,1024,160)
+  ctx.fillStyle='#ecdcb2';ctx.fillRect(0,139,1024,4)
+  ctx.font='bold 104px KaiTi,serif';ctx.textAlign='center'
+  for(const [i,c] of ['米','屋','米','屋'].entries())ctx.fillText(c,128+i*256,108)
+  for(const x of [256,512,768])ctx.clearRect(x-4,24,8,136)
+  const sign=new T.CanvasTexture(cloth);sign.colorSpace=T.SRGBColorSpace
+  board(0,2.60,1.64,5.24,.09,.09,trim)
+  add(new T.PlaneGeometry(5.04,.71),new T.MeshStandardMaterial({map:sign,side:T.DoubleSide,alphaTest:.5}),0,2.24,1.67)
+}
 async function residents(scene,pack,groundAt,texture,breeze,gear,play){
   const audio=characterAudio(pack.audio,play)
   const {hero,clips,parents}=pack,bind=decode(pack.bind)
@@ -250,6 +298,7 @@ export async function townScene(canvas,{craft,ground,actors},play){
   if(gate){
     gate.visible=false
     furnish(scene,atlas)
+    riceCounter(scene,atlas)
   }else{
     const room=scene.getObjectByName(dwelling.id)
     room.position.y+=district.rise
@@ -270,7 +319,7 @@ export async function townScene(canvas,{craft,ground,actors},play){
   resize();addEventListener('resize',resize)
   const control=draw.control
   const shoulderView=shoulderCamera(obstruction)
-  let rig,mode,character,enteringHome=false,speedZoom=0,shoulderShift=0
+  let rig,mode,character,site,enteringHome=false,speedZoom=0,shoulderShift=0
   function reset(yaw,a,indoor){
     const shoulder=indoor?.12:.38,distance=indoor?2.15:3.45
     if(a){
@@ -291,9 +340,12 @@ export async function townScene(canvas,{craft,ground,actors},play){
   function direct(game,dt){
     const a=game.player,b=game.partner,s=game.area
     const h=groundAt(a),which=s.phase
-    if(character!==a.id){
+    if(character!==a.id||site!==a.careerSite){
+      site=a.careerSite
       character=a.id
-      reset(game.place==='自宅'?Math.PI:Math.atan2(-Math.cos(a.heading),Math.sin(a.heading)),a,game.place==='自宅'||game.place==='御殿')
+      const facing=site==='town'?(district?-.8:-Math.PI/2):
+        game.place==='自宅'?Math.PI:Math.atan2(-Math.cos(a.heading),Math.sin(a.heading))
+      reset(facing,a,game.place==='自宅'||game.place==='御殿')
     }
     // Keep movement camera-relative until the stick is released. A wall can compress
     // the outdoor boom to a near-vertical view in this narrow room.

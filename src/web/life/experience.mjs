@@ -1,11 +1,12 @@
 import {fieldEquipment} from '../../combat/armory.mjs'
+import {gates,day} from '../sim/scenario.mjs'
 import {chronicle} from '../sim/chronicle/runtime.mjs'
 import {householdGoal,guidePace} from '../../ai/household.mjs'
 import {walkStep,dist,waypoint} from '../towns/walk.mjs'
 import {sunrise,cast,openingLines} from './sunrise.mjs'
 import {
   MARCH_COUNCIL,missionById,missionOffers,createCouncilState,
-  recordProposal,grantMission,missionBrief
+  recordProposal,grantMission,missionBrief,recordTransfer
 } from '../sim/council.mjs'
 import {
   RICE_PRICE_PER_THOUSAND, RICE_MISSION_TARGET, remainingDays, sellRice, reportRice
@@ -32,12 +33,29 @@ function move(a,b,step,district){
   walk(a,(target.x-a.x)*t,(target.y-a.y)*t)
 }
 export function experience(map,saved=null,episode=sunrise(map),district=null,control=null){
-  const locationOf=district?.place??classicPlace,walk=district?.walk??walkStep
+  const locationOf=district?.place??classicPlace
+  function walk(a,x,y){
+    if(district)return district.walk(a,x,y)
+    const u=a.x,v=a.y
+    walkStep(a,x,y)
+    if(a.x>2.65&&Math.abs(a.y-shop.y)<2.75){a.x=u;if(u>2.65)a.y=v}
+  }
   const {sc,local,roles=cast,lines=openingLines,script={}}=episode
   const id=role=>roles[role][0]
   const g=chronicle(sc,map,{control:id('retainer'),mode:'career'},saved?.world)
   const s=saved?.town??{people:local,phase:'free',line:0,answers:{},elapsed:0,focus:0,log:[],appointment:sc.opportunities.find(x=>x.id==='spring-council').window[0]}
-  s.council??=createCouncilState(MARCH_COUNCIL,0)
+  s.council=g.bindCouncil(s.council??createCouncilState(MARCH_COUNCIL,0))
+  for(const order of Object.values(s.council.assignments)){
+    // Before settlement existed, an issued order had no status field.
+    if(order.status==null)order.status=order.completedAt==null?'active':'completed'
+    order.issuerId??=MARCH_COUNCIL.chair
+    recordTransfer(s.council,order)
+  }
+  const shop=district?.riceShop??{x:4.08,y:-22.3}
+  const merchant=id('merchant')
+  s.people[merchant]??={...local[merchant],hp:8,max:8,medicine:3,stamina:100}
+  Object.assign(s.people[merchant],shop,{heading:-Math.PI/2})
+  s.people[merchant].duty.stations=[[shop.x,shop.y]]
   s.council.id??=MARCH_COUNCIL.id
   s.council.agenda??={...MARCH_COUNCIL.agenda}
   s.council.assignments??={}
@@ -60,6 +78,12 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   }
   const person=role=>s.people[id(role)],me=()=>s.people[g.control]
   const hero=person('retainer')
+  person('merchant').careerSite='town'
+  hero.careerSite??=s.townVisited&&s.council.assignments[hero.id]?.status==='active'?'town':'kiy'
+  if(s.trip&&!s.trip.from){
+    // A legacy trip may have no trustworthy route. Return to its point of departure.
+    s.trip=null;s.phase='free';g.pause('dialogue',false)
+  }
   if(!s.manual){
     // Previous browser checkpoints were written only after the last gate conversation.
     if(saved&&s.phase==='free'&&s.line===35)s.line=lines.length
@@ -121,6 +145,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     const a=person(role),mission=missionById(missionId)
     const result=grantMission(s.council,a.id,missionId,g.time,'chair',MARCH_COUNCIL)
     if(result.ok){
+      a.assignment=result.assignment
       if(result.assignment.resources.rice)a.rice=(a.rice??0)+result.assignment.resources.rice
       if(result.assignment.resources.gold)a.publicFunds=(a.publicFunds??0)+result.assignment.resources.gold
       note('主命 · '+a.name+'：'+mission.title)
@@ -269,28 +294,61 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     return true
   }
   const missionSpots=district
-    ?{gate:{x:.2,y:14},merchant:{x:-2.6,y:3.5},palace:{x:-.44,y:91.65},town:{x:.2,y:5.3}}
-    :{gate:{x:-.44,y:10.2},merchant:{x:-2.6,y:3.5},palace:{x:-.44,y:31.35},town:{x:.2,y:5.3}}
+    ?{gate:{x:.2,y:14},merchant:shop,palace:{x:-.44,y:91.65},town:district.townGate,street:district.street}
+    :{gate:{x:-.44,y:10.2},merchant:shop,palace:{x:-.44,y:31.35},town:{x:0,y:-12},street:{x:0,y:-16}}
   const assignmentOf=a=>s.council.assignments[a.id]??null
   const activeAssignment=a=>{const record=assignmentOf(a);return record?.status==='active'?record:null}
   function beginTrip(){
-    if(s.phase!=='free')return
-    s.trip={to:206,startedAt:g.time,startedWall:Date.now()}
+    const a=me(),from=a.careerSite,to=from==='town'?'kiy':'town'
+    if(s.phase!=='free'||!gates[from])return
+    s.trip={actor:a.id,from,to,startedAt:g.time,elapsed:0,position:null}
     delete s.partner;delete s.text
     phase('travel')
   }
-  function finishTrip(){
-    const trip=s.trip
-    if(!trip?.arrived)return
-    const elapsed=Math.max(1,Math.min(7200,Number(trip.elapsed)||1))
-    if(trip.to===206){
-      hero.x=missionSpots.town.x;hero.y=missionSpots.town.y;hero.heading=0
-      s.townVisited=true
-      note('抵达清洲町')
+  function itinerary(){
+    const t=s.trip,a=me()
+    if(!t||t.actor!==a.id)return null
+    return {from:gates[t.from],to:gates[t.to],actor:a.id,name:a.name,money:a.money,rice:a.rice,
+      position:t.position,elapsed:t.elapsed,mounted:!!a.equipment?.horse}
+  }
+  // Only active movement counts. The map never reads or mutates a life save.
+  function navigate({actor,position,elapsed,enter}){
+    const t=s.trip,a=me()
+    if(!t||s.phase!=='travel'||actor!==a.id||actor!==t.actor||!position||
+       !Number.isFinite(position.x+position.y)||!Number.isFinite(elapsed)||elapsed<t.elapsed||
+       !map.grid.at(position.x,position.y))return false
+    const target=enter===gates[t.from]?t.from:t.to
+    if(enter!=null){
+      if(enter!==gates[target]||position.id!==enter||position.goal)return false
+      const landing=map.grid.landing(map.roster[enter-1])
+      if(dist(position,landing)>.02)return false
     }
-    s.trip=null;delete s.partner;delete s.text;phase('free');g.advance(elapsed)
+    const step=Math.floor(elapsed)-Math.floor(t.elapsed)
+    if(step>0){
+      g.pause('dialogue',false)
+      try{g.advance(step)}finally{g.pause('dialogue',true)}
+    }
+    t.position=structuredClone(position);t.elapsed=elapsed
+    if(enter==null)return true
+    const arrival=target==='town'?missionSpots.street:missionSpots.gate
+    // Loading a map bookmark may have rebound the 3C body at departure.
+    // Drop that cached transform before giving movement back to the player.
+    control?.reset()
+    Object.assign(a,arrival,{careerSite:target})
+    turn(a,target==='town'?shop:missionSpots.palace)
+    if(target==='town')s.townVisited=true
+    note('抵达'+sc.sites[target].name)
+    s.trip=null;resume()
+    return true
   }
   function openMerchantMenu(){
+    const order=activeAssignment(me())
+    // DX 113–114: one business day passes on the first visit only.
+    if(order.shopOpenedAt==null){
+      g.advance(day)
+      order.shopOpenedAt=g.time
+      if(!remainingDays(order,g.time))return resume()
+    }
     s.partner='merchant';turn(hero,person('merchant'));turn(person('merchant'),hero)
     return show('merchant','今天有什么事呢？',['卖出兵粮','关闭'],'trade-menu')
   }
@@ -412,12 +470,16 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       if(s.council.status==='adjourned'&&assignment){
         const mission=missionById(assignment.missionId)
         if(assignment.status==='completed')
-          return {kind:'日程',title:'自由行动',detail:'主命已经复命。可回自宅歇息，或与城中人物交谈，等候下次评定。'}
+          return {kind:'日程',title:'自由行动',detail:'已向主君复命。可在城中走访，或入殿请教方针。'}
         if(assignment.missionId==='sell-rice'&&assignment.status==='active'){
-          if((assignment.progress.gold??0)>=RICE_MISSION_TARGET)
-            return {kind:'主命',title:'回清洲复命',detail:'回清洲城御殿拜见信长，如实报告所得并缴纳卖粮的军费。',target:{...missionSpots.palace,name:'御殿'}}
-          if(s.townVisited||locationOf(hero)==='清洲町')
-            return {kind:'主命',title:'卖出兵粮',detail:'到清洲町的米屋，出卖领受的兵粮。每千石五百七十四贯。',target:{...missionSpots.merchant,name:'米屋'}}
+          const days=remainingDays(assignment,g.time)
+          if(!days)return {kind:'主命',title:'主命已逾期',detail:'已超过主命状所载期限，不能再按期复命。'}
+          const done=(assignment.progress.gold??0)>=RICE_MISSION_TARGET
+          if(hero.careerSite==='town'){
+            if(done)return {kind:'主命',title:'回清洲复命',detail:'从町口返回清洲城，再赴御殿复命。实收'+assignment.progress.gold+'贯，余'+days+'日。',target:{...missionSpots.town,name:'町口'}}
+            return {kind:'主命',title:'卖出兵粮',detail:'到米铺向店主询价。'+(assignment.shopOpenedAt==null?'初次入店耗时一日。':'')+'尚有兵粮'+hero.rice+'石，余'+days+'日。',target:{...shop,name:'米屋'}}
+          }
+          if(done)return {kind:'主命',title:'回清洲复命',detail:'入殿向主君复命，实收'+assignment.progress.gold+'贯，余'+days+'日。',target:{...missionSpots.palace,name:'御殿'}}
           return {kind:'主命',title:'前往清洲町',detail:'到清洲城门出城，经舆图前往清洲町。领受的兵粮带在身上。',target:{...missionSpots.gate,name:'清洲城门'}}
         }
         const days=Math.max(0,Math.ceil((assignment.dueAt-g.time)/86400))
@@ -437,13 +499,18 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     if(s.council.status==='seated'&&g.time>=s.appointment&&a===hero&&where==='御殿'&&dist(a,person('lord'))<3.8)
       return offer('入席',person('lord'),'评定')
     const assignment=activeAssignment(a)
-    if(a===hero&&assignment?.missionId==='sell-rice'){
-      if(where==='御殿'&&(assignment.progress.gold??0)>=RICE_MISSION_TARGET&&dist(a,person('lord'))<3.8)
+    if(assignment?.missionId==='sell-rice'){
+      const live=remainingDays(assignment,g.time)>0
+      if(a.careerSite==='town'){
+        if(dist(a,missionSpots.town)<2.6)return offer('返回根据地',null,sc.sites.kiy.name)
+        if(live&&(a.rice??0)>=1000&&dist(a,person('merchant'))<2.8)
+          return offer('卖粮',person('merchant'),assignment.shopOpenedAt==null?'米屋 · 耗时一日':'米屋')
+        return null
+      }
+      if(live&&where==='御殿'&&(assignment.progress.gold??0)>=RICE_MISSION_TARGET&&dist(a,person('lord'))<3.8)
         return offer('复命',person('lord'))
-      if(where==='清洲町'&&(a.rice??0)>=1000&&dist(a,person('merchant'))<3.1)
-        return offer('卖粮',person('merchant'),'米屋')
-      if(where==='清洲城门'&&(assignment.progress.gold??0)<RICE_MISSION_TARGET&&!s.townVisited)
-        return offer('出城',null,'清洲町')
+      if(live&&where==='清洲城门'&&(assignment.progress.gold??0)<RICE_MISSION_TARGET)
+        return offer('出城',null,sc.sites.town.name)
     }
     if(s.council.status!=='seated'&&where==='御殿'&&a.audience&&dist(a,person('lord'))<3.8&&!cue)return offer('请教',person('lord'))
     if(where==='自宅'&&a===hero&&!cue&&dist(hero,home)<2.25){
@@ -461,15 +528,10 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     }
     if(s.council.status==='seated'&&g.time>=s.appointment&&a===hero&&locationOf(a)==='御殿'&&dist(a,person('lord'))<3.8)
       return startCouncil()
-    const assignment=activeAssignment(a)
-    if(a===hero&&assignment?.missionId==='sell-rice'){
-      if(locationOf(a)==='御殿'&&(assignment.progress.gold??0)>=RICE_MISSION_TARGET&&dist(a,person('lord'))<3.8)
-        return startReport()
-      if(locationOf(a)==='清洲町'&&(a.rice??0)>=1000&&dist(a,person('merchant'))<3.1)
-        return openMerchantMenu()
-      if(locationOf(a)==='清洲城门'&&(assignment.progress.gold??0)<RICE_MISSION_TARGET&&!s.townVisited)
-        return beginTrip()
-    }
+    const action=context()?.action
+    if(action==='出城'||action==='返回根据地')return beginTrip()
+    if(action==='卖粮')return openMerchantMenu()
+    if(action==='复命')return startReport()
     if(locationOf(a)==='御殿'){
       s.partner='lord';turn(a,person('lord'));turn(person('lord'),a)
       return show('lord',script[50]??'有什么事？',['请教战略','告辞'],'topic')
@@ -512,6 +574,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       const result=grantMission(s.council,me().id,mission.id,g.time,'self',MARCH_COUNCIL)
       if(!result.ok){s.council.notice=result.error;return}
       const a=me(),issued=result.assignment.resources
+      a.assignment=result.assignment
       if(issued.rice)a.rice=(a.rice??0)+issued.rice
       if(issued.gold)a.publicFunds=(a.publicFunds??0)+issued.gold
       note('领命 · '+mission.title);s.council.notice=''
@@ -526,9 +589,11 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     if(p==='trade-qty'){
       if(key==='back'){s.trade=null;return openMerchantMenu()}
       if(key==='amount'){
-        const value=Math.trunc(Number(expected))
-        if(!Number.isFinite(value))return
-        const n=Math.max(1,Math.min(s.trade?.max??1,value))
+        const n=expected
+        if(!Number.isSafeInteger(n)||n<1||n>s.trade.max){
+          s.trade.error='请输入1～'+s.trade.max+'之间的整数。';return
+        }
+        s.trade.error=''
         const amount=n*(s.trade?.price??RICE_PRICE_PER_THOUSAND)
         s.trade={...s.trade,stage:'quote',qty:n,amount}
         return show('merchant',`${n}千石可卖出${amount}贯。\n可以吗？`,['承诺','关闭'],'trade-quote')
@@ -541,7 +606,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
         return show('lord','嗯。\n那么，大概赚了多少呢？\n应该有达到1200贯以上吧？',[],'report-amount-ask')
       }
       if(key==='amount'){
-        const a=me(),value=Math.trunc(Number(expected))
+        const a=me(),value=expected
         if(!Number.isSafeInteger(value)||value<0||value>(a.money??0)){
           s.report={...s.report,error:'请输入0～'+(a.money??0)+'贯之间的整数。'}
           return
@@ -607,8 +672,9 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
         if(choice==='关闭'){s.trade=null;return openMerchantMenu()}
         if(choice==='承诺'){
           const a=me(),assignment=activeAssignment(a)
-          const result=assignment?sellRice(assignment,a,s.trade.qty,g.time):{ok:false,error:'没有可卖的兵粮主命'}
-          if(!result.ok){s.trade={...s.trade,error:result.error};return}
+          const result=assignment?sellRice(assignment,a,s.trade.qty,g.time,s.trade.price):{ok:false,error:'没有可卖的兵粮主命'}
+          if(!result.ok){s.trade={...s.trade,error:result.error};phase('trade-qty');delete s.text;return}
+          recordTransfer(s.council,assignment)
           s.trade={...s.trade,stage:'sold',amount:result.amount}
           note(`卖出兵粮 ${s.trade.qty}千石 · ${result.amount}贯`)
           return show('retainer',`成功地卖出兵粮，\n获得了${result.amount}贯。`,[],'trade-sold')
@@ -627,9 +693,10 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
           const a=me(),assignment=activeAssignment(a),result=reportRice(assignment,a,s.report.value,g.time)
           if(!result.ok){s.report={...s.report,error:result.error};return openReportAmount()}
           if(!result.passed){s.report={...s.report,error:`至少要缴纳${RICE_MISSION_TARGET}贯，才足以复命。`,stage:'amount'};return openReportAmount()}
+          recordTransfer(s.council,assignment)
           s.report={...s.report,stage:'ack',passed:true,merit:result.merit,error:''}
           note(`复命 · 卖出兵粮 · 缴纳${result.amount}贯`)
-          return show('retainer',`成功地卖出兵粮，\n获得了${result.amount}贯。`,[],'report-ack')
+          return show('retainer','卖粮实收'+assignment.progress.gold+'贯，已缴纳'+result.amount+'贯。',[],'report-ack')
         }
         return
       case 'report-ack':return show('lord','干得不错啊，\n猴子，辛苦你了。',[],'report-praise')
@@ -640,8 +707,6 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   function tick(dt,dx=0,dy=0,input={}){
     if(g.paused)return
     const a=me(),p=s.phase
-    if(a===hero&&s.council.status==='adjourned'&&!s.townVisited&&locationOf(a)==='清洲町'&&activeAssignment(hero)?.missionId==='sell-rice')
-      s.townVisited=true
     if(p==='sleep'){
       const chunk=Math.min(1800,s.appointment-g.time)
       g.advance(chunk)
@@ -705,7 +770,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     const a=me(),price=s.trade?.price??RICE_PRICE_PER_THOUSAND,max=s.trade?.max??Math.floor((a.rice??0)/1000)
     const value=Math.max(1,Math.min(max||1,s.trade?.qty??1))
     return {
-      kind:'sale',title:'卖出兵粮',prompt:'要卖几千石？',
+      kind:'sale',title:'卖出兵粮',prompt:'要卖几千石？',price,goal:RICE_MISSION_TARGET,
       hint:`每千石${price}贯（1～${max}）`,unit:'千石',min:1,max,value,amount:value*price,
       rice:a.rice??0,money:a.money??0,error:s.trade?.error??''
     }
@@ -713,14 +778,13 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   function reportView(){
     const a=me(),max=a.money??0
     return {
-      kind:'report',title:'报告所得',prompt:'要拿出多少呢？',hint:`0～${max}贯`,unit:'贯',min:0,max,
+      kind:'report',title:'报告所得',prompt:'要拿出多少呢？',hint:'0～'+max+'贯　卖粮实收 '+(assignmentOf(a)?.progress.gold??0)+' 贯',unit:'贯',min:0,max,
       value:Math.max(0,Math.min(max,s.report?.value??0)),money:max,rice:a.rice??0,error:s.report?.error??''
     }
   }
   if(g.time>=s.appointment&&s.council.status==='upcoming'&&hero.eligible)seatCourt()
-  if(s.phase==='travel'&&s.trip?.arrived)finishTrip()
   if(!saved)sendTo('courier')
-  return {act,tick,switchTo,save:()=>({town:structuredClone(s),world:g.save()}),
+  return {act,tick,switchTo,navigate,itinerary,save:()=>({town:structuredClone(s),world:g.save()}),
     snapshot:()=>({time:g.time,epoch:g.epoch,person:structuredClone(me()),location:locationOf(me()),phase:s.phase}),
     get frame(){return frame()},get guide(){return guide()},get context(){return context()},get player(){return me()},get now(){return g.time},get place(){return locationOf(me())},
     get councilView(){return councilView()},get tradeView(){return tradeView()},get reportView(){return reportView()},

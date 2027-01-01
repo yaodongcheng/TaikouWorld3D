@@ -4,7 +4,19 @@ globalThis.document={documentElement:{dataset:{dwelling:'ferryman'}}}
 const {experience}=await import('../src/web/life/experience.mjs')
 delete globalThis.document
 const {sunrise}=await import('../src/web/life/sunrise.mjs')
-import survey from './world-grid.cjs'
+import {fieldControl} from '../src/web/life/field-control.mjs'
+import {gates,day} from '../src/web/sim/scenario.mjs'
+// test:core also runs from a fresh checkout without local terrain. test:life uses the real grid.
+const roster=[]
+for(const id of Object.values(gates))roster[id-1]={id,x:id,y:1}
+const survey=process.execArgv.includes('--conditions=astra-test')
+  ?{hash:'council-test',roster,grid:{landing:({x,y})=>({x,y}),at:()=>1,afloat:()=>false,sight:()=>true}}
+  :(await import('./world-grid.cjs')).default
+
+function land(game,id,elapsed=12){
+  const position={...survey.grid.landing(survey.roster[id-1]),id}
+  return game.navigate({actor:game.player.id,position,elapsed,enter:id})
+}
 
 function settle(game){
   for(let i=0;i<800;i++){
@@ -208,21 +220,52 @@ test('领命后经舆图到清洲町，向米屋卖出三千石，回御殿复�
   assert.equal(game.guide.target.name,'清洲城门')
   assert.equal(game.area.council.assignments.hideyoshi.status,'active')
   assert.equal(game.area.council.assignments.hideyoshi.resources.rice,3000)
-  // Explicit departure at the gate; world.html owns the map leg and marks its arrival in the saved trip.
-  walk(game,-.44,10.2)
+  // A walk on the shared terrain cannot replace a map journey.
+  walk(game,-.44,10.2);walk(game,0,-22.3);walk(game,2,-22.3)
+  assert.notEqual(game.context?.action,'卖粮')
+  walk(game,0,-22.3);walk(game,-.44,10.2)
   assert.equal(game.context.action,'出城')
-  tap(game,'ok');assert.equal(game.area.phase,'travel');assert.equal(game.area.trip.to,206)
+  tap(game,'ok');assert.equal(game.area.phase,'travel');assert.equal(game.itinerary().to,206)
   const trip=game.save();assert.equal(JSON.parse(trip.world).pause.dialogue,true)
-  trip.town.trip.arrived=true;trip.town.trip.elapsed=12
   const town=experience(survey,trip)
+  assert.equal(town.area.phase,'travel')
+  assert.equal(town.navigate({actor:'sassa',position:{x:1,y:1},elapsed:8}),false)
+  assert.equal(town.now,game.now)
+  const position={...survey.grid.landing(survey.roster[80]),id:81}
+  assert.equal(town.navigate({actor:town.player.id,position,elapsed:3,enter:206}),false)
+  assert.equal(town.area.phase,'travel')
+  assert.equal(town.now,game.now)
+  assert.equal(town.navigate({actor:town.player.id,position,elapsed:3}),true)
+  const controls=fieldControl({reset(){},contacts(){}})
+  const paused=experience(survey,JSON.parse(JSON.stringify(town.save())),undefined,null,controls)
+  controls.bind(paused.player) // A02 binds at the departure gate while the map is open.
+  assert.equal(paused.itinerary().elapsed,3)
+  assert.equal(paused.navigate({actor:paused.player.id,position,elapsed:3}),true)
+  assert.equal(paused.now,game.now+3)
+  assert.equal(land(paused,206),true)
+  assert.equal(paused.now,game.now+12)
+  paused.tick(1/30)
+  assert.equal(paused.place,'清洲町')
+  assert.equal(paused.player.y,-16)
+  assert.equal(land(town,206),true)
   assert.equal(town.area.phase,'free');assert.equal(town.place,'清洲町');assert.equal(town.area.townVisited,true)
   assert.equal(town.now,game.now+12);assert.equal(town.guide.title,'卖出兵粮');assert.equal(town.guide.target.name,'米屋')
+  assert.equal(town.context,null)
+  assert.ok(Math.cos(town.player.heading)>0)
   assert.equal(town.player.rice,3000);assert.equal(town.player.money,20)
   // Walk to the actual merchant in the three-dimensional town, not to an abstract menu.
-  walk(town,-.44,2.8);walk(town,-1.4,3.5)
+  walk(town,0,-22.3);walk(town,2,-22.3)
   assert.equal(town.context.action,'卖粮');assert.equal(town.context.target.name,'米屋老板')
   tap(town,'ok');assert.equal(town.area.phase,'trade-menu');assert.deepEqual(town.area.text.choices,['卖出兵粮','关闭'])
+  const order=town.area.council.assignments.hideyoshi
+  assert.equal(town.now,order.shopOpenedAt)
+  assert.ok(town.now>=game.now+day)
+  play(town,'back');tap(town,'ok')
+  assert.equal(town.now,order.shopOpenedAt)
   play(town,'ok');assert.equal(town.area.phase,'trade-qty')
+  for(const n of [0,1.5,4,NaN]){
+    tap(town,'amount',n);assert.equal(town.area.phase,'trade-qty')
+  }
   assert.deepEqual({max:town.tradeView.max,value:town.tradeView.value,amount:town.tradeView.amount}, {max:3,value:3,amount:1722})
   assert.equal(town.tradeView.hint,'每千石574贯（1～3）')
   tap(town,'amount',3);assert.equal(town.area.phase,'trade-quote')
@@ -234,8 +277,12 @@ test('领命后经舆图到清洲町，向米屋卖出三千石，回御殿复�
   assert.equal(town.area.council.assignments.hideyoshi.progress.sales[0].thousands,3)
   const mid=experience(survey,town.save());assert.equal(mid.area.phase,'trade-sold');assert.equal(mid.player.money,1742)
   play(town,'ok');assert.equal(town.area.phase,'free');assert.equal(town.guide.title,'回清洲复命')
-  // Walk back through the same gate and bridge, and report to the lord in the audience hall.
-  walk(town,0.2,5.3);walk(town,-.44,10.2);walk(town,-.44,31.35)
+  walk(town,0,-22.3);walk(town,0,-12)
+  assert.equal(town.context.action,'返回根据地')
+  tap(town,'ok');assert.equal(town.itinerary().to,81)
+  assert.equal(land(town,81),true)
+  assert.ok(Math.cos(town.player.heading)<0)
+  walk(town,-.44,31.35)
   assert.equal(town.context.action,'复命')
   tap(town,'ok');assert.equal(town.area.phase,'report-ask');assert.deepEqual(town.area.text.choices,['是','否'])
   play(town,'ok');assert.equal(town.area.phase,'report-amount-ask')
@@ -256,4 +303,47 @@ test('领命后经舆图到清洲町，向米屋卖出三千石，回御殿复�
   assert.equal(done.area.council.assignments.hideyoshi.status,'completed')
   assert.equal(done.player.money,20);assert.equal(done.player.merit,28);assert.equal(done.player.rice,0)
   assert.equal(done.guide.title,'自由行动')
+  const world=JSON.parse(done.save().world)
+  assert.equal(world.people.hideyoshi.merit,28)
+  assert.equal(world.people.hideyoshi.money,20)
+  assert.equal(world.people.hideyoshi.assignment.status,'completed')
+  assert.equal(world.people.hideyoshi.careerSite,'kiy')
+  assert.deepEqual(world.council.accounts.hideyoshi,{issuer:'nobunaga',riceIssued:3000,fundsIssued:0,received:1722,riceSold:3000,proceeds:1722})
+  assert.equal(world.council.accounts.sassa.fundsIssued,3000)
+})
+
+test('新增米屋老板前的旧档沿用原世界、领命和钱粮，不能掩盖其他人物丢失',()=>{
+  const game=experience(survey)
+  arriveAtMarchFirst(game);toAsk(game);toAssignments(game,{propose:true})
+  tap(game,'pick','sell-rice');play(game,'ok','ok')
+  for(let i=0;i<12&&game.area.phase!=='free';i++)play(game,'ok')
+  const legacy=JSON.parse(JSON.stringify(game.save())),w=JSON.parse(legacy.world)
+  delete legacy.town.people.rice_merchant
+  delete legacy.town.council.accounts
+  for(const order of Object.values(legacy.town.council.assignments)){
+    delete order.status
+    delete order.issuerId
+  }
+  for(const p of Object.values(legacy.town.people)){
+    delete p.assignment
+    delete p.careerSite
+  }
+  delete w.people.rice_merchant
+  delete w.council
+  for(const p of Object.values(w.people))for(const key of ['money','rice','assignment','careerBound','careerSite'])delete p[key]
+  legacy.world=JSON.stringify(w)
+  const restored=experience(survey,legacy)
+  assert.equal(restored.now,game.now)
+  assert.equal(restored.player.rice,3000)
+  assert.equal(restored.player.money,20)
+  assert.equal(restored.area.people.rice_merchant.name,'米屋老板')
+  assert.equal(restored.guide.title,'前往清洲町')
+  walk(restored,-.44,10.2)
+  assert.equal(restored.context.action,'出城')
+  tap(restored,'ok')
+  assert.equal(land(restored,206),true)
+  assert.equal(restored.player.rice,3000)
+  assert.equal(JSON.parse(restored.save().world).people.hideyoshi.assignment.status,'active')
+  delete w.people.nobunaga
+  assert.throws(()=>experience(survey,{...legacy,world:JSON.stringify(w)}),/人物缺失/)
 })

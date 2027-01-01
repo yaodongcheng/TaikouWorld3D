@@ -49,6 +49,7 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
     $('focusState').textContent=on?'跟随':'聚焦'
   }
   function report(){
+    if(desk.career)p.name=desk.career.name
     const fording=routes.ford(p.x,p.y)
     $('walk').disabled=$('ride').disabled=p.sailing
     $('walk').setAttribute('aria-pressed',!p.sailing&&!p.mounted)
@@ -63,6 +64,7 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
     else if(fording)text=p.goal?'涉水 · '+text:'已抵达 · 浅滩'
     if(performance.now()<until)text=message
     if($('march').textContent!==text)$('march').textContent=text
+    desk.onTravel?.(p)
     mapHud?.update(p,trip.speed(),multiplier,text,performance.now()<until)
     canvas.dataset.traveller=JSON.stringify({x:p.x,y:p.y,mounted:p.mounted,sailing:p.sailing,fording,waterLeft:p.waterLeft,paused:p.paused,
       multiplier,remaining:p.remaining,goal:p.goal?.id??p.goal?.name??null,arrived:p.arrived?.id??p.arrived?.name??null})
@@ -120,7 +122,9 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
   function tick(now){
     if(desk.suspended){previous=null;return}
     if(previous!==null&&p.goal&&!p.paused){
-      trip.advance(clamp((now-previous)/1000,0,.25)*multiplier,multiplier)
+      const seconds=clamp((now-previous)/1000,0,.25)*multiplier
+      if(desk.career)desk.career.elapsed+=Math.min(seconds,trip.eta())
+      trip.advance(seconds,multiplier)
       if(!p.goal)multiplier=1
       report()
       if(!p.goal&&p.arrived?.id&&!document.body.classList.contains('observing')){
@@ -215,3 +219,66 @@ function campaign(gl,cast,terrain,flags,mainRoads,desk,refresh,center){
     stopClock(){previous=null},detach(){if(following)follow(false)}}
 }
 if(typeof module!=='undefined')module.exports=groundPoint
+
+// The parent keeps the running chronicle. This view only supplies route progress
+// and the player's explicit entry intent; no save access, polling or redirects.
+function connectCareerMap(desk,travel,inspect){
+  const post=(type,data={})=>parent.postMessage({type,...data},'*')
+  function receive(event){
+    if(event.source!==parent||event.data?.type!=='life:route')return
+    window.removeEventListener('message',receive)
+    const route=event.data.route
+    const from=desk.roster[route.from-1],to=desk.roster[route.to-1]
+    if(!from||!to)return
+    const origin=travel.landing(from)
+    const start=route.position??{...origin,id:from.id,mounted:route.mounted}
+    desk.career=route
+    travel.resume(start)
+    travel.equipHorse(route.mounted)
+    const account=$('account')
+    account.title=route.name+' · 私财 '+route.money+' 贯 · 兵粮 '+route.rice+' 石'
+    for(const value of account.querySelectorAll('[data-stat]')){
+      const key=value.dataset.stat
+      if(key==='mount')continue
+      const n={coins:route.money,provisions:route.rice,company:1}[key]
+      if(n==null)value.style.visibility='hidden'
+      else value.querySelector('b').textContent=n
+    }
+    $('datePlate').lastElementChild.textContent=route.date
+    $('travelInfo').querySelector('small').textContent=account.title
+    $('travelKeys').textContent='点击地面前往 · WASD 移镜 · F 跟随 · 空格暂停'
+    $('walk').disabled=$('ride').disabled=true
+    const entry=$('enter')
+    function canEnter(){
+      const id=travel.arrived
+      return id===desk.selected?.id&&(id===to.id||id===from.id)
+    }
+    function selection(){
+      const arrived=canEnter()
+      entry.style.visibility=arrived?'':'hidden'
+      $('depart').style.display=arrived?'none':''
+    }
+    let previous=''
+    function publish(enter){
+      const position=travel.snapshot()
+      const key=[Math.floor(route.elapsed*4),position.paused,position.id,position.goal?.id,position.mode].join('/')
+      if(!enter&&previous===key)return
+      previous=key
+      post('life:position',{actor:route.actor,position,elapsed:route.elapsed,enter})
+    }
+    desk.onSelection=selection
+    desk.onTravel=()=>{
+      $('walk').disabled=$('ride').disabled=true
+      selection()
+      publish()
+    }
+    entry.onclick=()=>{if(canEnter())publish(travel.arrived)}
+    if(start.goal)travel.resumeFollow()
+    else if(start.id===to.id)desk.show(to)
+    else inspect(to)
+    selection()
+    post('life:ready')
+  }
+  window.addEventListener('message',receive)
+  post('life:request')
+}

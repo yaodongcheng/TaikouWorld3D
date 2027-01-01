@@ -605,6 +605,8 @@ async function start(){
   })
   if(openStreet)reset(9,desk.roster[205])
 }
+  if(!owari&&parent!==window&&new URLSearchParams(location.search).has('life'))
+    connectCareerMap(desk,travel,site=>reset(9,site))
 function fail(error){
   $('notice').hidden=false
   $('notice').textContent='加载失败 · '+error.message

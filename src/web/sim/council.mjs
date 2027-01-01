@@ -99,6 +99,7 @@ export function createCouncilState(definition = MARCH_COUNCIL, time = 0) {
     queue: [],
     agenda: {...definition.agenda},
     assignments: {},
+    accounts: {},
     proposals: [],
     proposal: null,
     notice: '',
@@ -138,7 +139,9 @@ export function grantMission(state, actorId, missionId, time = 0, source = 'self
     resources: structuredClone(mission.issue || {}),
     progress: structuredClone(mission.progress || {})
   }
+  assignment.issuerId=definition.chair
   state.assignments[actorId] = assignment
+  recordTransfer(state,assignment)
   return {ok: true, assignment}
 }
 
@@ -154,4 +157,14 @@ export function giveOpeningAssignments(state, time = 0, definition = MARCH_COUNC
 export function missionBrief(mission) {
   if (!mission) return ''
   return `${mission.summary} 期限${mission.days}日。${mission.publicCost === '无' ? '无公费。' : mission.publicCost === '—' ? '' : `公费${mission.publicCost}。`}`
+}
+
+// Net movements for this council, not a fabricated opening treasury balance.
+// One record per assignee lets old saves be reconciled without double posting.
+export function recordTransfer(council,order){
+  const {rice=0,gold=0}=order.resources
+  const ledger=council.accounts??={}
+  ledger[order.actorId]={issuer:order.issuerId??MARCH_COUNCIL.chair,
+    riceIssued:rice,fundsIssued:gold,received:order.progress.submitted??0,
+    riceSold:order.progress.sold??0,proceeds:order.progress.gold??0}
 }

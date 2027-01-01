@@ -74,5 +74,20 @@ export function bridgeMarket(native,lot){
   const place=a=>inHouse(a)?'自宅':a.y>86&&a.y<100&&Math.abs(a.x)<11?'御殿':
     Math.abs(a.x)<52&&a.y>26&&a.y<128?'清洲城内':Math.abs(a.x)<6&&a.y>=7&&a.y<=26?'清洲城门':'清洲町'
   const stops={elder:[1.37,12.2],rival:[-1.37,12.5]}
-  return {east,north,rise,ground,obstruction,walk,next,stage,place,stops}
+  // 井西米铺, from the existing bridge-market vendor view. Choose clear
+  // standing points along its approach, outside the central castle AI grid.
+  const front={x:-87,y:-52}
+  const counter={x:-83.5,y:-55.7}
+  function approach(start,end){
+    let p=start
+    for(let i=1;i<=40;i++){
+      const q={x:start.x+(end.x-start.x)*i/40,y:start.y+(end.y-start.y)*i/40}
+      if(!clear(p,q))break
+      p=q
+    }
+    return p
+  }
+  const riceShop=approach(front,counter)
+  const townGate=approach(front,{x:front.x-5,y:front.y+5})
+  return {east,north,rise,ground,obstruction,walk,next,stage,place,stops,riceShop,townGate,street:front}
 }

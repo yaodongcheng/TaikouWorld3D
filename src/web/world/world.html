@@ -4,13 +4,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>太阁世界 · 天下舆图 · 清洲</title>
 <style>__STYLE__</style>
-<style>
-#lifeTripPrompt{position:fixed;z-index:120;left:50%;top:14px;transform:translateX(-50%);max-width:78vw;
-  padding:8px 20px;border:1px solid #b69258;background:#102b3ae8;color:#ffedc5;
-  font:18px/1.5 "STKaiti","KaiTi",serif;letter-spacing:.06em;text-align:center;pointer-events:none;
-  box-shadow:0 4px 16px #0008,inset 0 0 0 2px #0a1b2566}
-#lifeTripPrompt[data-arrived="1"]{background:#173d2ee8;border-color:#d2b56f}
-</style>
 <script type="importmap">__IMPORTS__</script>
 <body data-loading>
 <canvas id="map" aria-label="日本三维地形"></canvas>
@@ -164,63 +157,5 @@
 <div id="tileWarning" role="status" hidden><span id="tileMessage"></span><button id="retryTiles">重试</button></div>
 __SURFACE__
 <script type="module">__SCRIPT__</script>
-<script type="module">
-(() => {
-  if (new URLSearchParams(location.search).get('life') !== '1') return
-  const prompt = document.createElement('div')
-  prompt.id = 'lifeTripPrompt'
-  prompt.setAttribute('role', 'status')
-  prompt.hidden = true
-  document.body.append(prompt)
-  let trip = null
-  try { trip = JSON.parse(localStorage.getItem('taikou-life-trip-01') || 'null') } catch {}
-  if (!trip || trip.to !== 206) {
-    prompt.hidden = false
-    prompt.textContent = '没有找到主命行旅的目的地。'
-    return
-  }
-  const place = document.getElementById('place')
-  const map = document.getElementById('map')
-  const enterButton = document.getElementById('enter')
-  let selected = false, arrived = false
-  const timer = setInterval(() => {
-    if (selected || !place || !map || place.options.length < 200 || document.body.hasAttribute('data-loading')) return
-    selected = true
-    place.value = '206'
-    place.dispatchEvent(new Event('change', {bubbles: true}))
-    prompt.hidden = false
-    prompt.textContent = '主命 · 卖出兵粮　目的地：清洲町　点击右下「前往清洲町」'
-    if (enterButton) enterButton.style.visibility = 'hidden'
-  }, 120)
-  const arrival = setInterval(() => {
-    if (!selected || arrived) return
-    let position = null
-    try { position = JSON.parse(map.dataset.traveller || 'null') } catch {}
-    if (position?.arrived !== 206) return
-    arrived = true
-    prompt.dataset.arrived = '1'
-    prompt.textContent = '已到清洲町　点击右下「进入清洲町」继续主命'
-    if (enterButton) enterButton.style.visibility = ''
-    clearInterval(timer)
-  }, 120)
-  document.addEventListener('click', event => {
-    if (!event.target.closest?.('#enter')) return
-    event.preventDefault()
-    event.stopImmediatePropagation()
-    if (!arrived) { prompt.textContent = '先点击右下「前往清洲町」'; return }
-    clearInterval(arrival)
-    try {
-      const slot = trip.slot || 'taikou-life-01'
-      const saved = JSON.parse(localStorage.getItem(slot) || 'null')
-      if (saved?.town?.trip) {
-        saved.town.trip.arrived = true
-        saved.town.trip.elapsed = Math.max(1, Math.round((Date.now() - Number(trip.startedWall || Date.now())) / 1000))
-        localStorage.setItem(slot, JSON.stringify(saved))
-      }
-    } catch {}
-    location.href = 'life.html?trip=arrived'
-  }, true)
-})()
-</script>
 </body>
 </html>
