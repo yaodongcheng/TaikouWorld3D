@@ -113,6 +113,22 @@ export function checkChronicle(sc, map, state) {
   for (const m of state.mail) {
     if (!isPerson(sc, m.from) || !isPerson(sc, m.to) || !m.path) throw Error('传报损坏 ' + m.id)
   }
+  const q=state.petition
+  if(q){
+    const camp=sc.sites[state.skirmishes?.[q.battle]?.site]?.headquarters
+    const plan=camp?.petition,mail=state.mail.find(m=>m.id===q.mail)
+    const transit=q.state==='travelling'||q.state==='returning'
+    if(!plan||!['sent','travelling','waiting','returning','closed','cancelled'].includes(q.state)||
+       ['unit','envoy','site','exit'].some(k=>q[k]!==plan[k])||
+       sc.units[sc.people[q.host]?.unit]?.home!==q.home||!sc.sites[q.home]||
+       !mail||mail.to!==q.envoy||mail.claims?.fallen!==camp.heirloom.holder||mail.claims.skirmish!==q.battle||
+       !!q.away!==(transit||q.state==='waiting')||!!q.path!==transit||
+       transit&&(!q.path.legs?.length||!Number.isFinite(q.path.start+q.path.end))||
+       q.away&&mail.status!=='delivered'||
+       q.granted&&!state.events.some(e=>e.id===q.granted&&e.kind==='cession'&&e.actor===q.envoy&&
+         e.target===q.host&&e.detail.site===q.site&&e.detail.skirmish===q.battle))
+      throw Error('来使与传报或行程不符')
+  }
   return true
 }
 
@@ -122,14 +138,18 @@ function pushEvent(state, kind, actor, target, witnesses, detail = {}, publicEve
   return id
 }
 
+function awayOnMission(w,id){
+  return w.petition?.away&&w.petition.envoy===id
+}
+
 function unitMembers(sc, w, unitId) {
   const inquiry=w.inquiries?.[unitId]
   const away=inquiry?.state==='scouting'?inquiry.scout:null
-  return sc.units[unitId].members.filter(id => id!==away&&w.people[id]?.alive && !w.people[id]?.wounded && !w.riders?.[id])
+  return sc.units[unitId].members.filter(id => id!==away&&!awayOnMission(w,id)&&w.people[id]?.alive && !w.people[id]?.wounded && !w.riders?.[id])
 }
 
 function battleWitnesses(sc,w,sk) {
-  return [...new Set(sk.units.flatMap(id => sc.units[id].members.filter(pid => w.people[pid]?.alive && !w.riders[pid])))]
+  return [...new Set(sk.units.flatMap(id => sc.units[id].members.filter(pid => w.people[pid]?.alive && !w.riders[pid]&&!awayOnMission(w,pid))))]
 }
 
 function personUnit(sc, w, personId) {
@@ -148,6 +168,7 @@ function unitPoint(sc, w, unitId) {
 }
 
 function personPoint(sc, w, personId) {
+  if(awayOnMission(w,personId)&&w.petition.path)return position(w.petition.path,w.now)
   const site=w.people[personId]?.careerSite
   if(w.mode==='career'&&site&&sc.sites[site])return pointOfSite(sc,site)
   return unitPoint(sc, w, personUnit(sc, w, personId))
@@ -1716,6 +1737,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       }
     }
     updateMail(sc,map,w,true)
+    if(w.petition)updatePetition()
     if(w.inquiries)for(const [unit,q] of Object.entries(w.inquiries))resolveScout(sc,w,unit,q)
     evaluateOpportunities(sc,w,true)
     runAgency()
@@ -1931,12 +1953,87 @@ export function chronicle(sc, map, options = {}, saved = null) {
       draw:!record.winner,fit:own.fit,wounded:a.wound===id,credit:deed?.id??null,
       fallen:(personal?.fallen??[]).map(pid=>sc.people[pid].name)}
   }
+  // A witness carries news to the garrison. The captain then travels
+  // separately, and cannot defend the fort or witness battles while away.
+  function holdsFort(q){
+    const u=w.units[q.unit]
+    return u?.at===q.site&&!u.path&&!u.skirmish&&!u.routed&&
+      w.owners[q.site]===sc.units[q.unit].side&&leaderOf(sc,w,q.unit)===q.envoy&&
+      canCommand(sc,w,q.envoy,q.unit)&&!w.riders[q.envoy]
+  }
+  function notifyGarrison(id){
+    const battle=w.skirmishes[id],camp=sc.sites[battle?.site]?.headquarters
+    const plan=camp?.petition,host=w.control,home=w.people[host]?.careerSite
+    if(w.petition||!plan||!home||!battleReport(id)?.heirloom||!holdsFort(plan))return
+    const loss=w.events.find(e=>e.kind==='fallen'&&e.actor===camp.heirloom.holder&&e.detail.skirmish===id)
+    const from=freeRunners(sc,w,camp.unit).find(pid=>loss.witnesses.includes(pid))
+    if(!from)return
+    const result=sendMail(sc,map,w,true,{from,to:plan.envoy,kind:'report',inPerson:true,
+      topic:'fallen:'+id,claims:{fallen:loss.actor,skirmish:id},observedAt:loss.time})
+    if(result.ok)w.petition={...plan,battle:id,host,home,mail:result.mail.id,state:'sent'}
+  }
+  function travelEnvoy(q,to,state){
+    const path=route(map,personPoint(sc,w,q.envoy),[pointOfSite(sc,to)],true)
+    if(path.status!=='found')return false
+    q.path={...path,start:w.now,end:w.now+path.time}
+    q.state=state
+    q.away=true
+    w.people[q.envoy].careerSite=null
+    return true
+  }
+  function updatePetition(){
+    const q=w.petition
+    if(!q||['closed','cancelled'].includes(q.state))return
+    if(q.state==='sent'){
+      const mail=w.mail.find(m=>m.id===q.mail)
+      if(mail?.status==='transit')return
+      if(mail?.status!=='delivered'||!holdsFort(q)||!travelEnvoy(q,q.home,'travelling'))q.state='cancelled'
+      return
+    }
+    if(q.state==='waiting'){
+      if(!holdsFort(q))travelEnvoy(q,q.site,'returning')
+      return
+    }
+    if(w.now<q.path.end)return
+    delete q.path
+    if(q.state==='travelling'){
+      w.people[q.envoy].careerSite=q.home
+      q.state='waiting'
+      q.arrival=w.now
+      return
+    }
+    q.away=false
+    q.state='cancelled'
+    const unit=w.units[q.unit]
+    if(!q.granted||unit.at!==q.site||unit.skirmish||unit.path||unit.routed||
+       leaderOf(sc,w,q.unit)!==q.envoy||w.owners[q.site]!==sc.people[q.host].side)return
+    const result=directMove(sc,map,w,true,q.envoy,{unit:q.unit,to:q.exit})
+    if(result.ok){
+      unit.home=q.exit
+      q.withdrawal=result.order.id
+      q.state='closed'
+    }
+  }
+  function envoyWaiting(id){
+    const q=w.petition
+    return q?.battle===id&&q.host===w.control&&q.state==='waiting'&&
+      w.people[q.host].careerSite===q.home&&w.people[q.envoy].careerSite===q.home&&
+      w.owners[q.home]===sc.people[q.host].side&&holdsFort(q)
+  }
+  function grantPetition(id){
+    const q=w.petition
+    if(!envoyWaiting(id)||!battleReport(id)?.heirloom||!travelEnvoy(q,q.site,'returning'))return false
+    w.owners[q.site]=sc.people[q.host].side
+    q.granted=pushEvent(w,'cession',q.envoy,q.host,[q.host,q.envoy],{site:q.site,skirmish:id})
+    return true
+  }
   function disbandAtHome(id,member=w.control){
     const report=battleReport(id),unit=w.units[personUnit(sc,w,w.control)]
     if(!report||fieldLock||unit.skirmish||unit.path||unit.at!==unit.home||
        !w.people[member]||personUnit(sc,w,member)!==unit.id)return null
     const a=w.people[member]
     a.careerSite=unit.at
+    if(member===w.control)notifyGarrison(id)
     // First aid permits walking in town. Keep the wound and its battle ID
     // on the roll, so the casualty cannot fight again or collect a deed.
     if(a.alive&&a.wounded&&a.hp===0)a.hp=1
@@ -2197,7 +2294,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       if (on) w.pause[reason] = true
       else delete w.pause[reason]
       return true
-    }, view, save, bindResident, bindCouncil, depart, column, musterReport, inquiryFor, detachmentReports, holdDetachment, frontReport, battleReport, companyRoll, payCompanies, disbandAtHome, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
+    }, view, save, bindResident, bindCouncil, depart, column, musterReport, inquiryFor, detachmentReports, holdDetachment, frontReport, battleReport, companyRoll, payCompanies, disbandAtHome, envoyWaiting, grantPetition, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
     get paused() { return Object.keys(w.pause).length > 0 }, state() { return clone(w) },
     lockField, unlockField, syncField, switchField, commitPersonal, fieldAdvance}
 }

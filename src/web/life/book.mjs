@@ -17,7 +17,7 @@ export function bookmarkFields(save){
 export function firstVolume(book,bookmark,chapter,begin){
   const root=book.querySelector('#leaves'),initial=bookmark?'A02':'A01'
   let page=initial,from='C01',selected=0,rows=[],filters=[]
-  const roster=Object.values(cast).filter(row=>!['使者','町人'].includes(row[2]))
+  const roster=Object.values(cast).filter(row=>!['使者','町人','正室','城代'].includes(row[2]))
   function region(type,x,y,w,h,cls=''){
     const e=document.createElement(type)
     e.className=cls

@@ -60,6 +60,17 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   s.people[merchant]??={...local[merchant],hp:8,max:8,medicine:3,stamina:100}
   Object.assign(s.people[merchant],shop,{heading:-Math.PI/2})
   s.people[merchant].duty.stations=[[shop.x,shop.y]]
+  // The garrison captain already exists on the campaign roll. Only his
+  // local projection and the explicitly added civilian may be new.
+  for(const role of ['spouse','envoy']){
+    if(!roles[role])continue
+    const pid=id(role)
+    if(!s.people[pid]){
+      const {hp,max,medicine,stamina,equipment}=g.state().people[pid]
+      s.people[pid]={...local[pid],hp,max,medicine,stamina,equipment:role==='envoy'?equipment:undefined}
+      if(role==='spouse')s.people[id('lord')].relations[pid]??='正室'
+    }
+  }
   s.council.id??=MARCH_COUNCIL.id
   s.council.agenda??={...MARCH_COUNCIL.agenda}
   s.council.assignments??={}
@@ -76,7 +87,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   // Persist inventory by identity, including people currently under AI control.
   // Upgrade old town saves without changing any explicit empty slots.
   for(const a of Object.values(s.people)){
-    const armed=['lord','friend','guard','retainer'].includes(a.role)
+    const armed=['lord','friend','guard','retainer','envoy'].includes(a.role)
     a.equipment??=fieldEquipment(a,{melee:armed?'katana':null,ranged:armed?'bow':null})
     g.bindResident(a)
   }
@@ -333,7 +344,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     :{gate:{x:-.44,y:10.2},merchant:shop,palace:{x:-.44,y:31.35},town:{x:0,y:-12},street:{x:0,y:-16}}
   const assignmentOf=a=>s.council.assignments[a.id]??null
   const activeAssignment=a=>{const record=assignmentOf(a);return record?.status==='active'?record:null}
-  const journey=dispatch({s,g,sc,hero,me,person,home,spots:missionSpots,show,phase,resume,dist,turn,know,meet,note,release,seatCourt,control})
+  const journey=dispatch({s,g,sc,script,hero,me,person,home,spots:missionSpots,show,phase,resume,dist,turn,know,meet,note,release,seatCourt,control})
   const councilDefinition=()=>journey.mayCouncil?journey.definition:MARCH_COUNCIL
   function beginTrip(){
     const a=me(),from=a.careerSite,to=from==='town'?'kiy':'town'
@@ -499,7 +510,8 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     if(task)return task
     const homecoming=s.council.dispatch.homecoming
     if(s.phase==='free'&&homecoming?.leader===me().id){
-      if(homecoming.arrived)return {kind:'日程',title:'自由行动',detail:'已回到清洲御殿，各备正在休整。'}
+      if(homecoming.arrived)return {kind:'日程',title:'自由行动',
+        detail:homecoming.reportUntil?'已将义元首级交还冈部元信，鸣海城归织田家。':'已回到清洲御殿，各备正在休整。'}
       return {kind:'归城',title:'清洲城 · 回御殿',detail:'各备已解散休整。穿过城门，直行回御殿。',target:{...missionSpots.palace,name:'御殿'}}
     }
     if(me()===hero&&s.council.dispatch.stage==='returned')
@@ -544,7 +556,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       id:[a.id,s.line,target?.id??subject,action].join('/'),action,subject,target
     })
     const task=journey.task()
-    if(task?.ready)return offer(task.action,task.target.id&&task.target!==hero?task.target:null,task.subject)
+    if(task?.ready)return offer(task.action,task.target.id&&task.target!==a?task.target:null,task.subject)
     if(task&&s.council.dispatch.stage!=='leisure')return null
     if(cue?.ready)return offer(cue.action,cue.target,cue.role==='elder'?'武士':cue.target.name)
     if(s.council.status==='seated'&&g.time>=s.appointment&&a===hero&&where==='御殿'&&dist(a,person('lord'))<3.8)
@@ -767,6 +779,10 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   function tick(dt,dx=0,dy=0,input={}){
     if(g.paused)return
     const a=me(),p=s.phase
+    if(p==='sleep'&&s.council.dispatch.homecoming?.step==='sleep'){
+      journey.tick(dt)
+      return
+    }
     if(p==='sleep'){
       const chunk=Math.min(1800,s.appointment-g.time)
       g.advance(chunk)
@@ -782,14 +798,18 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     if(s.elapsed>=1){const n=Math.floor(s.elapsed);g.advance(n);s.elapsed-=n}
     for(const other of Object.values(s.people)){
       other.moving=false
-      if(other===a)continue
+      if(other===a||other.outside)continue
       if(other.approach){
         const guiding=a===hero&&other===person('friend')
         const speed=guiding?(district?guidePace(other,hero,other.approach):3.05):2.65
         if(!speed){turn(other,hero);continue}
         move(other,other.approach,dt*speed,district)
         other.moving=true
-        if(dist(other,other.approach)<.09){delete other.approach;turn(other,hero)}
+        if(dist(other,other.approach)<.09){
+          delete other.approach
+          if(other.role==='envoy')other.outside=true
+          else turn(other,hero)
+        }
         continue
       }
       const dest=householdGoal(other,g.time)
@@ -868,6 +888,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
         order:order.id,from:unit.home,equipment:p.equipment,facts:trip.heard?.[target]??s.people[target]?.facts??[],...body(p)}
       d.read=0;note('接管');return true
     }
+    if(s.council.dispatch.homecoming?.step==='sleep')return false
     if(['resting','practice'].includes(s.council.dispatch.stage)||s.phase!=='free'||!['lord','friend','guard','retainer'].includes(s.people[target]?.role))return false
     const result=g.act('接管',target,true)
     if(!result.ok)return false

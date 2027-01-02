@@ -14,6 +14,7 @@ CAST = {
     'shibata': ('柴田胜家', 'J2-a01_0562', ['柴田胜家']),
     'ieyasu': ('德川家康', 'J1-a10_0858', ['松平元康', '德川家康']),
     'yoshimoto': ('今川义元', 'J2-a01_0577', ['今川义元']),
+    'kicho': ('浓姬', 'J2-a01_1946', ['归蝶', '浓姬']),
     'mitsuhide': ('明智光秀', 'J2-a01_0565', ['明智光秀']),
 }
 OPENING = ('hideyoshi', 'nobunaga', 'maeda_toshiie', 'shibata')

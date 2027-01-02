@@ -11,13 +11,12 @@ from visit_preview import dojo_field
 from world_preview import uri, write_preview, theater_inputs, theater_css
 
 
-def residents(root, include_costumes=False):
+def residents(root):
     actors = field_cast(root, nobunaga=selected_model('nobunaga'))
     actors['clips'].update(json.loads(subprocess.check_output(['node','tools/world-motion.mjs','--life'],cwd=root)))
     actors['hero'] = tokichiro(actors['bind'], articulated=True, model=selected_model('hideyoshi'))
-    actors['people'] = historical_armour(actors['foot'],('maeda_toshiie','shibata','yoshimoto'))
-    # The compact cloth regression package retains both earlier sleeve rigs.
-    for key in (['0806','0808','0810'] if include_costumes else ['0806','0810']):
+    actors['people'] = historical_armour(actors['foot'],('maeda_toshiie','shibata','yoshimoto','kicho'))
+    for key in ['0806','0808','0810']:
         actors[key] = costume(key,[0,1,2,4,5,6])
     actors['0840'] = costume('0840',[1,2,3,5,6,7,8])
     actors['0868'] = costume('0868',[0,1])
@@ -138,7 +137,7 @@ def build_life(root,kiyosu=False,*,preview_dir=None):
         raise ValueError('Missing approved opening art')
     art['paper'] = uri('image/webp',(root/'assets/career/washi.webp').read_bytes())
     from character_audio import character_audio
-    actors = residents(root, not kiyosu)
+    actors = residents(root)
     actors['audio'] = character_audio(actors['clips'])
     from owari_cast import pack
     stage_assets['formations'] = formation_assets(root)
@@ -155,6 +154,11 @@ def build_life(root,kiyosu=False,*,preview_dir=None):
     if script.exists():
         payload['dialogue'] = json.loads(script.read_text('utf-8-sig'))
         print('DX-play-01 local dialogue',len(payload['dialogue']))
+    court = root/'docs/.local/oda-court.json'
+    if court.exists():
+        lines = json.loads(court.read_text('utf-8-sig'))
+        payload.setdefault('dialogue', {})['court'] = lines
+        print('DX-play-02 local dialogue',len(lines))
     else:
         print('Local transcription absent, using adapted lines')
     imports = {k:uri('text/javascript',v.encode()) for k,v in modules.items()}

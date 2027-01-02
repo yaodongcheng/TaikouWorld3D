@@ -114,7 +114,7 @@ function fieldInfo(a,p){
   make('b',hud,'',a.name)
   make('span',hud,'',a.role==='retainer'&&!a.eligible?'织田家':'织田家 · '+a.rank)
   make('small',hud,'','永禄三年　'+date()+'日')
-  gear.hidden=p==='dispatch'||p==='awake'||p==='volunteer'||p==='decree'||p.startsWith('trade-')||p.startsWith('report-')||!!game.councilView?.active
+  gear.hidden=p==='sleep'||p==='dispatch'||p==='awake'||p==='volunteer'||p==='decree'||p.startsWith('trade-')||p.startsWith('report-')||!!game.councilView?.active
   meters.vitals(a.hp,a.max,a.stamina,a.medicine)
   if(game.councilView?.active)councilAgenda(field,game.councilView,make)
   if(p!=='free')return
@@ -613,7 +613,12 @@ async function frame(t){
     game.tick(dt,dx,dy,{sprint:shift.sprint(t)||pad[10],runUp:shift.ramp(t),
       guard:keys.has('KeyQ')||keys.has('Tab')||pad[4],heading:scene.heading,shoot:scene.gear.fire})
     display()
-    canvas.style.filter=game.area.phase==='sleep'?'brightness('+(.08+.92*Math.abs(1-game.now/43200))+')':game.now>=86400?'brightness(1.08)':''
+    if(game.area.phase==='sleep'){
+      const h=game.area.council.dispatch.homecoming
+      const progress=h?.step==='sleep'?(game.now-h.since)/(h.until-h.since):game.now/86400
+      const fade=Math.abs(1-progress*2)
+      canvas.style.filter='brightness('+(h?.step==='sleep'?Math.pow(fade,4):.08+.92*fade)+')'
+    }else canvas.style.filter=game.now>=86400?'brightness(1.08)':''
     if(game.now-lastSave>=8)checkpoint()
     await scene.render(game,dt)
     meters.stamina(game.player.stamina)

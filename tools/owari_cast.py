@@ -64,6 +64,7 @@ TAILOR = {
                         torso=[11], back=[19], legs=[25], feet=[20,21,22,23]),
     'J2-a01_0577': dict(body=[0,1,11,12,13,19,20], head=[2], arms=[14],
                         torso=[15], back=[7], legs=[16], feet=[8]),
+    'J2-a01_1946': dict(body=[0,2,3,4,5,6,7,8,9,12,15,16,17,22], torso=[1,14,19]),
     '0858': dict(body=[7,8], arms=[2], torso=[6], legs=[4], feet=[1])
 }
 
@@ -75,6 +76,7 @@ HEAD_FIT = {
     'a01_1996': (1716,109,[13]), 'a01_1936': (1690,97,[22,25]),
     'J2-a01_0574': (1622,91,[9,10]), 'J2-a01_0562': (1626,92,[0,1]),
     'J2-a01_0565': (1610,89,[7,8]), 'J2-a01_0577': (1633,67,[0,1,19]),
+    'J2-a01_1946': (1613,101,[]),
     '0858': (1603,56,[7])
 }
 
@@ -161,12 +163,20 @@ ARMOUR = {
 }
 
 
+# The loose meshes at or below the origin are unplaced gallery variants.
+# Keep the long hair with the wearer. Do not add civilians to the army pack.
+RESIDENTS = {**ARMOUR,
+    'kicho': (1946, 'ee73eba7ced60f46459a35047658d5a00c20f08cdc4a124f05e4318e7de435a5',
+              1.024, {10,11,13,18,20,21}, {3,4,5,6,7,8,9,12,15,16,17,22})
+}
+
+
 def historical_armour(foot, people):
     reference = np.frombuffer(base64.b64decode(foot['vertices']),'<f4').reshape(-1,16)
     transfer = skin_transfer(reference)
     actors = {}
     for person in people:
-        number, digest, scale, skip, head = ARMOUR[person]
+        number, digest, scale, skip, head = RESIDENTS[person]
         models = general_models()
         name = 'J2-a01_%04d'%number
         raw = read_local(models/name/'01'/('%d.glb'%number), digest)

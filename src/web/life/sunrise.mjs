@@ -10,6 +10,8 @@ export const cast={
   elder:['shibata','柴田胜家','家老','shibata',1.8,15,'入城办事',[[3.5,24]]],
   rival:['sassa','佐佐成政','家臣','0810',1.8,16,'跟随胜家',[[3.6,22]]],
   neighbor:['nene','宁宁','町人','0868',1.2,4,'返回町内',[[2.3,1]]],
+  spouse:['kicho','归蝶','正室','kicho',1.2,33.2,'在御殿内候归',[[1.2,33.2]]],
+  envoy:['narumi','冈部元信','城代','0808',0,0,'守卫鸣海城',[]],
   merchant:['rice_merchant','米屋老板','町人','0806',4.08,-22.3,'在米屋照料生意',[[4.08,-22.3]]]
 }
 export function sunriseDate(seconds){
@@ -41,11 +43,12 @@ export function sunrise(map,script={}){
     quietCalendar:true,muster:false,objectives:{},opportunities:[{id:'spring-council',title:'清洲评定',window:[86400,5*86400],
       requires:[{type:'personAt',person:cast.lord[0],site:'kiy'}]}],standing:[],autonomy:[],weather:[],hostile:[],initialFacts:{},endAt:null})
   for(const unit of Object.values(sc.units)){unit.goal=unit.home;unit.prep=0}
-  sc.addedResidents=[cast.merchant[0]]
+  sc.addedResidents=[cast.merchant[0],cast.spouse[0]]
+  sc.people[cast.envoy[0]].name=cast.envoy[1]
   const local={}
   let next=3
   for(const [role,[id,name,rank,model,x,y,work,stations]] of Object.entries(cast)){
-    if(role==='neighbor'||role==='merchant'){
+    if(role==='neighbor'||role==='merchant'||role==='spouse'){
       sc.people[id]={name,role:'civilian',side:null,unit:null,authority:[]}
     }else if(!sc.people[id]){
       const unit=sc.units.oda,old=unit.members[next]
@@ -62,9 +65,11 @@ export function sunrise(map,script={}){
     }
     local[id]={id,role,name,rank,model,x,y,heading:role==='retainer'?Math.PI:0,
       duty:{work,stations,interval:24},nextStop:20,station:0,onStage:role!=='guard',
-      audience:p.side==='oda'&&!['lord','courier'].includes(role),
+      outside:role==='spouse'||role==='envoy',audience:p.side==='oda'&&!['lord','courier'].includes(role),
       facts:[],relations:{},money:role==='retainer'?20:null}
   }
+  local[cast.spouse[0]].relations[cast.lord[0]]='夫君'
+  local[cast.lord[0]].relations[cast.spouse[0]]='正室'
   // Scenario assignments. Retain the existing arms and people, not the
   // illustrative quantities or equipment from the muster paper.
   const line=(chief,second)=>[['spear',chief],['spear',second],['bow'],['horse'],['gun']]
@@ -72,6 +77,7 @@ export function sunrise(map,script={}){
   sc.sites.pass.headquarters={unit:'ima',x:0,z:-23,rear:-26.5,width:3.6}
   // DX-play-02 078–080. The battlefield decides whether the blade can be recovered.
   sc.sites.pass.headquarters.heirloom={holder:'yoshimoto',item:'宗三左文字'}
+  sc.sites.pass.headquarters.petition={unit:'narumi',envoy:cast.envoy[0],site:'narumi',exit:'kutsu'}
   sc.companyPlans={oda:line(sc.units.oda.leader,cast.retainer[0]),ima:line(sc.units.ima.leader)}
   const lines=openingLines.map(([role,text,tag,frame])=>[role,script[frame]??text,tag,frame])
   return {sc,local,lines,script}

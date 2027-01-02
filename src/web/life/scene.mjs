@@ -117,7 +117,7 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
     if(events.length>24)events.shift()
   },audio)
   const skins={}
-  await Promise.all(['hero','oda','foot','0840','0810','0868','0806',...Object.keys(pack.people)].map(async id=>{
+  await Promise.all(['hero','oda','foot','0840','0810','0868','0806','0808',...Object.keys(pack.people)].map(async id=>{
     const source=id==='hero'?traveller:pack.people[id]??pack[id]
     skins[id]=await model(source,texture)
   }))
@@ -225,9 +225,10 @@ async function residents(scene,pack,groundAt,texture,breeze,gear,play){
   function draw(game,dt,pitch,requests){
     states.clear()
     for(const a of Object.values(game.area.people)){
+      if(a.outside&&!meshes.has(a.id))continue
       if(!meshes.has(a.id))meshes.set(a.id,create(a))
       const dx=a.x-game.player.x,dy=a.y-game.player.y
-      meshes.get(a.id)(dt,dx*dx+dy*dy<(createDistrict?10000:365),a.role===game.area.text?.role&&['dialogue','dispatch'].includes(game.area.phase),
+      meshes.get(a.id)(dt,!a.outside&&dx*dx+dy*dy<(createDistrict?10000:365),a.role===game.area.text?.role&&['dialogue','dispatch'].includes(game.area.phase),
         game.player===a,pitch,requests?.get(a.id),game.player)
     }
     for(const id of preview.keys())if(!states.has(id))preview.delete(id)
@@ -403,6 +404,15 @@ export async function townScene(canvas,{craft,ground,actors},play){
       const rise=district?.rise??0
       camera.position.set(-5.15,1.52+rise,-2.21)
       camera.lookAt(-7.85,1.14+rise,-3.03);fov=49
+    }else if(b&&which==='dispatch'&&s.text?.role===a.role&&game.place==='御殿'){
+      // Reverse angle from the same side of the conversation. Stay inside
+      // the shallow dais even when the visitor is against the back wall.
+      const d=Math.hypot(b.x-a.x,b.y-a.y)||1
+      const u=(b.x-a.x)/d,v=(b.y-a.y)/d
+      const gap=Math.max(.56,2.5-d)
+      camera.position.set(b.x+u*gap+v*1.05,h+1.62,-Math.min(b.y+v*gap-u*1.05,(district?91.65:31.35)+2.35))
+      camera.lookAt(a.x+v*.34,h+1.29,-a.y+u*.34)
+      fov=39
     }else if(b){
       const d=Math.hypot(b.x-a.x,b.y-a.y)||1
       const u=(b.x-a.x)/d,v=(b.y-a.y)/d
