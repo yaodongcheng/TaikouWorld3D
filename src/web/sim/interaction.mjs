@@ -109,7 +109,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
       actions.replaceChildren()
       updateKeycap=null
       if(actor){
-        const subject=camp?(partner===1?'队将':'足轻'):(sceneLabels.speaker||'近侍')
+        const subject=camp?(partner===1?'队将':'足轻'):(sim.companionName?.(actor.id)||sceneLabels.speaker||'近侍')
         updateKeycap=fieldActions(actions,{id:actor.id,action:camp?'交谈':'询问',subject},()=>brief(actor))
       }
     }
@@ -176,7 +176,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     if(!camp){
       const standing=actors.filter(a=>a.side>0&&a.hp).length
       const foes=actors.filter(a=>a.side<0&&a.hp).length
-      return dialog(sceneLabels.speaker||'近侍',(sceneLabels.address??'殿下，')+'我方还有 '+standing+' 人能战，眼前的敌兵还剩 '+foes+' 人。'+
+      return dialog(sim.companionName?.(actor.id)||sceneLabels.speaker||'近侍',(sceneLabels.address??'殿下，')+'我方还有 '+standing+' 人能战，眼前的敌兵还剩 '+foes+' 人。'+
         (actors[partner].hp<=1?'我伤得重，恐怕撑不了多久了。':'我还能守住这里。'),[['继续迎战']])
     }
     if(partner===2)return dialog('善照寺砦 · 足轻','殿下，队将在门前候着。东丘路窄，前队过了路口，后队才能跟上。',[['知道了']])
@@ -472,7 +472,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
       occupied.push({x,y})
       node.style.left=x+'px';node.style.top=y+'px'
       if(node===person){
-        const prompt=camp?(i===1?'队将':'足轻'):(sceneLabels.speaker||'近侍')
+        const prompt=camp?(i===1?'队将':'足轻'):(sim.companionName?.(b.id)||sceneLabels.speaker||'近侍')
         if(person.textContent!==prompt)person.textContent=prompt
       }else{
         meters.paint(label.firstChild,b.hp/b.max,1-b.stamina/100,!!b.broken)
@@ -481,7 +481,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
       }
     }
     updateOffer()
-    const status=sim.fieldStatus?.()
+    const status=sim.fieldStatus?.(rig.yaw)
     const calls=panel.hidden&&!command?.active&&!skip&&status?.calls
     const speakers=calls?.length?new Map(calls.map(c=>[c.speaker,null])):null
     ranks?.(activeFront?.army,camera,speakers)

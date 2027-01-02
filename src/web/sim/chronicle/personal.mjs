@@ -122,7 +122,9 @@ export function createPersonal(g, sc, controlId, deployArmy) {
   front.canSwitch = () => state.mode==='free' && !front.stop && !front.deferred &&
     idle(front.actors[0]) && [1,2].some(available)
   front.switchActor = () => front.canSwitch() && transfer([1,2].find(available))
+  const currentFile=()=>front.army?.sides?.[0]?.companies.find(file=>file.number===squad?.number)
   function takeCompanion(target){
+    if(currentFile()?.leader===controlId||currentFile()?.leader===target)return false
     if(!member||!army||front.outcome||front.stop||front.deferred||!idle(front.actors[0])||
        !squad.members.includes(target)||target===squad.leader)return false
     const i=[1,2].find(j=>front.actors[j].id===target&&available(j))
@@ -167,7 +169,16 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     return calls?.some(e=>ranks[e.speaker].pid===pid&&ranks[e.recipient]?.pid===controlId&&
       lines?.[e.kind]?.includes('{name}'))
   }
-  function battleCall(index){
+  function allyName(id){
+    const row=columns[0].rows.find(c=>c.members.includes(id))
+    return g.memberName(id,row)
+  }
+  function bearing(target,yaw){
+    const p=front.actors[0]
+    const a=(yaw??Math.PI/2-p.dir)-Math.atan2(target.y-p.y,target.x-p.x)
+    return ['前方','右前','右侧','右后','身后','左后','左侧','左前'][(Math.round(a*4/Math.PI)%8+8)%8]
+  }
+  function battleCall(index,armyController){
     const army=front.army,heard=army?.heard
     if(!heard||front.outcome||controlId!==g.control)return
     const event=army.calls[index],source=army.ranks[event.speaker]
@@ -175,6 +186,12 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     if(listener.pid!==controlId||!source.hp||!listener.hp||army.tick-event.tick>=84)return
     if(front.actors.some(a=>a.id===source.pid&&(!a.hp||a.hit)))return
     const person=sc.people[source.pid],same=source.team===listener.team
+    if(event.kind==='pressed'){
+      const foe=army.ranks[event.intruder]
+      const incident=armyController.nearbyFight()
+      if(!same||incident?.ally.id!==source.pid||incident.enemy.id!==foe.pid)return
+      return {name:allyName(source.pid),words:'这边！替我挡一挡！',speaker:event.speaker}
+    }
     const recognized=same||knownEnemy(source.pid)
     const guard=event.kind==='guard'
     const name=event.kind==='loss'?(source.guard?(same?'近卫':'敌方近卫'):(same?'友军':'敌兵')):
@@ -209,14 +226,18 @@ export function createPersonal(g, sc, controlId, deployArmy) {
       sync()
       return true
     },
-    fieldStatus() {
+    companionName(id){
+      if(member&&front.actors.some(a=>a.id===id&&a.side>0))return allyName(id)
+    },
+    fieldStatus(yaw) {
       // Only the controlled unit's command and the player's own company
       // belong on this slip. Individual soldiers' AI phases are not orders.
       const unit=state.people[controlId].unit
       const led=state.units[unit]?.acting||sc.units[unit]?.leader
       const commander=sc.people[led]
       const row=state.companies?.[unit]?.find(c=>c.members.includes(controlId))
-      const captain=row?.leader===controlId
+      const file=currentFile()
+      const captain=(file?file.leader:row?.leader)===controlId
       const post=led===controlId?'军团长':row?companyName(row.number)+(captain?'队长':''):(led===controlId?'军团长':'')
       const titleName=identity(controlId,post,'　·　')
       const offset=state.mode==='career'?8:0
@@ -232,7 +253,6 @@ export function createPersonal(g, sc, controlId, deployArmy) {
         commanding&&retreatHeard?'截击退敌或收队':
         commanding?(Math.hypot(front.actors[0].x-camp.x,front.actors[0].y+camp.z)<10?
           '寻敌将，截断退路':'突入敌军本阵'):command==='hold'?'坚守阵位':sk.site==='pass'&&front.actors[0].y>5?'穿过阵门，突入本阵':'击退前锋'
-      const file=side?.companies.find(c=>c.number===row.number)
       const assignment=command==='withdraw'?'撤回后阵':({
         cover:'掩护前锋',regroup:'收拢阵形',withdraw:'撤回后阵',rescue:'回援本阵',
         hold:'坚守阵位',charge:'随队冲锋',flank:'随队包抄',advance:'随队推进'
@@ -241,7 +261,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
         enemyLeader&&!enemyLeader.hp?'敌将已倒下，收拢人马，等候查报。':retreatHeard?
         '听见敌军撤令。可追至后帐，或收队归阵。':'亲领'+companyName(row.number)+'，各备可分头进攻。'}:
         !captain?{kind:'随队',title:companyName(row.number)+' · '+assignment,
-          detail:assignment==='掩护前锋'?'守住弓队，拦下逼近的敌兵。':labels.arm+'　'+post}:
+          detail:!member&&commander?'军团长　'+commander.name:assignment==='掩护前锋'?'守住弓队，拦下逼近的敌兵。':labels.arm+'　'+post}:
         {kind:'军令',title,detail:commander?'军团长　'+commander.name:post}
       if(enemyLeader&&!enemyLeader.hp&&task.title===title)task.regroup=true
       if(command!=='withdraw'&&file?.leader===controlId&&file.manual?.by===controlId){
@@ -251,8 +271,32 @@ export function createPersonal(g, sc, controlId, deployArmy) {
       const status={identity:titleName,offset,task}
       const heard=front.army.heard
       if(heard){
-        const calls=[heard.index,...(heard.others??[])].map(battleCall).filter(Boolean)
+        const calls=[heard.index,...(heard.others??[])].map(i=>battleCall(i,army)).filter(Boolean)
         if(calls.length)status.calls=calls
+      }
+      if(member&&!captain&&!front.outcome){
+        const recent=front.army.interventions?.findLast(e=>e.by===controlId&&front.combatTick-e.tick<120)
+        const pressure=army.nearbyFight()
+        const captainAt=army.visibleAlly(file?.leader)
+        if(pressure){
+          const {ally,enemy}=pressure
+          const player=front.actors[0]
+          const close=Math.hypot(player.x-ally.x,player.y-ally.y)<=2.4
+          task.title=(close?'身边':bearing(ally,yaw))+' 接应'+allyName(ally.id)
+          task.detail=companyName(row.number)+'　'+assignment+'。可拦敌，也可留阵。'
+          status.opponent=enemy.id
+        }else if(captainAt){
+          task.detail='本备队长　'+allyName(file.leader)+'　'+bearing(captainAt,yaw)
+          if(Math.hypot(captainAt.x-front.actors[0].x,captainAt.y-front.actors[0].y)>6)
+            task.title=assignment+' 旗在'+bearing(captainAt,yaw)
+        }
+        if(recent){
+          const speaker=front.army.ranks.find(a=>a.pid===recent.ally)
+          if(speaker?.hp&&army.visibleAlly(speaker.pid)&&!front.actors.some(a=>a.id===speaker.pid&&a.hit)){
+            const others=(status.calls??[]).filter(c=>c.speaker!==speaker.id)
+            status.calls=[{name:allyName(speaker.pid),words:recent.kind==='block'?'替我挡了这一刀，多谢！':'拦得好，多谢了！',speaker:speaker.id},...others]
+          }
+        }
       }
       if(command!=='withdraw'&&(led===controlId||captain)&&enemyLeader?.hp)
         status.opponent=enemyLeader.id
@@ -263,7 +307,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     fight(input, combat) {
       if (front.outcome) return {actors:front.actors, result:front.result}
       const tick=front.combatTick
-      stepFront(front, input, combat)
+      stepFront(front, input, combat,member?army?.onContact:null)
       if(army&&tick!==front.combatTick)army.step(combat)
       const actor=front.actors[0]
       if(commanding&&defending&&!front.outcome&&actor.hp&&input.y>0&&-actor.y<=camp.rear&&
@@ -295,12 +339,23 @@ export function createPersonal(g, sc, controlId, deployArmy) {
         }
         const lossText = army?(front.outcome==='突围'?'已越过后帐，传令全军撤离。':'')+'本队及友军负伤 '+(losses[sc.people[controlId].side]||0)+' 人。':Object.entries(losses).map(([side, n]) => sideText(side) + '负伤 ' + n + ' 人').join('，') ||
           '此战无人倒下。'
+        const aid=front.army?.interventions?.findLast(e=>e.by===controlId)
+        const cover=aid?'为'+allyName(aid.ally)+(aid.kind==='block'?'挡下一击。':'打断敌兵起手。'):''
+        // A shout need not lead to an intervention. Only report callers heard
+        // by this fighter and still visible at disengagement.
+        const callers=[]
+        if(member&&actor.hp)for(const e of front.army.calls??[]){
+          if(e.kind!=='pressed'||front.army.ranks[e.recipient]?.pid!==controlId)continue
+          const pid=front.army.ranks[e.speaker].pid
+          if(pid!==aid?.ally&&army.visibleAlly(pid))callers.push(allyName(pid))
+        }
+        const standing=callers.length?callers.slice(-2).join('、')+'仍在阵中。':''
         front.result = {
           outcome:front.outcome, at:g.time, start:front.start, losses,
           hits:front.hits || 0, parries:front.parries || 0, deflects:front.deflects || 0,
           alliedBlocks:front.alliedBlocks || 0, enemyBlocks:front.enemyBlocks || 0,
           bodies:[...front.roster,...deployed.map(a=>a.pid)], title:labels.title,
-          lossText:report+lossText,downed,
+          lossText:report+cover+standing+lossText,downed,
         }
         if(escaped)front.result.escaped=escaped
         front.result.fallen = fallenIds

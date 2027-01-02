@@ -233,6 +233,66 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
   syncOrders()
   // A listener must be present at emission. Moving into range later, changing
   // camera or resuming the fight cannot replay another person's experience.
+  // Observe the close solver's real commitments. No extra attack, target
+  // selection, or damage pass. Geometry here is in the fighter's XY plane.
+  const clear=(a,b)=>!site||site.clear({x:a.x,z:-a.y},{x:b.x,z:-b.y})
+  function threatened(enemy,limit){
+    if(!enemy?.pursuit||enemy.side>=0||enemy.hit||enemy.broken||enemy.roll)return
+    const ally=front.actors.find(a=>a.id===enemy.pursuit)
+    if(!ally?.hp||ally.side<0||ally===front.actors[0])return
+    const dx=ally.x-enemy.x,dy=ally.y-enemy.y,d=Math.hypot(dx,dy)
+    if(!d||d>limit||dx*Math.sin(enemy.dir)+dy*Math.cos(enemy.dir)<d*.48||!clear(enemy,ally))return
+    return ally
+  }
+  function onContact(a,b,result){
+    const player=front.actors[0]
+    const cut=a===player&&result.result==='hit'&&b.wind>0
+    const block=b===player&&result.guarded&&a.swing>0
+    if(!cut&&!block)return
+    const enemy=cut?b:a,ally=threatened(enemy,2.4)
+    if(!ally||!clear(player,ally))return
+    if(block){
+      // Taking a blow to the side of an ally is not interposition.
+      const dx=ally.x-enemy.x,dy=ally.y-enemy.y,u=player.x-enemy.x,v=player.y-enemy.y
+      const t=(dx*u+dy*v)/(dx*dx+dy*dy)
+      if(t<=0||t>=1||Math.hypot(u-t*dx,v-t*dy)>.62)return
+    }
+    const list=army.interventions??=[]
+    list.push({tick:front.combatTick,by:player.id,ally:ally.id,enemy:enemy.id,kind:cut?'interrupt':'block'})
+  }
+  function nearbyFight(){
+    const side=army.sides[focus.team]
+    const file=side.companies.find(c=>c.number===focus.number)
+    if(!focus.hp||file?.manual||file?.leader===focus.pid||
+       [side.order,file?.order].some(order=>['withdraw','regroup','hold'].includes(order)))return
+    let best
+    for(const enemy of front.actors){
+      if(!enemy.hp)continue
+      const ally=threatened(enemy,4.5)
+      if(!ally||ally.hit||enemy.block)continue
+      // A stale pursuit id during recovery, guarding or circling isn't a charge.
+      const closing=enemy.dx*(ally.x-enemy.x)+enemy.dy*(ally.y-enemy.y)
+      if(!enemy.wind&&!enemy.swing&&(enemy.wait||!(closing>0)))continue
+      const player=front.actors[0],d=Math.hypot(ally.x-player.x,ally.y-player.y)
+      if(d>13||!clear(player,ally)||!clear(player,enemy))continue
+      const score=d-(enemy.wind||enemy.swing?4:0)
+      if(!best||score<best.score)best={ally,enemy,score}
+    }
+    return best
+  }
+  function visibleAlly(pid){
+    const a=byId.get(pid)
+    if(a?.active&&a.hp&&a!==focus&&a.team===focus.team&&range(a,focus)<=16&&(!site||site.clear(focus,a)))
+      return {x:a.x,y:-a.z}
+  }
+  function warn(tick){
+    const incident=nearbyFight()
+    if(!incident||incident.ally.hit)return
+    const source=byId.get(incident.ally.id)
+    if(source.command||army.calls?.some(e=>e.kind==='pressed'&&e.speaker===source.id))return
+    ;(army.calls??=[]).push({team:source.team,kind:'pressed',tick,speaker:source.id,
+      intruder:byId.get(incident.enemy.id).id})
+  }
   function overhear(start){
     const listener=byId.get(front.actors[0].id),heard=army.heard
     const live=new Map()
@@ -285,6 +345,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
     }
     const first=army.calls?.length??0
     ai.step(tick,columns.map(col=>formation(col,front.start+Math.floor(front.t))))
+    if(!focus.captain&&!focus.command&&tick%6===0)warn(tick)
     if(army.heard||army.calls?.length>first)overhear(first)
     grid.clear()
     for(const a of ranks)if(a.active&&a.hp)grid.add(a.x,a.z,a)
@@ -325,5 +386,5 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
     focus=next
     syncOrders()
   }
-  return {step,copyNear,escape,issue,refocus,roster:ai.roster,preview:ai.preview,company:()=>front.outcome||front.actors[0].id!==focus.pid?null:ai.company()}
+  return {step,copyNear,escape,issue,refocus,onContact,nearbyFight,visibleAlly,roster:ai.roster,preview:ai.preview,company:()=>front.outcome||front.actors[0].id!==focus.pid?null:ai.company()}
 }

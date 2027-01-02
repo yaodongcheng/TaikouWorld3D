@@ -550,6 +550,85 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
     const crew=experience(survey,game.save())
     assert.ok(crew.switchTo('shibata'))
     crew.readDispatch()
+    // Isolated contact checks. The live renderer must still confirm blade contact.
+    function intercept(kind){
+      const clone=experience(survey,crew.save())
+      let clear=true
+      const lane={standard:{x:0,z:-23},place:(x,z)=>({x,z}),slide:(x,z,u,v)=>({x:u,z:v}),
+        steer:(a,x,z,u,v)=>({x:u,z:v}),clear:()=>clear}
+      const battle=clone.engage(lane),f=battle.front
+      const [self,friend,,foe]=f.actors
+      assert.equal(friend.id,'mori_shinsuke')
+      const block=kind==='block'
+      Object.assign(self,{x:0,y:0,dir:0})
+      Object.assign(friend,{x:0,y:-1.05,wait:1})
+      Object.assign(foe,{x:0,y:1.05,dir:Math.PI,pursuit:friend.id,wind:block?0:.5,swing:block?.35:0})
+      const file=f.army.sides[0].companies.find(c=>c.number===3),order=file.order
+      if(kind==='interrupt'){
+        const before=clone.save(),forged=JSON.parse(before.world)
+        const post=forged.field.front.army.sides[0].companies.find(c=>c.number===3)
+        Object.assign(post,{leader:self.id,changes:1})
+        assert.throws(()=>experience(survey,{...before,world:JSON.stringify(forged)}),/指挥记录/)
+      }
+      file.order='hold'
+      assert.doesNotMatch(battle.game.fieldStatus().task.title,/接应/)
+      file.order=order
+      const savedWind=foe.wind,savedSwing=foe.swing
+      Object.assign(foe,{wind:0,swing:0,wait:1})
+      assert.equal(battle.game.fieldStatus().opponent,undefined)
+      Object.assign(foe,{wind:savedWind,swing:savedSwing,wait:0})
+      assert.match(battle.game.fieldStatus(Math.PI/2).task.title,/身边 接应毛利新介/)
+      self.y=2.5
+      const seen=battle.game.fieldStatus(Math.PI/2)
+      assert.match(seen.task.title,/身后.*毛利新介/)
+      assert.match(battle.game.fieldStatus(-Math.PI/2).task.title,/前方.*毛利新介/)
+      self.y=0
+      clear=false
+      assert.doesNotMatch(battle.game.fieldStatus().task.title,/毛利新介/)
+      clear=kind!=='wall'
+      if(kind==='self')foe.pursuit=self.id
+      if(kind==='late'){foe.wind=0;foe.swing=.2}
+      const hp=friend.hp
+      battle.game.fight({x:0,y:0,guard:block},{
+        contacts(_,hit){
+          if(kind==='miss')return
+          if(block)hit(foe,self,{damage:1})
+          else hit(self,foe,{damage:1})
+        }
+      })
+      assert.equal(friend.hp,hp)
+      const aids=f.army.interventions??[]
+      if(!['block','interrupt'].includes(kind)){
+        assert.deepEqual(aids,[])
+        return
+      }
+      assert.deepEqual(aids,[{tick:1,by:self.id,ally:friend.id,enemy:foe.id,kind}])
+      const saved=clone.save(),tampered=JSON.parse(saved.world)
+      tampered.field.front.army.interventions[0].ally=self.id
+      assert.throws(()=>experience(survey,{...saved,world:JSON.stringify(tampered)}),/掩护记录/)
+      const resumed=experience(survey,saved),live=resumed.engage(lane)
+      assert.deepEqual(live.front.army.interventions,aids)
+      assert.ok(live.game.fieldStatus().calls.some(c=>c.name==='毛利新介'&&c.words.includes('多谢')))
+      for(let i=0;i<16;i++)live.game.fight({x:0,y:0},fixtureContact)
+      if(!block){
+        assert.ok(resumed.switchTo(friend.id))
+        assert.ok(!live.game.fieldStatus().calls?.some(c=>c.words.includes('多谢')))
+      }
+      live.game.fight({leave:true},fixtureContact)
+      const records=JSON.parse(resumed.save().world).skirmishes[live.skirmish.id].personal
+      assert.deepEqual(records[self.id].interventions,aids)
+      assert.equal(records[friend.id]?.interventions,undefined)
+      const end=resumed.save(),recorded=JSON.parse(end.world)
+      const settled=recorded.skirmishes[live.skirmish.id]
+      // Column combat rotates the physical exclusion list after a round.
+      settled.physical=[]
+      const restored=experience(survey,{...end,world:JSON.stringify(recorded)})
+      assert.deepEqual(JSON.parse(restored.save().world).skirmishes[settled.id].personal[self.id].interventions,aids)
+      const bad=settled.personal[self.id]
+      bad.interventions[0].ally=self.id
+      assert.throws(()=>experience(survey,{...end,world:JSON.stringify(recorded)}),/掩护记录/)
+    }
+    for(const kind of ['self','late','miss','wall','block','interrupt'])intercept(kind)
     const session=crew.engage(),front=session.front
     assert.equal(front.actors[0].id,'shibata')
     assert.match(session.game.fieldStatus().identity,/柴田胜家/)

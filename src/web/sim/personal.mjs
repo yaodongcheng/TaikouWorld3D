@@ -54,7 +54,7 @@ export function deploy(w){
   return {battle:b.id,round:b.round,start:w.now,roster:actors.map(a=>a.id),actors,
     bounds:{minX:-6,maxX:6,minY:-8,maxY:10},t:0,limit:55,outcome:null,parries:0,hits:0}
 }
-export function stepFront(f,input,combat){
+export function stepFront(f,input,combat,onContact){
   if(f.outcome)return
   // Hit stop freezes the shared poses and action clocks. Campaign time keeps
   // its existing conversion. Only a discrete command can survive the pause.
@@ -65,7 +65,7 @@ export function stepFront(f,input,combat){
       f.deferred={tap:true,attack:input.attack,heavy:input.heavy,skill:input.skill,roll:input.roll}
   }else{
     if(f.deferred){input={...input,...f.deferred};delete f.deferred}
-    melee(f,input,1/60,combat)
+    melee(f,input,1/60,combat,onContact)
   }
   f.t+=1/60
   const [p,...others]=f.actors

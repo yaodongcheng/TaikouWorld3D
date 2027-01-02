@@ -11,7 +11,7 @@ export function fighter(id,side,x,y,hp){
   return {id,side,x,y,dir:side>0?0:Math.PI,hp,max:hp,hit:0,swing:0,block:false,dx:0,dy:0,
     wait:0,wind:0,stamina:100,rest:0,medicine:3,stance:2000,roll:0,broken:0,guardTime:0,cut:null}
 }
-export function melee(f,input,dt,combat){
+export function melee(f,input,dt,combat,onContact){
   if(!combat?.contacts)throw Error('缺少近战接触判定')
   const [p,...others]=f.actors
   const age=f.combatTick=(f.combatTick??0)+1
@@ -54,6 +54,8 @@ export function melee(f,input,dt,combat){
     const exchange=resolveContact(a,b,act,{
       guard:b.block,angle:face(b,a)-b.dir,guardTicks:Math.round(b.guardTime*60),exposed:!!b.broken
     })
+    // Observers need the committed target before recoil clears the windup.
+    if(before>0)onContact?.(a,b,exchange)
     if(before>0&&b.hp===0)b.downedBy=a.id
     if(a.cut)a.cut.spent=true
     f.stop=Math.max(f.stop||0,exchange.stop)

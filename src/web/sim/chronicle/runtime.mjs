@@ -1341,6 +1341,19 @@ function request(sc, map, w, input) {
   return clone(w.receipts[input.id])
 }
 
+function validateCover(aids,ticks,eligible,team){
+  if(!Array.isArray(aids)||!Number.isSafeInteger(ticks)||ticks<0||aids.length>ticks*3)
+    throw Error('亲战掩护记录损坏')
+  const seen=new Set()
+  for(const [i,e] of aids.entries()){
+    const key=e?.tick+'/'+e?.enemy
+    if(!e||!eligible(e.by)||team(e.by)!==0||team(e.ally)!==0||team(e.enemy)!==1||
+      e.by===e.ally||!Number.isSafeInteger(e.tick)||e.tick<1||e.tick>ticks||
+      e.tick<(aids[i-1]?.tick??0)||!['interrupt','block'].includes(e.kind)||seen.has(key))
+      throw Error('亲战掩护记录损坏')
+    seen.add(key)
+  }
+}
 function validateArmy(sc,w,sk,front){
   const {ranks,shots,tick,loss}=front.army
   const own=w.people[w.control].unit
@@ -1404,24 +1417,30 @@ function validateArmy(sc,w,sk,front){
         }
         if(g?.number!==c.number||g.arm!==c.arm||!count(g.changes)||!percent(g.spirit)||
             !phase(g,['form','advance','hold','withdraw','escort','cover','flank','charge','regroup','rescue'])||
-            (g.leader!==null&&!c.members.includes(g.leader))||(!g.changes&&g.leader!==null&&g.leader!==c.leader))
+            (g.leader!==null&&!c.members.includes(g.leader))||(!g.changes&&g.leader!==null&&g.leader!==c.leader)||
+            (g.leader!==c.leader&&ranks.some(a=>a.pid===c.leader&&a.hp>0)))
           throw Error('备队指挥记录损坏')
       }
     }
   }
   const near=new Map(front.actors.map(a=>[a.id,a]))
   const {calls=[],heard}=front.army,spoken=new Set()
-  if(!Array.isArray(calls)||calls.length>units.length*5)throw Error('备队喊话记录损坏')
+  if(front.army.interventions!=null){
+    const teams=new Map(ranks.filter(a=>a.active).map(a=>[a.pid,a.team]))
+    validateCover(front.army.interventions,front.combatTick,id=>front.drivers?.includes(id),id=>teams.get(id))
+  }
+  if(!Array.isArray(calls)||calls.length>units.length*5+ranks.length)throw Error('备队喊话记录损坏')
   for(const [i,e] of calls.entries()){
-    const who=ranks[e?.speaker],key=e?.team+'/'+e?.kind
+    const who=ranks[e?.speaker],pressure=e?.kind==='pressed'
+    const key=e?.team+'/'+e?.kind+(pressure?'/'+e.speaker:'')
     const down=e?.kind==='loss',chief=ranks[e?.commander]
     if(!who||!Number.isInteger(e.speaker)||who.team!==e.team||!who.active||
       !Number.isSafeInteger(e.tick)||e.tick<(calls[i-1]?.tick??0)||e.tick>tick||
-      !['rally','guard','resist','withdraw','loss'].includes(e.kind)||spoken.has(key)||
+      !['rally','guard','resist','withdraw','loss','pressed'].includes(e.kind)||spoken.has(key)||
       (down?(!Number.isInteger(e.commander)||!chief?.active||chief.hp!==0||chief===who||
         chief.unit!==who.unit||chief.pid!==leaderOf(sc,w,who.unit)||sides?.[who.team]?.lostAt!==e.tick||
         typeof e.retreat!=='boolean'):
-        e.kind==='guard'?!who.guard:who.pid!==leaderOf(sc,w,who.unit))||
+        pressure?who.command||who.team!==0:e.kind==='guard'?!who.guard:who.pid!==leaderOf(sc,w,who.unit))||
       (down||e.kind==='withdraw'?e.intruder!==null:!Number.isInteger(e.intruder)||
         !ranks[e.intruder]?.active||ranks[e.intruder].team===e.team))throw Error('备队喊话记录损坏')
     if(e.recipient!=null&&(!Number.isInteger(e.recipient)||e.recipient===e.speaker||
@@ -1527,6 +1546,20 @@ export function chronicle(sc, map, options = {}, saved = null) {
         e.actor===q.actor&&e.target===q.site&&e.detail.house===spec.house&&e.detail.mail===q.mail))
         throw Error('接城记录损坏')
       restoreHouse(sc,unit,q.actor)
+    }
+  }
+  if(saved)for(const sk of Object.values(w.skirmishes)){
+    for(const [pid,record] of Object.entries(sk.personal??{})){
+      if(record.interventions==null)continue
+      // physical excludes this round's fighters only. It is emptied on
+      // rotation. The closing driver's roster survives for all co-drivers.
+      const roster=Object.values(sk.personal).find(p=>p.start===record.start&&p.at===record.at&&
+        Array.isArray(p.bodies)&&p.bodies.includes(pid))
+      const muster=new Set(Object.values(sk.mustered??{}).flat())
+      const present=new Set(roster?.bodies.filter(id=>muster.has(id))),side=sc.people[pid]?.side
+      validateCover(record.interventions,record.combatTicks,
+        id=>id===pid&&sk.participated?.includes(id),
+        id=>present.has(id)&&sc.people[id]?(sc.people[id].side===side?0:1):null)
     }
   }
   let forecastAt=-1, forecastCount=-1, forecast
@@ -1911,7 +1944,9 @@ export function chronicle(sc, map, options = {}, saved = null) {
       const trophies=members.reduce((count,pid)=>count+w.people[pid].deeds.filter(d=>
         d.skirmish===id&&d.kind==='defeated_commander').length,0)
       const rounds=service?.rounds??0,downs=service?.downs??0
-      return {number:c.number,label:companyName(c.number),leader,name:flagBearer(leader),
+      const successor=file?.leader&&file.leader!==leader&&members.includes(file.leader)&&!hurt.has(file.leader)?
+        (file.leader===viewer?'本人':memberName(file.leader,c)):null
+      return {number:c.number,label:companyName(c.number),leader,name:flagBearer(leader),successor,
         own:members.includes(viewer),losses,fit,mustered:fit+losses,
         rounds,downs,trophies,firstRound:service?.firstRound,
         score:service||trophies?rounds+downs+4*trophies:null,
@@ -1934,8 +1969,15 @@ export function chronicle(sc, map, options = {}, saved = null) {
       if(paid&&(inCommand||r.leader===viewer))r.paid=paid[r.leader]??0
     }
     const seat=rows.find(r=>r.own&&r.leader!==viewer)
-    if(seat)seat.member={hits:sk.personal?.[viewer]?.hits??0,credit:!!report.credit,
-      wounded:report.wounded,defeated:report.defeated}
+    if(seat){
+      const personal=sk.personal?.[viewer],aid=personal?.interventions?.at(-1)
+      seat.member={hits:personal?.hits??0,credit:!!report.credit,
+        wounded:report.wounded,defeated:report.defeated}
+      if(aid?.by===viewer){
+        const file=roster.find(c=>c.members.includes(aid.ally))
+        if(file)seat.member.cover={name:memberName(aid.ally,file),kind:aid.kind}
+      }
+    }
     return {site:sc.sites[sk.site]?.name,won:report.won,draw:report.draw,rows,
       canPay,balance:inCommand?fund.balance:null,settled:!!paid}
   }
@@ -2434,6 +2476,11 @@ export function chronicle(sc, map, options = {}, saved = null) {
         const record=id===w.control?clone(result):{
           start:result.start,at:result.at,title:result.title,outcome:woundedIds.includes(id)?'负伤':'归队',
           hits:0,parries:0,deflects:0,...front.byDriver?.[id]}
+        const aids=front.army.interventions?.filter(e=>e.by===id)
+        if(aids?.length){
+          record.interventions=clone(aids)
+          record.combatTicks=front.combatTick
+        }
         record.downed=downed
         record.fallen=fallen
         if(result.escaped?.witnesses?.includes(id))record.escaped={leader:result.escaped.leader,witness:id}

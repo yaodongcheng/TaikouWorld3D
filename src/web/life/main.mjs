@@ -290,7 +290,7 @@ function showRoll(line,focus){
     const service=[row.rounds?'列阵交锋'+row.rounds+'合':'',row.downs?'击倒'+row.downs+'人':'',
       row.trophies?(row.defeated.length?'亲讨'+row.defeated.join('、'):'部下讨取敌将')+'，另计'+row.trophies*4+'功':''].filter(Boolean)
     action.textContent=row.label+(row.place?'　战功第'+row.place:'')+'　归队'+row.fit+'人。'+
-      (row.wounded?(row.relieved?'统领负伤，同备接旗。':'统领负伤。'):'')+
+      (row.wounded?(row.successor?'统领负伤，'+row.successor+'接旗。':'统领负伤。'):'')+
       (service.length?(row.firstRound>1?'自第'+row.firstRound+'合起，':'')+service.join('、')+'。':'')
     const recognition=row.merit?'得胜归队，已记武士功勋一点。':
       won&&row.wounded?'本备战功照录。统领负伤，未记个人随军功勋。':'本次未记随军功勋。'
@@ -300,9 +300,10 @@ function showRoll(line,focus){
         canPay&&row.own?'主将不自赏。可择部将拟赏。':
         row.defeated.length?'讨取之功另录。':'')
     if(row.member){
-      const {hits,credit,wounded,defeated}=row.member
+      const {hits,credit,wounded,defeated,cover}=row.member
       const personal=defeated.length?'亲讨'+defeated.join('、')+'。':'命中不单计战功。'
-      award.textContent='本人命中'+hits+'次，'+personal+
+      const extra=cover?'替'+cover.name+(cover.kind==='block'?'挡下一击。':'打断敌兵起手。'):''
+      award.textContent=extra+'本人命中'+hits+'次，'+personal+
         (credit?'随军功勋加一。':wounded?'负伤，未记随军功勋。':'未得胜，未记随军功勋。')
     }
     grant.hidden=!row.eligible
