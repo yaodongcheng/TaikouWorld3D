@@ -191,6 +191,13 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
       fieldHelp,
       [['返回',resume]],resume)
   }
+  function reseat(){
+    reset()
+    combat.reseat(actors)
+    lock=null;destination=null;partner=0;updateOffer()
+    field.equip([0,0,0,actors[0].stance])
+    return true
+  }
   function menu(index=0){
     const task=activeFront?.army&&sim.fieldStatus?.().task
     const progress=activeFront?.army?sceneLabels.identity+'　兵种·'+sceneLabels.arm+'。'+
@@ -523,7 +530,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     }
     requestAnimationFrame(loop)
   }
-  return {key,run(game,front,done,disclosure={expanded:false}){
+  return {key,reseat,run(game,front,done,disclosure={expanded:false}){
     sim=game;report=done;camp=!front;activeFront=front;sceneLabels=front?.labels||{}
     orders.replaceChildren()
     updateTask=taskStrip(orders,disclosure,'fieldTaskDetail')

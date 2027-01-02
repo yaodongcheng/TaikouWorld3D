@@ -38,6 +38,11 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
         // own files enter alongside the close escort, not behind the camera.
         const command=commander?commander===pid:c.leader===pid&&c.number===1
         if(command)({x,z}=post)
+        // An enlisted fighter enters in their own file, even in close detail.
+        if(!team&&detail&&c.members.includes(front.actors[0].id)&&c.leader!==front.actors[0].id){
+          const actor=front.actors.find(a=>a.id===pid)
+          actor.x=x;actor.y=-z
+        }
         const guard=commander&&c.leader===commander&&role===1&&!command&&!detail&&guards<2
           ?(++guards===1?-1:1):0
         if(guard){x=post.x+guard*1.8;z=post.z+(north?3:-3)}
@@ -66,7 +71,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
     for(const a of ranks)if(!a.detail)Object.assign(a,site.place(a.x,a.z))
   }
   const byId=new Map(ranks.map(a=>[a.pid,a]))
-  const focus=byId.get(front.actors[0].id)
+  let focus=byId.get(front.actors[0].id)
   const chief=ranks.find(a=>a.command&&a.team!==focus.team)
   const squad=columns[0].rows.find(c=>c.members.includes(focus.pid))
   front.bounds={minX:-25,maxX:25,minY:-27,maxY:27}
@@ -192,7 +197,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
       if(!incoming)continue
       const a=incoming,p=people[a.pid],b=fighter(a.pid,actor.side,a.x,-a.z,p.max)
       b.dir=Math.PI-a.yaw;b.hp=a.hp;b.equipment=fieldEquipment(p)
-      if(challenge){a.active=true;b.leader=true;b.pressLeader=true}
+      if(challenge){a.active=true;b.leader=true;b.pressLeader=focus.captain||focus.command}
       for(const key of ['stamina','medicine','stance'])b[key]=a.body?.[key]??p[key]
       // Timers use combat ticks, never render time or a fresh local clock.
       b.wait=Math.max(0,(a.readyAt??0)-front.combatTick)/60
@@ -305,14 +310,20 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
     const camp=columns[chief?.team]?.post
     if(!camp||!chief.hp||army.sides[chief.team].breakoutAt==null||
         chief.z>camp.rear||Math.abs(chief.x-camp.x)>camp.width/2)return
-    const witness=ranks.find(a=>a.active&&a.hp&&a.team===focus.team&&range(a,chief)<=16&&
-      (!site||site.clear(a,chief)))
-    return {leader:chief.pid,witness:witness?.pid}
+    const witnesses=ranks.filter(a=>a.active&&a.hp&&a.team===focus.team&&range(a,chief)<=16&&
+      (!site||site.clear(a,chief))).map(a=>a.pid)
+    return {leader:chief.pid,witness:witnesses[0],witnesses}
   }
   function issue(kind,point,number){
     if(front.outcome||front.actors[0].id!==focus.pid||!ai.issue(kind,point,number))return false
     syncOrders()
     return true
   }
-  return {step,copyNear,escape,issue,roster:ai.roster,preview:ai.preview,company:()=>front.outcome||front.actors[0].id!==focus.pid?null:ai.company()}
+  function refocus(){
+    const next=byId.get(front.actors[0].id)
+    ai.refocus(next)
+    focus=next
+    syncOrders()
+  }
+  return {step,copyNear,escape,issue,refocus,roster:ai.roster,preview:ai.preview,company:()=>front.outcome||front.actors[0].id!==focus.pid?null:ai.company()}
 }

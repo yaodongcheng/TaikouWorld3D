@@ -462,6 +462,16 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   back();use('回家');go(-5.7,2.8);use('交谈');through()
   go(-7.3,2.8);use('披甲');restore()
   assert.equal(game.player.equipment.clothes.torso,'a01_1936')
+  {
+    const gate=experience(survey,game.save())
+    assert.ok(gate.switchTo('mori_shinsuke'))
+    assert.equal(gate.context?.action,'随军出阵')
+    gate.act('ok',gate.context.id)
+    assert.equal(gate.area.phase,'travel',gate.area.council.dispatch.error)
+    assert.equal(gate.itinerary().column.unit,'oda')
+    assert.equal(gate.area.trip.actor,'mori_shinsuke')
+    assert.equal(gate.player.facts.includes('平安归来再谈婚事'),false)
+  }
   go(-.44,2.8);go(-.44,10.2);use('随军出阵')
   assert.equal(game.area.phase,'travel',game.area.council.dispatch.error)
   const started=game.now
@@ -483,6 +493,31 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   assert.equal(game.player.careerSite,'atsuta')
   assert.equal(game.place,'热田')
   assert.equal(game.briefing.stage,'halt')
+  {
+    const march=experience(survey,game.save()),order=march.area.trip.order
+    const row=world.companies.oda.find(c=>c.members.includes('shibata'))
+    assert.ok(row.members.includes('mori_shinsuke'))
+    const foot=row.members.find(id=>id!==row.leader&&!march.area.people[id])
+    assert.ok(foot)
+    for(const id of ['shibata','mori_shinsuke',foot,'hideyoshi']){
+      assert.equal(march.switchTo(id),true,id)
+      assert.equal(march.area.trip.order,order)
+      const loaded=experience(survey,march.save())
+      assert.equal(loaded.player.id,id)
+      if(id===foot){
+        assert.equal(loaded.player.name,'三备足轻')
+        const local=fieldControl({reset(){},contacts(){}})
+        local.bind(loaded.player)
+        assert.equal(local.state().arrows,0)
+        local.bind({...loaded.player,arrows:3})
+        assert.equal(local.state().arrows,3)
+      }
+      assert.equal(loaded.now,game.now)
+      assert.equal(loaded.place,'热田')
+      if(id!=='hideyoshi')assert.doesNotMatch(loaded.briefing.words,/宁宁|丸根/)
+    }
+    assert.equal(march.switchTo('yoshimoto'),false)
+  }
   assert.equal(game.engage(),null)
   const at=game.now
   game.advanceColumn(1)
@@ -511,6 +546,67 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
     assert.ok(game.briefing,game.place)
   }
   assert.equal(game.briefing.stage,'contact')
+  {
+    const crew=experience(survey,game.save())
+    assert.ok(crew.switchTo('shibata'))
+    crew.readDispatch()
+    const session=crew.engage(),front=session.front
+    assert.equal(front.actors[0].id,'shibata')
+    assert.match(session.game.fieldStatus().identity,/柴田胜家/)
+    assert.equal(session.game.companyStatus(),null)
+    assert.doesNotMatch(session.game.fieldStatus().task.title,/队旗/)
+    const mate=front.actors.find(a=>a.id==='mori_shinsuke')
+    assert.ok(mate)
+    assert.ok(!front.actors[3].pressLeader)
+    const previous=front.actors[0]
+    for(let tick=0;tick<5;tick++)session.game.fight({x:0,y:1,sprint:true},fixtureContact)
+    assert.ok(previous.sprinting)
+    const loc=[mate.x,mate.y,mate.hp]
+    const time=crew.now
+    assert.equal(crew.switchTo('nobunaga'),false)
+    assert.ok(crew.switchTo(mate.id))
+    assert.deepEqual([mate.x,mate.y,mate.hp],loc)
+    assert.equal(crew.now,time)
+    assert.equal(front.actors[0],mate)
+    assert.ok(front.actors.find(a=>a.id==='shibata').formation)
+    assert.equal(mate.formation,undefined)
+    assert.equal(previous.sprinting,false)
+    const spent=previous.stamina
+    for(let tick=0;tick<16;tick++)session.game.fight({x:0,y:0},fixtureContact)
+    assert.ok(previous.stamina>spent)
+    assert.match(session.game.fieldStatus().identity,/毛利新介/)
+    const reload=experience(survey,crew.save()),battle=reload.engage()
+    assert.deepEqual(battle.front.drivers,['shibata','mori_shinsuke'])
+    assert.ok(reload.switchTo('shibata'))
+    battle.game.fight({x:0,y:0},fixtureContact)
+    assert.ok(battle.game.fight({leave:true},fixtureContact).result)
+    const sk=JSON.parse(reload.save().world).skirmishes[battle.skirmish.id]
+    assert.deepEqual(sk.participated.sort(),['mori_shinsuke','shibata'])
+    assert.deepEqual(Object.keys(sk.personal).sort(),sk.participated)
+    assert.deepEqual(sk.personal.mori_shinsuke.downed,[])
+    if(survey.hash!=='council-test'){
+      for(let i=0;i<300&&reload.area.phase==='travel';i++){
+        if(!reload.briefing)reload.advanceColumn(1)
+        else{
+          assert.doesNotMatch(reload.briefing.words,/木下大人|宁宁|殿下/)
+          if(reload.briefing.roll){
+            const own=reload.briefing.roll.rows.find(r=>r.own)
+            assert.equal(own.member.hits,sk.personal.shibata.hits)
+            assert.notEqual(own.leader,'shibata')
+          }
+          assert.ok(reload.readDispatch(),reload.area.council.dispatch.error)
+        }
+      }
+      assert.equal(reload.area.phase,'free',reload.area.council.dispatch.stage)
+      const home=experience(survey,reload.save())
+      assert.equal(home.player.id,'shibata')
+      assert.equal(home.player.careerSite,'kiy')
+      const former=JSON.parse(home.save().world).people.hideyoshi
+      assert.equal(home.switchTo('hideyoshi'),former.alive&&!former.wounded)
+      assert.equal(home.area.people.hideyoshi.facts.includes('平安归来再谈婚事'),true)
+      assert.equal(home.area.people.shibata.facts.includes('平安归来再谈婚事'),false)
+    }
+  }
   // An attacking commander uses the same five companies, not the
   // ambushed commander's deployment, alarm and four scattered files.
   {

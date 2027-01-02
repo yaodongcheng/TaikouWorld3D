@@ -46,6 +46,16 @@ export function fieldCombat(clips,parents,line=()=>true,makePresentation){
     slots=actors.map(slot)
     sample(actors,camp,true)
   }
+  // Move each existing rig and its swept-blade history with the person.
+  // Resetting combat here would also rewind attacks by the other side.
+  function reseat(actors){
+    const byId=new Map(slots.map(s=>[s.body.id,s]))
+    const next=actors.map(a=>byId.get(a.id))
+    if(next.length!==slots.length||next.includes(undefined)||new Set(next).size!==slots.length)
+      throw Error('换人名册冲突')
+    slots=next
+    slots.forEach((s,i)=>{s.body.slot=i})
+  }
   function sample(actors,camp=false,initial=false,only=-1){
     for(const [i,a] of actors.entries()){
       if(only>=0&&only!==i)continue
@@ -158,5 +168,5 @@ export function fieldCombat(clips,parents,line=()=>true,makePresentation){
   function visible(a,b){
     return line({x:a.x,z:-a.y},{x:b.x,z:-b.y})
   }
-  return {reset,replace,sample,contacts,read,visible,feedback,hold}
+  return {reset,reseat,replace,sample,contacts,read,visible,feedback,hold}
 }

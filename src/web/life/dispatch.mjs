@@ -251,7 +251,18 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
     stageVisitors(h)
     return false
   }
+  function assembling(){
+    const a=me()
+    return a!==hero&&a!==person('lord')&&['equip','muster'].includes(d.stage)&&
+      a.onStage&&!a.outside&&a.equipment.melee==='katana'&&
+      sc.people[a.id].unit===sc.people[person('lord').id].unit&&a.facts.includes('奉命随军出阵')
+  }
   function task(){
+    if(s.phase==='free'&&assembling()){
+      const target=spots.gate
+      return {kind:'出阵',title:'到城门集结',detail:d.error||'随本队出阵。',target,
+        subject:'织田本队',action:'随军出阵',ready:dist(me(),target)<2.6}
+    }
     if(s.phase==='free'&&d.homecoming){
       const h=d.homecoming,a=me()
       if(h.leader===a.id)return homeTask(h)
@@ -313,17 +324,17 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
       place('courier',-4.2,3.25,'在门前传达主君口信')
       next(stage==='home'?'alert':'summons')
     }else if(stage==='practice')next('study')
-    else if(stage==='equip'){
+    else if(stage==='equip'&&!assembling()){
       const gear=hero.equipment
       d.previousClothes=gear.clothes??{}
       gear.clothes={...gear.clothes,head:'J2-a01_0574',torso:'a01_1936',arms:'a01_1936',legs:'a01_1936',feet:'a01_1936',back:null}
       next('muster')
-    }else if(stage==='muster'){
+    }else if(stage==='muster'||assembling()){
       const result=g.depart(person('lord').id,'atsuta')
       if(!result.ok){d.error=result.error;return true}
       d.order=result.order.id
       d.stage='march'
-      s.trip={actor:hero.id,from:'kiy',order:d.order}
+      s.trip={actor:me().id,from:sc.units[sc.people[me().id].unit].home,order:d.order}
       note('随军出阵 · 清洲')
       phase('travel')
     }else{
@@ -428,6 +439,7 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
         const {x,y}=spots.gate
         for(const [role,u,v] of [['lord',0,1.65],['friend',1.18,1],['guard',-1.15,.8],['elder',1.56,2.35]]){
           place(role,x+u,y+v,'在清洲城门列队出阵')
+          person(role).careerSite=sc.units[sc.people[person(role).id].unit].home
           know(person(role),'奉命随军出阵')
         }
         return next('equip')
@@ -648,7 +660,19 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
       return {speaker,words,index,total:lines.length,stage:d.stage,
         gift:index===1?gift?.item:null,choices:index===lines.length-1?[{label:'返回'+home}]:null}
     }
-    if(d.stage==='halt'){
+    // The column hears public orders. A private thought or a report to
+    // the issuing commander is not the experience of every ranker.
+    const member=!s.trip.post&&me()!==hero
+    if(member&&['halt','news','zen','naka','contact'].includes(d.stage)){
+      const orders={
+        halt:'全军止步！在热田等后队赶上来。',
+        news:'往善照寺砦去，跟紧本队！',
+        zen:'从中岛绕过去，跟上！',
+        naka:'过了中岛砦，直取敌军本阵！不许为争首级掉队！',
+        contact:(point.company||'本队')+'跟上，别让敌兵冲散了队伍！'
+      }
+      lines=[[d.stage==='contact'?'同伴':point.commanderName,orders[d.stage]]]
+    }else if(d.stage==='halt'){
       lines=[[chief,'全军止步！在热田祈胜，等后队赶上来。'],
         [hero.name,'一路跑得喘不过气来……主公倒连气儿也没乱。']]
     }else if(d.stage==='news'){
@@ -672,7 +696,9 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
         '报！敌军正收拢阵脚，转入守势。前头还在厮杀！']]
     }else if(d.stage==='reportBattle'){
       const r=d.after
-      lines=s.trip.post?.defending===false?[['传令兵',r.won?'殿下，敌军已退！各备正在清点人马。':
+      lines=member?[['传令兵',r.won?'敌军退了，随本队收拢人马，带上伤员！':
+        r.draw?'两军都撤了，先收拢人马。':'随本队撤离，护送伤兵！']]:
+        s.trip.post?.defending===false?[['传令兵',r.won?'殿下，敌军已退！各备正在清点人马。':
         r.draw?'殿下，两军都已撤离。':'殿下，前队败了！请随近侍退回清洲！']]:
         s.trip.post?[['传令兵',r.won?'主公，敌军退了！各备正收拢人马。':
         r.draw?'两军都撤了，先收拢散兵！':'主公，各备已退！请随近卫撤离！']]:[['传令兵',r.won?'木下大人，敌军退了！信长殿下有令，收拢各备，带上伤员回清洲！':
@@ -688,7 +714,7 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
         captain=changed&&file.name==='同备的足轻'?'又换了人带队，':'现由'+file.name+'带队，'
       }
       const strength=s.trip.post?.defending===false?'五备合计尚有'+r.fit+'人能战。':file?reason+file.label+captain+'还有'+file.fit+'人能战。':'全军尚有'+r.fit+'人能战。'
-      lines.push(['足轻',(s.trip.post?.defending===false?'殿下，':s.trip.post?'主公，':'木下大人，')+strength+
+      lines.push(['足轻',(s.trip.post?.defending===false?'殿下，':s.trip.post?'主公，':member?'':'木下大人，')+strength+
         (r.wounded?(s.trip.post?'近卫已替您裹好伤了。':'您的伤已裹好了，回程可别再逞强。'):r.credit&&!s.trip.post?'您随军得胜，记武士功勋一点。':'')])
     }else return null
     const [speaker,words]=lines[d.read??0]
@@ -733,8 +759,9 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
     }
   }
   function disband(){
-    const post=s.trip.post,body=g.disbandAtHome(d.battle,hero.id)
-    if(!body)return false
+    const post=s.trip.post,actor=s.people[s.trip.actor]
+    const body=g.disbandAtHome(d.battle,hero.id)
+    if(!body||!actor)return false
     const chief=person('lord')
     if(post||d.after.won&&g.state().people[chief.id].alive){
       Object.assign(chief,g.disbandAtHome(d.battle,chief.id),spots.gate,{facts:post?.facts??chief.facts,moving:false,heading:0})
@@ -745,12 +772,20 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
     }
     s.trip=null
     Object.assign(hero,body,spots.gate,{moving:false,heading:0})
-    if(post){hero.x+=1.95;hero.y-=1.3}
+    if(post||actor!==hero){hero.x+=1.95;hero.y-=1.3}
     control?.reset()
     if(d.previousClothes)hero.equipment.clothes=d.previousClothes
-    for(const role of ['lord','friend','guard','elder']){
-      const a=person(role)
-      release(role)
+    for(const a of Object.values(s.people)){
+      if(!['lord','friend','guard','elder','ashigaru'].includes(a.role))continue
+      if(a.role==='ashigaru')a.onStage=false
+      else release(a.role)
+      const returned=g.disbandAtHome(d.battle,a.id)
+      if(returned)Object.assign(a,returned,{moving:false})
+      if(!post&&a===actor){
+        Object.assign(a,spots.gate,{heading:0})
+        a.duty.work='归城休整'
+        continue
+      }
       if(d.homecoming&&a===chief){
         a.duty.work='班师归城'
         if(!post){
@@ -768,7 +803,7 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
       return true
     }
     place('neighbor',spots.gate.x+1.1,spots.gate.y-3.2,'等候藤吉郎归来')
-    if(post)hero.onStage=true
+    if(post||actor!==hero)hero.onStage=true
     turn(hero,person('neighbor'))
     next(d.after.won?'reunion':'refuge')
     return true
@@ -820,7 +855,7 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
         const result=g.depart(point.commander,s.trip.from)
         if(!result.ok){d.error=result.error;d.read=line.index;return false}
         d.order=s.trip.order=result.order.id
-      }else hero.careerSite=null
+      }else me().careerSite=null
       d.stage='returning';d.fraction=0
       note(d.after.won?'随军班师':'随军撤离')
     }else{
@@ -866,7 +901,7 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
       if(report){
         d.after=report;d.read=0;d.stage='reportBattle';d.fraction=0
         if(s.trip.post)me().merit=g.state().people[g.control].merit
-        else if(column().moving)hero.careerSite=null
+        else if(column().moving)me().careerSite=null
         note('桶狭间 · '+(report.won?'胜利':report.draw?'双方撤离':'败退'))
       }else if(!d.frontNews){
         const news=g.frontReport(d.battle)
@@ -908,7 +943,7 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
         disband()
         return
       }
-      hero.careerSite=point.site
+      me().careerSite=point.site
       d.stage=point.contact?'contact':({atsuta:'halt',zen:'zen',naka:'naka'}[point.site]??'hold')
       note(point.contact?'本队接敌':'随军抵达'+point.siteName+' · 候命')
     }

@@ -87,9 +87,19 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   // Persist inventory by identity, including people currently under AI control.
   // Upgrade old town saves without changing any explicit empty slots.
   for(const a of Object.values(s.people)){
-    const armed=['lord','friend','guard','retainer','envoy'].includes(a.role)
+    const armed=['lord','friend','guard','retainer','envoy','elder'].includes(a.role)
     a.equipment??=fieldEquipment(a,{melee:armed?'katana':null,ranged:armed?'bow':null})
     g.bindResident(a)
+  }
+  if(s.trip?.order&&!s.trip.post){
+    const trip=s.trip,point=g.column(trip.order)
+    if(s.phase!=='travel'||trip.actor!==g.control||!s.people[trip.actor]||
+       !point||trip.order!==s.council.dispatch.order||sc.units[point.unit].home!==trip.from||
+       !sc.units[point.unit].members.includes(trip.actor))
+      throw Error('随军人物与行军令不符')
+    const actor=s.people[trip.actor]
+    if(actor.role==='ashigaru'&&actor.name==='同备的足轻')
+      actor.name=g.marchSeat(trip.order,trip.actor)?.name??actor.name
   }
   if(s.trip?.post){
     const {post,actor}=s.trip,state=g.state()
@@ -840,11 +850,41 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     const {hp,max,stamina,medicine,merit}=p
     return {hp,max,stamina,medicine,merit}
   }
+  let activeSession
+  function takeMarchSeat(target){
+    const trip=s.trip,d=s.council.dispatch
+    if(trip.post||target===g.control||trip.actor!==g.control||d.read||
+       !['march','halt','gather','news','zen','naka','contact','personal','returning'].includes(d.stage))return false
+    const seat=g.marchSeat(trip.order,target)
+    if(!seat||seat.unit!==journey.column()?.unit||seat.equipment.melee!=='katana')return false
+    const resident=s.people[target]
+    if(!resident&&sc.people[target].role!=='ashigaru')return false
+    if(d.stage==='personal'){
+      if(!activeSession?.takeCompanion?.(target))return false
+    }else if(!g.act('接管',target,true).ok)return false
+    // Only project soldiers actually taken over. Their gear and body belong
+    // to the same world person before, during and after the campaign.
+    if(!resident){
+      const {x,y}=missionSpots.gate
+      const a=s.people[target]={id:target,name:seat.name,role:'ashigaru',model:'foot',rank:'足轻',
+        x,y,heading:0,moving:false,onStage:false,outside:false,facts:[],relations:{},
+        equipment:seat.equipment,duty:{work:'随军',stations:[[x,y]],interval:24},station:0,nextStop:g.time}
+      g.bindResident(a)
+    }
+    const a=s.people[target]
+    Object.assign(a,body(g.state().people[target]),{careerSite:seat.site})
+    s.people[trip.actor].careerSite=null
+    trip.actor=target
+    d.read=0
+    note('接管随军人物')
+    return true
+  }
   function switchTo(target){
-    // Development takeover is allowed at contact or after regrouping, never
-    // while a field owns the bodies. Keep the original journey intact.
+    // Leader and detached journeys have different authority and remain
+    // separate from swapping members inside the same column.
     if(s.phase==='travel'&&s.trip?.order){
       const d=s.council.dispatch,trip=s.trip
+      if(!trip.post&&takeMarchSeat(target))return true
       // Cross-front handoff keeps the retainer's return journey intact.
       if(d.stage==='station'&&d.read)return false
       if((d.stage==='station'||d.stage==='reportBattle'&&!d.read)&&target!==trip.actor&&!trip.post?.detached){
@@ -881,7 +921,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
           d.after=g.battleReport(d.battle)
           delete d.result;delete d.frontNews
           d.stage='reportBattle'
-          Object.assign(hero,body(g.state().people[target]))
+          Object.assign(me(),body(g.state().people[target]))
         }
         d.read=0;note('接管');return true
       }
@@ -899,7 +939,9 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       d.read=0;note('接管');return true
     }
     if(s.council.dispatch.homecoming?.step==='sleep')return false
-    if(['resting','practice'].includes(s.council.dispatch.stage)||s.phase!=='free'||!['lord','friend','guard','retainer'].includes(s.people[target]?.role))return false
+    if(['resting','practice'].includes(s.council.dispatch.stage)||s.phase!=='free'||
+       !['lord','friend','guard','retainer','elder','ashigaru'].includes(s.people[target]?.role)||
+       s.people[target].outside)return false
     const result=g.act('接管',target,true)
     if(!result.ok)return false
     control?.reset()
@@ -948,10 +990,12 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     if(!s.trip?.order||d.stage!=='personal'||!journey.column().contact)return null
     const session=createPersonal(g,sc,g.control,(...args)=>fieldArmy(...args,commandRanks,site))
     if(session.error){d.error=session.error;d.stage='contact';return null}
+    activeSession=session
     const tick=session.game.fight
     session.game.fight=(input,combat)=>{
       const frame=tick(input,combat)
       if(frame.result&&d.stage==='personal'){
+        activeSession=null
         d.stage='regroup'
         d.battle=session.skirmish.id
         d.fraction=0

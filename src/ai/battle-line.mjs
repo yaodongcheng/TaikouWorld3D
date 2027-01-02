@@ -771,5 +771,9 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     const s=groups[c.group[a.id]].state
     return a.clip!=='hurt'&&!(a.fallBackUntil>now||a.evadeUntil>now)&&s.leader!==a.pid&&s.order!=='withdraw'
   }
-  return {step,canTransfer,directive,company,roster,issue,preview}
+  function refocus(next){
+    if(!ownGroup.members.includes(next)||next.captain||focus.captain)throw Error('仅可交接本备队员')
+    focus=next
+  }
+  return {step,canTransfer,directive,company,roster,issue,preview,refocus}
 }

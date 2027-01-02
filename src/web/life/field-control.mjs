@@ -64,7 +64,7 @@ export function fieldControl(combat,emit,audio){
     a.equipment??=fieldEquipment(a,{melee:'katana',ranged:'bow'})
     animate=characterMotion(emit&&((event)=>emit(a.id,event)))
     motion=animate(0,{})
-    a.arrows??=12
+    a.arrows??=a.equipment.ranged==='bow'?12:0
     body=Object.assign(fighter(a.id,1,a.x,a.y,a.hp),{dir:Math.PI-a.heading,stamina:a.stamina})
     bout={actors:[body]}
     combat.reset(bout.actors,false)

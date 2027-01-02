@@ -171,8 +171,8 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
   loading=true
   const [view,map]=await prepare
   scene=view;game=experience(map,bookmark,sunrise(map,data.dialogue),view.district,view.control)
-  if(game.area.trip?.post)developer=true
-  else{
+  if(game.area.trip?.post||game.player.role!=='retainer')developer=true
+  if(!game.area.trip?.post){
     view.control.bind(game.player)
     await scene.render(game,.04)
   }
@@ -187,10 +187,13 @@ const menu=firstVolume(book,saved,data.chapter,async bookmark=>{
       developer=true
       return true
     },
-    battleSave:()=>developer&&game.area.trip?.post?game.save():null,
+    battleSave:()=>developer?game.save():null,
     animation:scene.inspectAnimation,previewPose:scene.previewPose,soundTrack:()=>structuredClone(audible),
-    action:()=>({...scene.control.state(),blocked:scene.gear.blocked}),current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const ok=game.switchTo(id);if(ok){developer=true;keys.clear();shift.clear();press=null;anchor=null;mouse.clear()
-      if(travelFrame){checkpoint(true);closeMap()}else display()
+    action:()=>({...scene.control.state(),blocked:scene.gear.blocked}),current:game.snapshot,sound:()=>mixer?.stats,take:id=>{const previousUnit=game.itinerary()?.column?.unit,ok=game.switchTo(id);if(ok){developer=true;keys.clear();shift.clear();press=null;anchor=null;mouse.clear()
+      if(inField)theater.reseat()
+      else if(travelFrame&&previousUnit===game.itinerary()?.column?.unit){routeKey='';updateRoute()}
+      else if(travelFrame)closeMap()
+      else display()
     };return ok}
   })})
 })
@@ -208,7 +211,7 @@ async function enterBattle(){
   const assets={...data.stage,site,dressApproach,actionAudio:data.actors.audio,
     companyUI:ui=>companyCommand({...ui,portraits:data.chapter.portraits,save:()=>checkpoint(true)}),
     weather:game.itinerary().column.weather,
-    field:{...data.actors,people:{...data.actors.people,[game.area.trip.actor]:data.stage.retainer}}}
+    field:{...data.actors,people:{...data.actors.people,[Object.values(game.area.people).find(a=>a.role==='retainer').id]:data.stage.retainer}}}
   theater??=await build(host,assets)
   const fight=session.game.fight
   session.game.fight=(input,combat)=>{
@@ -234,7 +237,8 @@ function showRoll(line,focus){
   const header=make('div',sheet,'paper-head')
   make('i',header,'paper-icon')
   make('h2',header,'',won?'战报与论功':'收兵点名')
-  const identity=(balance!==null?'主将 ':'')+game.player.name
+  const seat=rows.find(row=>row.member)
+  const identity=(balance!==null?'主将 ':seat&&game.player.role!=='ashigaru'?seat.label+'队员 ':'')+game.player.name
   make('span',header,'paper-byline',identity+'　·　'+site+'　·　'+(won?'得胜':draw?'两军撤离':'败退'))
   const head=make('div',sheet,'roll-line roll-head')
   for(const word of ['统领','出阵','伤亡','归队','战功','功勋',settled?'实赏':'拟赏'])make('span',head,'',word)
@@ -295,6 +299,12 @@ function showRoll(line,focus){
         settled&&balance!==null&&row.own?'主将不自赏。各备赏额由主将裁定。':
         canPay&&row.own?'主将不自赏。可择部将拟赏。':
         row.defeated.length?'讨取之功另录。':'')
+    if(row.member){
+      const {hits,credit,wounded,defeated}=row.member
+      const personal=defeated.length?'亲讨'+defeated.join('、')+'。':'命中不单计战功。'
+      award.textContent='本人命中'+hits+'次，'+personal+
+        (credit?'随军功勋加一。':wounded?'负伤，未记随军功勋。':'未得胜，未记随军功勋。')
+    }
     grant.hidden=!row.eligible
     if(row.eligible){
       grant.replaceChildren()
@@ -362,11 +372,12 @@ function routeInput(action){
 }
 function updateRoute(){
   if(!travelFrame?.dataset.ready)return
-  if(!game.itinerary())return closeMap()
+  const route=game.itinerary()
+  if(!route)return closeMap()
   const line=game.briefing,stage=game.area.council.dispatch.stage
-  const p=game.itinerary().column
+  const {column:p,actor,name,money,rice}=route
   if(!p)return
-  travelFrame.contentWindow.postMessage({type:'life:column',column:p,date:date()},'*')
+  travelFrame.contentWindow.postMessage({type:'life:column',column:p,date:date(),actor,name,money,rice},'*')
   const key=[stage,line?.index,line?.words,p.target,p.weather,p.status].join('/')
   if(key===routeKey)return
   routeKey=key

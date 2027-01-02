@@ -1548,6 +1548,15 @@ export function chronicle(sc, map, options = {}, saved = null) {
         front.actors[0].id!==w.control || new Set(front.actors.map(a=>a.id)).size!==6 ||
         front.actors.some(a=>!front.roster.includes(a.id) || !w.people[a.id]))
       throw Error('亲战存档身份不一致')
+    if(w.mode==='career'&&front.drivers?.length>1){
+      const row=w.companies?.[personUnit(sc,w,w.control)]?.find(c=>c.members.includes(w.control))
+      if(!row||!Array.isArray(front.drivers)||!front.drivers.includes(w.control)||
+         new Set(front.drivers).size!==front.drivers.length||front.drivers.some(id=>
+           !row.members.includes(id)||id===row.leader||!front.army?.ranks.some(a=>a.pid===id)||
+           Object.entries(front.byDriver?.[id]??{}).some(([key,n])=>
+             !['hits','parries','deflects'].includes(key)||!Number.isSafeInteger(n)||n<0)))
+        throw Error('同备交接记录损坏')
+    }
     for(const actor of front.actors){
       actor.equipment??=fieldEquipment(w.people[actor.id])
       bodyState(actor)
@@ -1794,10 +1803,25 @@ export function chronicle(sc, map, options = {}, saved = null) {
         !w.people[w.control].alive||Object.keys(w.pause).length)return {error:'未在本队集结'}
     const result=directMove(sc,map,w,true,issuer,{unit,to})
     if(result.ok){
-      w.people[w.control].careerSite=null
+      // Town coordinates must not pin a former player or the commander
+      // at the last halt. Couriers locate marching people via their unit.
+      for(const id of unitMembers(sc,w,unit))w.people[id].careerSite=null
       mobilizeCareer()
     }
     return result
+  }
+  // Membership comes from the sealed campaign roll. No recruitment or
+  // equipment changes are allowed when the player changes seats.
+  function marchSeat(orderId,pid){
+    if(w.mode!=='career'||!pid)return null
+    const unit=personUnit(sc,w,pid),u=w.units[unit]
+    const order=w.orders.find(o=>o.id===orderId&&o.unit===unit)
+    const row=w.companies?.[unit]?.find(c=>c.members.includes(pid))
+    if(!order||!row||!u||!unitMembers(sc,w,unit).includes(pid)||
+       leaderOf(sc,w,unit)===pid||w.people[pid].hp<=0)return null
+    const {hp,max,stamina,medicine,equipment}=w.people[pid]
+    return {unit,site:u.at,number:row.number,arm:row.arm,captain:row.leader===pid,
+      name:memberName(pid,row),hp,max,stamina,medicine,equipment:fieldEquipment(w.people[pid])}
   }
   function column(orderId){
     const unit=personUnit(sc,w,w.control),u=w.units[unit]
@@ -1819,6 +1843,10 @@ export function chronicle(sc, map, options = {}, saved = null) {
       moving:!!u.path,round:w.skirmishes[u.skirmish]?.round,
       weather:weatherAt(sc,w.now)?.kind,count:unitMembers(sc,w,unit).length,
       arrived:!u.path&&(order.state==='completed'||!!u.skirmish)}
+  }
+  function memberName(pid,row){
+    const name=flagBearer(pid)
+    return name==='同备的足轻'&&row?companyName(row.number)+'足轻':name
   }
   function flagBearer(pid){
     const person=sc.people[pid]
@@ -1905,6 +1933,9 @@ export function chronicle(sc, map, options = {}, saved = null) {
       r.eligible=canPay&&r.leader!==viewer&&p.alive&&!!r.merit&&p.merit>p.rewarded
       if(paid&&(inCommand||r.leader===viewer))r.paid=paid[r.leader]??0
     }
+    const seat=rows.find(r=>r.own&&r.leader!==viewer)
+    if(seat)seat.member={hits:sk.personal?.[viewer]?.hits??0,credit:!!report.credit,
+      wounded:report.wounded,defeated:report.defeated}
     return {site:sc.sites[sk.site]?.name,won:report.won,draw:report.draw,rows,
       canPay,balance:inCommand?fund.balance:null,settled:!!paid}
   }
@@ -2263,9 +2294,14 @@ export function chronicle(sc, map, options = {}, saved = null) {
     return true
   }
 
-  function switchField(target) {
+  function switchField(target,crew=false) {
     const front=w.field?.front
-    if (!fieldLock || !front || w.mode!=='free' || w.pause.decision ||
+    if(w.mode!=='free'){
+      const row=w.companies?.[personUnit(sc,w,w.control)]?.find(c=>c.members.includes(w.control))
+      if(!crew||w.mode!=='career'||!row?.members.includes(target)||
+         row.leader===target||row.leader===w.control)return false
+    }
+    if (!fieldLock || !front || w.pause.decision ||
         !front.actors.slice(1,3).some(a=>a.id===target && a.hp>0) ||
         w.skirmishes[fieldLock].personal?.[target] || w.skirmishes[fieldLock].participated?.includes(target)) return false
     const before=w.control
@@ -2387,7 +2423,25 @@ export function chronicle(sc, map, options = {}, saved = null) {
         result={...result,relief:{label:companyName(file.number),leader:file.leader,name:flagBearer(file.leader)}}
     }
     sk.personal ||= {}
-    sk.personal[w.control] = clone(result)
+    const front=w.field.front
+    const row=w.companies?.[personUnit(sc,w,w.control)]?.find(c=>c.members.includes(w.control))
+    if(w.mode==='career'&&row&&row.leader!==w.control){
+      // Resolve the fight once. Returning participants retain only their own
+      // counters, blows and sightings, even if a different person stood down.
+      for(const id of drivers){
+        const downed=fallenIds.filter(pid=>actors.find(a=>a.id===pid)?.downedBy===id)
+        const fallen=fallenIds.filter(pid=>downed.includes(pid)||knowsLoss(sk.id,id,pid))
+        const record=id===w.control?clone(result):{
+          start:result.start,at:result.at,title:result.title,outcome:woundedIds.includes(id)?'负伤':'归队',
+          hits:0,parries:0,deflects:0,...front.byDriver?.[id]}
+        record.downed=downed
+        record.fallen=fallen
+        if(result.escaped?.witnesses?.includes(id))record.escaped={leader:result.escaped.leader,witness:id}
+        else delete record.escaped
+        sk.personal[id]=record
+      }
+      result=sk.personal[w.control]
+    }else sk.personal[w.control] = clone(result)
     sk.participated = [...new Set([...(sk.participated||[]),...drivers])]
     unlockField(skirmishId)
     return clone(result)
@@ -2446,7 +2500,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       if (on) w.pause[reason] = true
       else delete w.pause[reason]
       return true
-    }, view, save, bindResident, bindCouncil, depart, column, musterReport, inquiryFor, detachmentReports, holdDetachment, frontReport, battleReport, companyRoll, payCompanies, disbandAtHome, shareHomecoming, acceptHeirloom:id=>takeHeirloom(id,w.control), petitionView, courtScene, receiveEnvoy, announceEnvoy, grantPetition, hearSettlement, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
+    }, view, save, bindResident, bindCouncil, depart, column, marchSeat, memberName, musterReport, inquiryFor, detachmentReports, holdDetachment, frontReport, battleReport, companyRoll, payCompanies, disbandAtHome, shareHomecoming, acceptHeirloom:id=>takeHeirloom(id,w.control), petitionView, courtScene, receiveEnvoy, announceEnvoy, grantPetition, hearSettlement, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
     get paused() { return Object.keys(w.pause).length > 0 }, state() { return clone(w) },
     lockField, unlockField, syncField, switchField, commitPersonal, fieldAdvance}
 }

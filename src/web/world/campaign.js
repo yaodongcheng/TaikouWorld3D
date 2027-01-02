@@ -334,16 +334,19 @@ function connectCareerMap(desk,travel,inspect){
     travel.resume(start)
     travel.equipHorse(route.mounted)
     const account=$('account')
-    account.title=route.name+' · 私财 '+route.money+' 贯 · 兵粮 '+route.rice+' 石'
-    for(const value of account.querySelectorAll('[data-stat]')){
-      const key=value.dataset.stat
-      if(key==='mount')continue
-      const n={coins:route.money,provisions:route.rice,company:route.column?.count??1}[key]
-      if(n==null)value.style.visibility='hidden'
-      else value.querySelector('b').textContent=n
+    function accountForActor(){
+      account.title=route.name+' · 私财 '+route.money+' 贯 · 兵粮 '+route.rice+' 石'
+      for(const value of account.querySelectorAll('[data-stat]')){
+        const key=value.dataset.stat
+        if(key==='mount')continue
+        const n={coins:route.money,provisions:route.rice,company:route.column?.count??1}[key]
+        if(n==null)value.style.visibility='hidden'
+        else value.querySelector('b').textContent=n
+      }
+      $('travelInfo').querySelector('small').textContent=account.title
     }
+    accountForActor()
     $('datePlate').lastElementChild.textContent=route.date
-    $('travelInfo').querySelector('small').textContent=account.title
     $('travelKeys').textContent='点击地面前往 · WASD 移镜 · F 跟随 · 空格暂停'
     $('walk').disabled=$('ride').disabled=true
     const entry=$('enter')
@@ -355,7 +358,11 @@ function connectCareerMap(desk,travel,inspect){
       const fit=account.querySelector('[data-stat="company"] b')
       window.addEventListener('message',e=>{
         if(e.source!==parent||e.data?.type!=='life:column')return
-        const {column,date}=e.data
+        const {column,date,actor,name,money,rice}=e.data
+        if(actor&&(actor!==route.actor||money!==route.money||rice!==route.rice)){
+          Object.assign(route,{actor,name,money,rice})
+          accountForActor()
+        }
         if(fit&&fit.textContent!==String(column.count))fit.textContent=column.count
         if(date&&date!==route.date){
           route.date=date

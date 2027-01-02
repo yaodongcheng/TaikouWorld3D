@@ -32,6 +32,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
   const post=columns?.find(c=>c.unit===camp?.unit)
   if(post)post.post=camp
   const squad=columns?.[0].rows.find(c=>c.members.includes(controlId))
+  const member=state.mode==='career'&&squad&&squad.leader!==controlId&&!commanding
   const eligible=id=>state.people[id]?.alive&&!state.people[id].wounded&&!state.riders[id]&&!sk.physical?.includes(id)
   let front
   if (saved?.actors?.length === 6) {
@@ -46,7 +47,9 @@ export function createPersonal(g, sc, controlId, deployArmy) {
         .flatMap(c=>c.members.filter(id=>id!==c.leader&&eligible(id)&&sc.people[id].role==='ashigaru'))
       return u.members.filter(id=>state.mode!=='career'||sc.people[id].role==='ashigaru')
     }
-    const allyPool = rankers(own).filter(id => id !== controlId && state.people[id]?.alive && !state.people[id].wounded && !state.riders[id]).slice(0, 2)
+    const mates=member?squad.members.filter(id=>id!==squad.leader&&eligible(id)&&
+      fieldEquipment(state.people[id]).melee==='katana'):[]
+    const allyPool = [...new Set([...mates,...rankers(own)])].filter(id => id !== controlId && state.people[id]?.alive && !state.people[id].wounded && !state.riders[id]).slice(0, 2)
     const enemyUnits = sk.units.filter(id => sc.units[id].side !== own.side)
     const enemies = enemyUnits
       .flatMap(id => rankers(sc.units[id]).filter(pid => state.people[pid]?.alive && !state.people[pid].wounded && !state.riders[pid])).slice(0, 3)
@@ -61,7 +64,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
       return a
     })
     actors[0].hero = controlId === 'nobunaga'
-    actors[3].pressLeader = true
+    actors[3].pressLeader = !member
     actors[3].leader = enemyUnits.length > 0 && enemies[0] === sc.units[enemyUnits[0]].leader
     const honnojiLabels = {
       honnoji: {title:'本能寺', blurb:'明智军已入寺。守住回廊，护住主公，再寻出路。', objective:'本能寺　守住回廊'},
@@ -94,10 +97,14 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     labels.company=true
     labels.rescue='同伴将你救下，本队仍在交战。'
   }
+  const identity=(id,post,separator='　')=>{
+    const name=member?g.memberName(id,squad):sc.people[id].name
+    return post&&!name.startsWith(post)?name+separator+post:name
+  }
   let army
   if(columns&&squad){
     const name=companyName(squad.number)
-    labels.identity=sc.people[controlId].name+'　'+(commanding?'军团长':name+(squad.leader===controlId?'队长':''))
+    labels.identity=identity(controlId,commanding?'军团长':name+(squad.leader===controlId?'队长':''))
     labels.objective=commanding?(defending?'守住本阵':'突入敌军本阵'):name+'　击退前锋'
     const ranks=columns.flatMap(c=>c.rows.flatMap(r=>r.members)).filter(eligible)
     if(!front.army)front.limit=Math.max(1,Math.min(115,sk.next-front.start))
@@ -114,11 +121,28 @@ export function createPersonal(g, sc, controlId, deployArmy) {
   const available = i => idle(front.actors[i]) && !sk.participated?.includes(front.actors[i].id) && !sk.personal?.[front.actors[i].id]
   front.canSwitch = () => state.mode==='free' && !front.stop && !front.deferred &&
     idle(front.actors[0]) && [1,2].some(available)
-  front.switchActor = () => {
-    if (!front.canSwitch()) return false
-    const i = [1,2].find(available)
+  front.switchActor = () => front.canSwitch() && transfer([1,2].find(available))
+  function takeCompanion(target){
+    if(!member||!army||front.outcome||front.stop||front.deferred||!idle(front.actors[0])||
+       !squad.members.includes(target)||target===squad.leader)return false
+    const i=[1,2].find(j=>front.actors[j].id===target&&available(j))
+    if(!i)return false
+    const [a,b]=[front.actors[0],front.actors[i]]
+    if(Math.hypot(a.x-b.x,a.y-b.y)>10)return false
+    return transfer(i,true)
+  }
+  function transfer(i,crew=false){
     const next = front.actors[i]
-    if (!g.switchField(next.id)) return false
+    if (!g.switchField(next.id,crew)) return false
+    if(crew){
+      front.actors[0].sprinting=false
+      const totals=front.byDriver??={}
+      const previous=totals[controlId]={}
+      for(const key of ['hits','parries','deflects']){
+        previous[key]=front[key]||0
+        front[key]=totals[next.id]?.[key]||0
+      }
+    }
     controlId=next.id
     if (!front.drivers.includes(controlId)) front.drivers.push(controlId)
     labels.speaker = controlId==='nobunaga'?'近侍':'同伴'
@@ -126,6 +150,11 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     if(front.army)delete front.army.heard
     front.actors[i] = front.actors[0]
     front.actors[0] = next
+    if(crew){
+      delete next.formation
+      labels.identity=identity(controlId,companyName(squad.number))
+      army.refocus()
+    }
     front.roster = front.actors.map(a=>a.id)
     front.actors[0].hero = front.actors[0].id === 'nobunaga'
     sync()
@@ -183,16 +212,15 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     fieldStatus() {
       // Only the controlled unit's command and the player's own company
       // belong on this slip. Individual soldiers' AI phases are not orders.
-      const actor=sc.people[controlId]
       const unit=state.people[controlId].unit
       const led=state.units[unit]?.acting||sc.units[unit]?.leader
       const commander=sc.people[led]
       const row=state.companies?.[unit]?.find(c=>c.members.includes(controlId))
       const captain=row?.leader===controlId
       const post=led===controlId?'军团长':row?companyName(row.number)+(captain?'队长':''):(led===controlId?'军团长':'')
-      const identity=actor.name+(post?'　·　'+post:'')
+      const titleName=identity(controlId,post,'　·　')
       const offset=state.mode==='career'?8:0
-      if(!front.army||!row)return {identity,offset}
+      if(!front.army||!row)return {identity:titleName,offset}
       const side=front.army.sides?.find(s=>s.unit===unit)
       const command=side?.order
       const enemyLeader=front.actors.find(a=>a.side<0&&a.leader)
@@ -204,18 +232,23 @@ export function createPersonal(g, sc, controlId, deployArmy) {
         commanding&&retreatHeard?'截击退敌或收队':
         commanding?(Math.hypot(front.actors[0].x-camp.x,front.actors[0].y+camp.z)<10?
           '寻敌将，截断退路':'突入敌军本阵'):command==='hold'?'坚守阵位':sk.site==='pass'&&front.actors[0].y>5?'穿过阵门，突入本阵':'击退前锋'
+      const file=side?.companies.find(c=>c.number===row.number)
+      const assignment=command==='withdraw'?'撤回后阵':({
+        cover:'掩护前锋',regroup:'收拢阵形',withdraw:'撤回后阵',rescue:'回援本阵',
+        hold:'坚守阵位',charge:'随队冲锋',flank:'随队包抄',advance:'随队推进'
+      })[file?.order]??'随队接敌'
       const task=led===controlId?{kind:'目标',title,detail:defending?'沿帐后通道撤出即令全军撤退。':
         enemyLeader&&!enemyLeader.hp?'敌将已倒下，收拢人马，等候查报。':retreatHeard?
         '听见敌军撤令。可追至后帐，或收队归阵。':'亲领'+companyName(row.number)+'，各备可分头进攻。'}:
-        !captain?{kind:'随队',title:'跟随'+companyName(row.number)+'队旗',detail:sc.people[row.leader]?.name||post}:
+        !captain?{kind:'随队',title:companyName(row.number)+' · '+assignment,
+          detail:assignment==='掩护前锋'?'守住弓队，拦下逼近的敌兵。':labels.arm+'　'+post}:
         {kind:'军令',title,detail:commander?'军团长　'+commander.name:post}
       if(enemyLeader&&!enemyLeader.hp&&task.title===title)task.regroup=true
-      const file=side?.companies.find(c=>c.number===row.number)
       if(command!=='withdraw'&&file?.leader===controlId&&file.manual?.by===controlId){
         const action={move:'移动',follow:'跟随',charge:'冲锋',hold:'坚守',withdraw:'撤兵'}[file.manual.kind]
         task.detail+='\n'+companyName(file.number)+'已接令·'+action
       }
-      const status={identity,offset,task}
+      const status={identity:titleName,offset,task}
       const heard=front.army.heard
       if(heard){
         const calls=[heard.index,...(heard.others??[])].map(battleCall).filter(Boolean)
@@ -250,7 +283,8 @@ export function createPersonal(g, sc, controlId, deployArmy) {
           sk.units.some(id=>sc.units[id].leader===a.id))
         const fallenIds=fallen.map(a=>a.id)
         const downed=fallen.filter(a=>a.downedBy===controlId).map(a=>a.id)
-        const report=army?fallenIds.map(id=>{
+        const observed=id=>!member||downed.includes(id)||front.army.loss?.witnesses.includes(controlId)
+        const report=army?fallenIds.filter(observed).map(id=>{
           const name=knownEnemy(id)?sc.people[id].name:'敌将'
           return downed.includes(id)?'你击倒了'+name+'。':name+'已倒下。'
         }).join(''):''
@@ -282,5 +316,5 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     delete front.switchActor
     delete front.canSwitch
   }
-  return {game, front, skirmish:sk}
+  return {game, front, skirmish:sk, takeCompanion}
 }
