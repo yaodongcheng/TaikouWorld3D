@@ -162,7 +162,7 @@
       "处理":"world、scenario、corps 管身份名册、时间、任命与世界存档。场景只请求接管、暂停和提交结果。固定世界 ID、人物 ID、行动版本及重放检查点，禁止各页重建人物。",
       "验收":"切人、对话暂停、改令、在途重读和中断返回。同一事实只提交一次，未获报者不能提前知情。",
       "补充":{
-        "docs/design": "BATTLE-EVIDENCE.md CORE-IMPLEMENTATION-PLAN.md EVENTS-01.md HISTORY-PLAN.md OWARI-HANDOFF.md OWARI-OPENING.md PLAYABLE-EVENTS.md PLAYER-EXPERIENCE.md SIMULATION.md TAIKOU-WORLD-v1.md TAIKOU-WORLD.md TWO-BATTLES.md",
+        "docs/design": "BATTLE-EVIDENCE.md CORE-IMPLEMENTATION-PLAN.md EVENTS-01.md HISTORY-PLAN.md OKEHAZAMA-PARTICIPANTS.md OWARI-HANDOFF.md OWARI-OPENING.md PLAYABLE-EVENTS.md PLAYER-EXPERIENCE.md SIMULATION.md TAIKOU-WORLD-v1.md TAIKOU-WORLD.md TWO-BATTLES.md",
         "docs/design/atlas": "README.md EVENTS-01-UI.md INVENTORY.md UI-FRAMEWORK.md UI-01.md UI-02.md UI-03.md UI-04.md UI-05.md UI-06.md UI-07.md",
         "tools": "owari-review.mjs",
         "src/web/sim": "desk.css geography.mjs",
