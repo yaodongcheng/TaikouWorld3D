@@ -76,6 +76,8 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
     for(const b of front.actors){
       const a=byId.get(b.id)
       if(a===chief&&b.hp<a.hp&&b.hp&&b.hit)chief.struckAt=army.tick
+      // Keep the finisher on the stable rank even after the camera slot rotates.
+      if(!b.hp&&b.downedBy)a.downedBy=b.downedBy
       a.hp=b.hp;a.x=b.x;a.z=-b.y;a.yaw=Math.PI-b.dir
     }
     // Freeze the witnesses at the actual blow, not at the later muster.
@@ -125,7 +127,7 @@ export function fieldArmy(front,columns,people,formation,commandRanks,site){
         }
       }
     }
-    if(!b.hp){delete b.intent;b.clip=fall;b.frame=0;b.mark=null;delete b.aim}
+    if(!b.hp){b.downedBy=a.pid;delete b.intent;b.clip=fall;b.frame=0;b.mark=null;delete b.aim}
   }
   // Freeze occupied ground before anyone moves. A bow clears the middle
   // of its arc. A gun requires a clear lane throughout. Test again on release.

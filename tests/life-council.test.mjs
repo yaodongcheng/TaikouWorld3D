@@ -579,6 +579,10 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
     const balance=chief.briefing.roll.balance
     assert.equal(balance,1722)
     assert.ok(chief.briefing.roll.canPay)
+    const chiefFile=chief.briefing.roll.rows.find(r=>r.own)
+    assert.equal(chiefFile.trophies,1)
+    assert.equal(chiefFile.score,chiefFile.rounds+chiefFile.downs+4)
+    assert.equal(JSON.parse(awardSheet.world).warChest.balance,1722)
     assert.equal(chief.proposeAward('nobunaga',5),false)
     assert.equal(chief.proposeAward('yoshimoto',5),false)
     assert.equal(chief.issueAwards(),false)
@@ -1187,6 +1191,40 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   assert.deepEqual(duel.front.army.calls,calls)
   assert.deepEqual(duel.game.fieldStatus().calls,[cry])
   assert.equal(duel.game.fieldStatus().opponent,chief.pid)
+  // Same withdrawal, with a witnessed finisher. The AI must settle from
+  // this branch alone, before the player opens any after-action screen.
+  {
+    const credited=experience(survey,game.save())
+    const alternate=credited.engage(terrain)
+    const victim=alternate.front.actors.find(a=>a.id===chief.pid)
+    victim.hp=0
+    victim.downedBy=credited.player.id
+    advance(alternate,64)
+    assert.deepEqual(alternate.game.fight({leave:true},fixtureContact).result.downed,[chief.pid])
+    const save=credited.save(),world=JSON.parse(save.world)
+    world.skirmishes[raid.skirmish.id].stances.ima='撤退'
+    const service=world.skirmishes[raid.skirmish.id].service.oda[2]
+    const expected=4+service.downs
+    const award=experience(survey,{...save,world:JSON.stringify(world)})
+    award.advanceColumn(1)
+    const closed=JSON.parse(award.save().world)
+    assert.equal(closed.warChest.paid[raid.skirmish.id].hideyoshi,expected)
+    assert.equal(award.player.money,20+expected)
+    assert.equal(closed.people.hideyoshi.rewarded,1)
+    assert.equal(closed.events.filter(e=>e.kind==='rewarded'&&e.actor==='nobunaga'&&
+      e.target==='hideyoshi'&&e.detail.automatic).length,1)
+    const reopened=experience(survey,award.save())
+    while(!reopened.briefing.roll)assert.ok(reopened.readDispatch())
+    const row=reopened.briefing.roll.rows.find(r=>r.own)
+    assert.equal(row.trophies,1)
+    assert.equal(row.score,expected)
+    assert.equal(row.paid,expected)
+    assert.equal(reopened.briefing.roll.balance,null)
+    assert.equal(reopened.player.money,20+expected)
+    assert.ok(reopened.readDispatch())
+    assert.ok(reopened.player.facts.includes('本役领赏'+expected+'贯'))
+    assert.equal(JSON.parse(reopened.save().world).people.hideyoshi.rewarded,1)
+  }
   rival.hp=0
   assert.equal(duel.game.fieldStatus().opponent,undefined)
   advance(duel,64)
@@ -1233,6 +1271,11 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   assert.equal(victory.credit,hurt?null:ledger.id+':'+game.player.id)
   assert.equal(game.player.merit,hurt?28:29)
   assert.equal(endRaid.people[game.player.id].deeds.filter(d=>d.record===ledger.id).length,hurt?0:1)
+  const records=endRaid.events.filter(e=>e.kind==='rewarded'&&e.detail.skirmish===victory.skirmish)
+  assert.ok(records.every(e=>e.actor==='nobunaga'&&e.target!==e.actor&&e.detail.automatic))
+  assert.equal(endRaid.warChest.balance+records.reduce((sum,e)=>sum+e.detail.amount,0),1722)
+  assert.equal(new Set(records.map(e=>e.target)).size,records.length)
+  if(hurt||endRaid.people.nobunaga.wounded)assert.ok(!records.some(e=>e.target===game.player.id))
 
   // Separate fixture for an immediate enemy withdrawal and a surviving
   // captain. Reload on the award line to check that credit is not duplicated.
@@ -1247,6 +1290,24 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
   assert.equal(game.briefing.roll.rows.length,5)
   assert.equal(game.briefing.roll.rows.find(r=>r.own).merit,1)
   assert.ok(game.briefing.roll.rows.every(r=>!r.defeated.length))
+  const auto=game.briefing.roll,own=auto.rows.find(r=>r.own)
+  assert.equal(auto.canPay,false)
+  assert.equal(auto.balance,null)
+  assert.ok(auto.rows.every(r=>r.own||r.paid===undefined))
+  assert.equal(game.issueAwards(),false)
+  assert.equal(game.proposeAward('hideyoshi',1),false)
+  assert.equal(own.score,own.rounds+own.downs)
+  const savedReceipt=game.save(),actual=JSON.parse(savedReceipt.world)
+  const awards=actual.events.filter(e=>e.kind==='rewarded'&&e.detail.automatic)
+  if(!actual.people.nobunaga.wounded&&own.score>0){
+    assert.equal(own.paid,own.score)
+    assert.equal(awards.filter(e=>e.target==='hideyoshi').length,1)
+    assert.equal(game.player.money,20+own.paid)
+  }
+  for(let i=0;i<3;i++)assert.deepEqual(game.briefing.roll,auto)
+  restore()
+  assert.deepEqual(game.briefing.roll,auto)
+  assert.deepEqual(JSON.parse(game.save().world).warChest,actual.warChest)
   assert.ok(game.readDispatch())
   for(let i=0;i<25&&game.itinerary();i++)game.advanceColumn(1)
   assert.equal(game.player.merit,29)

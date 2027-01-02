@@ -10,7 +10,7 @@ import {bodyState} from '../personal.mjs'
 import {withinReach} from '../signals.mjs'
 import {mobilize, validateCorps, staffActions, staffOrder, staffView} from '../corps.mjs'
 import {decide} from '../../../ai/owari.mjs'
-import {agentDecision,prepareObjectives,forecastObjectives,companyFront,relieveCompanies,casualtyShock} from '../../../ai/chronicle.mjs'
+import {agentDecision,prepareObjectives,forecastObjectives,companyFront,relieveCompanies,casualtyShock,planCompanyAwards} from '../../../ai/chronicle.mjs'
 import {createRandom} from '@astra/engine/simulation'
 
 const clone = value => structuredClone(value)
@@ -409,6 +409,13 @@ function reportFront(sc,map,w,sk){
   }
 }
 
+// Count occupied frontline rounds, not estimated kills from a side's losses.
+// Company numbers alone are not unique across the opposing armies.
+function serviceFor(sk,unit,number){
+  const files=(sk.service??={})[unit]??={}
+  return files[number]??={rounds:0,downs:0,firstRound:sk.round+1}
+}
+
 function resolveSkirmishes(sc, w, emitted, locked = null, map = null) {
   for (const sk of Object.values(w.skirmishes)) {
     if (sk.status !== 'active' || w.now < sk.next || sk.id === locked) continue
@@ -539,6 +546,16 @@ function resolveSkirmishes(sc, w, emitted, locked = null, map = null) {
     const rng = createRandom(w.random.state)
     const wounded = []
     const volleys = []
+    if(w.mode==='career'&&sides.every(side=>tally[side].length)){
+      for(const id of sk.units){
+        if(!sk.fieldCommands?.[id])continue
+        const front=new Set(ranks[id])
+        for(const file of w.companies[id]){
+          const service=serviceFor(sk,id,file.number)
+          if(file.members.some(pid=>front.has(pid)))service.rounds++
+        }
+      }
+    }
     // Commit both releases before resolving either side's impacts. The
     // casualty batch owns all targets once, regardless of roster iteration.
     for (const side of sides) {
@@ -1630,6 +1647,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
           delete result.physical
           delete result.fieldCommands
           delete result.mustered
+          delete result.service
           delete result.detail
           delete result.composition
           if(result.ranks) for(const id of sk.units) if(sc.units[id].side!==sc.units[ownUnitId].side) delete result.ranks[id]
@@ -1686,7 +1704,17 @@ export function chronicle(sc, map, options = {}, saved = null) {
     restUnits(sc,w,true)
     detectSkirmishes(sc,w,true)
     encounterColumns(sc,map,w,sweep)
+    const before=w.aftermath.length
     resolveSkirmishes(sc,w,true,fieldLock,map)
+    // Only a newly closed battle can prompt the autonomous lord. Reading
+    // the roll, loading a save or handing back control cannot replay it.
+    const issuer=w.warChest?.issuer
+    if(issuer&&issuer!==w.control&&w.aftermath.length>before){
+      for(const record of w.aftermath.slice(before)){
+        const roll=companyRollFor(record.skirmish,issuer,true)
+        if(roll?.canPay)settleCompanies(record.skirmish,planCompanyAwards(roll),issuer,true)
+      }
+    }
     updateMail(sc,map,w,true)
     if(w.inquiries)for(const [unit,q] of Object.entries(w.inquiries))resolveScout(sc,w,unit,q)
     evaluateOpportunities(sc,w,true)
@@ -1798,9 +1826,12 @@ export function chronicle(sc, map, options = {}, saved = null) {
   // N11 shows the caller's own five files. Read the closed battle's muster
   // and casualty ledger, never the current strength after a later recovery.
   function companyRoll(id){
-    const report=battleReport(id)
+    return companyRollFor(id,w.control,false)
+  }
+  function companyRollFor(id,viewer,automatic){
+    const report=battleReportFor(id,viewer)
     if(!report)return null
-    const sk=w.skirmishes[id],unit=personUnit(sc,w,w.control)
+    const sk=w.skirmishes[id],unit=personUnit(sc,w,viewer)
     const roster=w.companies?.[unit],command=sk.fieldCommands?.[unit]
     if(!roster||!command)return null
     const hurt=new Set(sk.wounded),present=sk.mustered?.[unit]&&new Set(sk.mustered[unit])
@@ -1813,29 +1844,42 @@ export function chronicle(sc, map, options = {}, saved = null) {
       const deeds=w.people[leader].deeds.filter(d=>d.skirmish===id)
       const strikes=deeds.filter(d=>d.kind==='defeated_commander')
       const victory=deeds.some(d=>d.kind==='survived_victory'&&d.record===report.id)
+      const service=sk.service?.[unit]?.[c.number]
+      // A commander's fall is excluded from ordinary downs. Keep the
+      // named deed with the actual fighter even when a retainer struck.
+      const trophies=members.reduce((count,pid)=>count+w.people[pid].deeds.filter(d=>
+        d.skirmish===id&&d.kind==='defeated_commander').length,0)
+      const rounds=service?.rounds??0,downs=service?.downs??0
       return {number:c.number,label:companyName(c.number),leader,name:flagBearer(leader),
-        own:members.includes(w.control),losses,fit,mustered:fit+losses,
+        own:members.includes(viewer),losses,fit,mustered:fit+losses,
+        rounds,downs,trophies,firstRound:service?.firstRound,
+        score:service||trophies?rounds+downs+4*trophies:null,
         relieved:file?.leader!==leader&&hurt.has(leader),wounded:hurt.has(leader),
         merit:Number(victory),defeated:strikes.map(d=>sc.people[d.target].name)}
     })
     if(rows.some(r=>!Number.isInteger(r.fit)||r.fit<0))return null
+    for(const r of rows)if(r.score>0)r.place=1+rows.filter(other=>other.score>r.score).length
     const fund=w.warChest
     const ourFund=fund?.unit===unit&&report.won
     const paid=ourFund&&fund.paid[id]
-    const inCommand=ourFund&&fund.issuer===w.control&&leaderOf(sc,w,unit)===w.control&&
-      canCommand(sc,w,w.control,unit)
-    const canPay=!!inCommand&&!paid&&fund.balance>0&&!fieldLock&&w.council.dispatch?.battle===id&&
-      w.council.dispatch.stage==='reportBattle'&&!w.units[unit].skirmish
+    const inCommand=ourFund&&fund.issuer===viewer&&leaderOf(sc,w,unit)===viewer&&
+      canCommand(sc,w,viewer,unit)
+    const authorized=automatic?viewer!==w.control&&sk.endedAt===w.now:
+      !fieldLock&&w.council.dispatch?.battle===id&&w.council.dispatch.stage==='reportBattle'
+    const canPay=!!inCommand&&!paid&&fund.balance>0&&authorized&&!w.units[unit].skirmish
     for(const r of rows){
       const p=w.people[r.leader]
-      r.eligible=canPay&&r.leader!==w.control&&p.alive&&!!r.merit&&p.merit>p.rewarded
-      if(paid&&(inCommand||r.leader===w.control))r.paid=paid[r.leader]??0
+      r.eligible=canPay&&r.leader!==viewer&&p.alive&&!!r.merit&&p.merit>p.rewarded
+      if(paid&&(inCommand||r.leader===viewer))r.paid=paid[r.leader]??0
     }
     return {site:sc.sites[sk.site]?.name,won:report.won,draw:report.draw,rows,
       canPay,balance:inCommand?fund.balance:null,settled:!!paid}
   }
   function payCompanies(id,grants){
-    const roll=companyRoll(id)
+    return settleCompanies(id,grants,w.control,false)
+  }
+  function settleCompanies(id,grants,issuer,automatic){
+    const roll=companyRollFor(id,issuer,automatic)
     if(!roll?.canPay||!grants||typeof grants!=='object')return false
     const items=Object.entries(grants)
     let total=0
@@ -1851,19 +1895,22 @@ export function chronicle(sc, map, options = {}, saved = null) {
     for(const [target,amount] of items){
       const p=w.people[target]
       p.money=(p.money??0)+amount
-      recognizeMerit(w,w.control,target,{amount,skirmish:id})
+      recognizeMerit(w,issuer,target,{amount,skirmish:id,automatic})
     }
     return true
   }
   function battleReport(id){
+    return battleReportFor(id,w.control)
+  }
+  function battleReportFor(id,viewer){
     const record=w.aftermath?.find(r=>r.skirmish===id)
-    const unit=personUnit(sc,w,w.control),a=w.people[w.control]
+    const unit=personUnit(sc,w,viewer),a=w.people[viewer]
     const own=record?.units.find(row=>row.id===unit)
-    if(w.mode!=='career'||!own||!record.witnesses.includes(w.control))return null
+    if(w.mode!=='career'||!own||!record.witnesses.includes(viewer))return null
     const deed=a.deeds?.find(d=>d.record===record.id&&d.kind==='survived_victory')
-    const row=w.companies?.[unit]?.find(r=>r.members.includes(w.control))
+    const row=w.companies?.[unit]?.find(r=>r.members.includes(viewer))
     const file=w.skirmishes[id].fieldCommands?.[unit]?.companies.find(c=>c.number===row?.number)
-    const personal=w.skirmishes[id].personal?.[w.control]
+    const personal=w.skirmishes[id].personal?.[viewer]
     const first=personal?.relief
     const strikes=(a.deeds??[]).filter(d=>d.skirmish===id&&d.kind==='defeated_commander')
     const company=Number.isInteger(file?.fit)?{label:companyName(file.number),fit:file.fit,
@@ -1873,7 +1920,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       escapeReported:!!personal?.escaped?.witness,
       defeated:strikes.map(d=>sc.people[d.target].name),
       draw:!record.winner,fit:own.fit,wounded:a.wound===id,credit:deed?.id??null,
-      fallen:(w.skirmishes[id].personal?.[w.control]?.fallen??[]).map(pid=>sc.people[pid].name)}
+      fallen:(personal?.fallen??[]).map(pid=>sc.people[pid].name)}
   }
   function disbandAtHome(id){
     const report=battleReport(id),unit=w.units[personUnit(sc,w,w.control)]
@@ -1984,7 +2031,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
         members.add(a.pid)
         // Rank combat owns health, never swaps anyone's personal weapon.
         // Only a former detailed fighter carries medicine and stamina out.
-        actors.push({id:a.pid,hp:a.hp})
+        actors.push({id:a.pid,hp:a.hp,downedBy:a.downedBy})
         const state={hp:a.hp}
         if(a.body){
           const body=bodyState({...w.people[a.pid],...a.body,hp:a.hp})
@@ -2057,6 +2104,20 @@ export function chronicle(sc, map, options = {}, saved = null) {
     if(w.field?.front?.army?.sides){
       sk.fieldCommands??={}
       for(const side of w.field.front.army.sides)sk.fieldCommands[side.unit]=clone(side)
+      if(w.mode==='career'){
+        // The personal field can conclude before the first strategic
+        // exchange. A witnessed zero is distinct from a missing old roll.
+        for(const {unit} of w.field.front.army.sides)
+          for(const file of w.companies[unit])serviceFor(sk,unit,file.number)
+        for(const actor of actors){
+          const by=actor.downedBy
+          if(actor.hp||!by||!members.has(by)||fallenIds.includes(actor.id)||
+             sc.people[by].side===sc.people[actor.id].side)continue
+          const unit=personUnit(sc,w,by)
+          const file=w.companies[unit]?.find(c=>c.members.includes(by))
+          if(file)serviceFor(sk,unit,file.number).downs++
+        }
+      }
       refreshCaptains(sc,w,sk,members)
       // The rescuers can identify the officer who took the flag here. Do not
       // stream later changes to a wounded player waiting for the report.

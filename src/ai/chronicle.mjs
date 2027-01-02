@@ -7,6 +7,19 @@
 import {searchPlan,regressGoals} from './owari.mjs'
 export {casualtyShock} from './tactics.mjs'
 
+// Pay from the commander's own roll. A point is worth at most one kan,
+// with a twentieth of the available purse reserved as the ceiling per win.
+// Scale down together, leaving rounding remainders with the army.
+export function planCompanyAwards({won,canPay,balance,rows}){
+  if(!won||!canPay||!Number.isSafeInteger(balance)||balance<20)return {}
+  const candidates=rows.filter(r=>r.eligible&&Number.isSafeInteger(r.score)&&r.score>0)
+  const weight=candidates.reduce((sum,r)=>sum+r.score,0)
+  if(!weight)return {}
+  const limit=Math.min(weight,Math.floor(balance/20))
+  return Object.fromEntries(candidates.map(r=>[r.leader,Math.floor(r.score*limit/weight)])
+    .filter(([,amount])=>amount>0))
+}
+
 // Field coordinates expire when combat returns to campaign time. Reconcile
 // casualties even on the last exchange, when no new front will be selected.
 // The sealed muster stays intact. Survivors already at the front take priority.

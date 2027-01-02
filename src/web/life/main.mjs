@@ -289,10 +289,14 @@ function showRoll(line,focus){
     buttons.forEach((node,n)=>node.classList.toggle('current',n===routeFocus))
     subject.replaceChildren()
     portrait(subject,row)
-    action.textContent=row.label+'　出阵'+row.mustered+'人，'+(row.losses?'伤亡'+row.losses+'人，':'')+
-      '归队'+row.fit+'人。'+(row.wounded?(row.relieved?'统领负伤，已由同备接旗。':'统领负伤。'):'')+
-      (row.defeated.length?'亲手讨取'+row.defeated.join('、')+'。':'')
-    award.textContent=(row.merit?'得胜归队，已记武士功勋一点。':'本次未记随军功勋。')+
+    const service=[row.rounds?'列阵交锋'+row.rounds+'合':'',row.downs?'击倒'+row.downs+'人':'',
+      row.trophies?(row.defeated.length?'亲讨'+row.defeated.join('、'):'部下讨取敌将')+'，另计'+row.trophies*4+'功':''].filter(Boolean)
+    action.textContent=row.label+(row.place?'　战功第'+row.place:'')+'　归队'+row.fit+'人。'+
+      (row.wounded?(row.relieved?'统领负伤，同备接旗。':'统领负伤。'):'')+
+      (service.length?(row.firstRound>1?'自第'+row.firstRound+'合起，':'')+service.join('、')+'。':'')
+    const recognition=row.merit?'得胜归队，已记武士功勋一点。':
+      won&&row.wounded?'本备战功照录。统领负伤，未记个人随军功勋。':'本次未记随军功勋。'
+    award.textContent=recognition+
       (row.paid?'已领赏金 '+cash(row.paid)+'。'+(row.leader===game.player.id?'现有私财 '+cash(game.player.money)+'。':''):
         canPay&&row.own?'主将不自赏。可择部将拟赏。':
         row.defeated.length?'讨取之功另录。':'')
@@ -308,7 +312,7 @@ function showRoll(line,focus){
     portrait(make('div',button,'roll-lord'),r)
     const amount=r.paid||r.offer
     const shown=amount?cash(amount):settled&&r.paid===undefined?'未详':'—'
-    for(const v of [r.mustered,r.losses,r.fit,r.defeated.length?'讨取':r.wounded?'负伤':r.merit?'随军':'—',r.merit?'＋'+r.merit:'—',shown])
+    for(const v of [r.mustered,r.losses,r.fit,r.score??'—',r.merit?'＋'+r.merit:'—',shown])
       make('span',button,'',String(v))
     button.onclick=()=>select(i)
     button.onpointermove=()=>select(i)

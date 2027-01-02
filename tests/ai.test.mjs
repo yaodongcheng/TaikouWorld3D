@@ -1,7 +1,7 @@
 import {fieldArmy} from '../src/combat/field-army.mjs'
 import {fighter,melee} from '../src/combat/melee.mjs'
 import {commandRanks} from '../src/ai/battle-line.mjs'
-import {companyFront} from '../src/ai/chronicle.mjs'
+import {companyFront,planCompanyAwards} from '../src/ai/chronicle.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createSlots} from '@astra/engine/motion'
@@ -10,6 +10,17 @@ import {eliteDecision} from '../src/ai/elite.mjs'
 import {fightLane,orderVolley,advanceReserve,escortGuard} from '../src/ai/assault.mjs'
 import {coordinateAttackers} from '../src/ai/training.mjs'
 import {defenseMemory,readWindup} from '../src/ai/tactics.mjs'
+
+test('战后按各备战功拟赏，同功同额，不能动用超过现有军费的二十分之一',()=>{
+  const rows=[['chief',50,false],['one',8,true],['two',4,true],['three',4,true],['four',null,true]]
+    .map(([leader,score,eligible])=>({leader,score,eligible}))
+  const view={won:true,canPay:true,balance:900,rows}
+  assert.deepEqual(planCompanyAwards(view),{one:8,two:4,three:4})
+  assert.deepEqual(planCompanyAwards({...view,rows:[...rows].reverse(),balance:160}),{one:4,two:2,three:2})
+  for(const change of [{won:false},{canPay:false},{balance:19},{balance:0},{rows:[]}]){
+    assert.deepEqual(planCompanyAwards({...view,...change}),{})
+  }
+})
 
 test('training profiles share perception, not tactics or actor memory',()=>{
   const basic=defenseMemory(0),master=defenseMemory(2)
