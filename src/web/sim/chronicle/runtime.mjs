@@ -969,6 +969,59 @@ function canCommand(sc, w, personId, unitId) {
     w.units[unitId]?.acting === personId
 }
 
+function recognizeMerit(w,actor,target,detail={}){
+  const p=w.people[target]
+  p.rewarded=(p.rewarded||0)+1
+  p.honor=(p.honor||0)+1
+  return pushEvent(w,'rewarded',actor,target,[actor,target],{
+    target,honor:p.honor,merit:p.merit,rewarded:p.rewarded,...detail})
+}
+
+// Receipts are already remitted. Never count gross sales, a retainer's
+// purse, the face value of an order or an advance to another officer.
+function campaignReceipts(w){
+  const order=w.orders.find(o=>o.issuedAt===w.operationStart&&o.action==='move')
+  if(!order)return null
+  const sources=[]
+  for(const session of [w.council?.previous,w.council]){
+    for(const [id,a] of Object.entries(session?.accounts??{})){
+      const m=session.assignments?.[id]
+      if(!m||m.missionId!=='sell-rice'||m.status!=='completed'||m.actorId!==id||
+         m.issuerId!==order.issuer||a.issuer!==order.issuer||!Number.isSafeInteger(m.completedAt)||
+         m.completedAt>order.issuedAt||!Number.isSafeInteger(a.received)||a.received<=0||
+         m.progress?.submitted!==a.received||sources.some(r=>r.session===session.id&&r.id===id))continue
+      sources.push({session:session.id,id,amount:a.received})
+    }
+  }
+  const capital=sources.reduce((sum,r)=>sum+r.amount,0)
+  if(!Number.isSafeInteger(capital)||!capital)return null
+  return {order:order.id,issuer:order.issuer,unit:order.unit,sources,capital}
+}
+
+function verifyChest(w){
+  const fund=w.warChest
+  if(!fund)return
+  const source=campaignReceipts(w)
+  if(!source||fund.order!==source.order||fund.issuer!==source.issuer||fund.unit!==source.unit||
+     fund.capital!==source.capital||JSON.stringify(fund.sources)!==JSON.stringify(source.sources))
+    throw Error('军费与主命实缴不符')
+  let spent=0
+  for(const [battle,payments] of Object.entries(fund.paid)){
+    const record=w.aftermath.find(r=>r.skirmish===battle)
+    if(!record?.winner||!record.units.some(u=>u.id===fund.unit&&u.side===record.winner))
+      throw Error('行赏缺少胜报')
+    for(const [id,amount] of Object.entries(payments)){
+      if(!Number.isSafeInteger(amount)||amount<=0||id===fund.issuer||
+         !w.events.some(e=>e.kind==='rewarded'&&e.actor===fund.issuer&&e.target===id&&
+           e.detail.skirmish===battle&&e.detail.amount===amount))throw Error('行赏记录损坏')
+      spent+=amount
+    }
+  }
+  if(spent>fund.capital||fund.balance!==fund.capital-spent||
+    w.events.some(e=>e.kind==='rewarded'&&e.detail.amount!=null&&
+      fund.paid[e.detail.skirmish]?.[e.target]!==e.detail.amount))throw Error('军费收支不符')
+}
+
 // A stance affects an entire side. Select a single on-site commander by
 // scope, with entry order breaking ties between equally ranked officers.
 function fieldCommander(sc,w,sk,side) {
@@ -1225,13 +1278,7 @@ function request(sc, map, w, input) {
       if (!isPerson(sc, target) || !w.people[target]?.alive) error = '无人可赏'
       else if (actor === target || !canCommand(sc, w, actor, sc.people[target].unit)) error = '无权赏功'
       else if ((w.people[target].merit || 0) <= (w.people[target].rewarded || 0)) error = '此人已无未赏之功'
-      else {
-        w.people[target].rewarded = (w.people[target].rewarded || 0) + 1
-        w.people[target].honor = (w.people[target].honor || 0) + 1
-        pushEvent(w, 'rewarded', actor, target, [actor, target], {
-          target, honor:w.people[target].honor, merit:w.people[target].merit, rewarded:w.people[target].rewarded,
-        })
-      }
+      else recognizeMerit(w,actor,target)
     } else if (action === '代理指挥') {
       const unitId = personUnit(sc, w, actor)
       const current = isUnit(sc, unitId) ? leaderOf(sc, w, unitId) : null
@@ -1409,6 +1456,10 @@ export function chronicle(sc, map, options = {}, saved = null) {
     if(!sc.operation||w.mode!=='career')return
     const op=sc.operation
     const start=w.operationStart??=w.now
+    // Reconcile pre-ledger campaign saves once from the original departure.
+    const source=campaignReceipts(w)
+    if(!w.warChest&&source)w.warChest={...source,balance:source.capital,paid:{}}
+    verifyChest(w)
     if(sc.companyPlans)w.companies=sealCompanies(sc,sc.companyPlans,w.companies)
     const goals=Object.fromEntries(Object.entries(op.objectives).map(([id,o])=>
       [id,{...o,after:start+(o.after??0)}]))
@@ -1768,7 +1819,41 @@ export function chronicle(sc, map, options = {}, saved = null) {
         merit:Number(victory),defeated:strikes.map(d=>sc.people[d.target].name)}
     })
     if(rows.some(r=>!Number.isInteger(r.fit)||r.fit<0))return null
-    return {site:sc.sites[sk.site]?.name,won:report.won,draw:report.draw,rows}
+    const fund=w.warChest
+    const ourFund=fund?.unit===unit&&report.won
+    const paid=ourFund&&fund.paid[id]
+    const inCommand=ourFund&&fund.issuer===w.control&&leaderOf(sc,w,unit)===w.control&&
+      canCommand(sc,w,w.control,unit)
+    const canPay=!!inCommand&&!paid&&fund.balance>0&&!fieldLock&&w.council.dispatch?.battle===id&&
+      w.council.dispatch.stage==='reportBattle'&&!w.units[unit].skirmish
+    for(const r of rows){
+      const p=w.people[r.leader]
+      r.eligible=canPay&&r.leader!==w.control&&p.alive&&!!r.merit&&p.merit>p.rewarded
+      if(paid&&(inCommand||r.leader===w.control))r.paid=paid[r.leader]??0
+    }
+    return {site:sc.sites[sk.site]?.name,won:report.won,draw:report.draw,rows,
+      canPay,balance:inCommand?fund.balance:null,settled:!!paid}
+  }
+  function payCompanies(id,grants){
+    const roll=companyRoll(id)
+    if(!roll?.canPay||!grants||typeof grants!=='object')return false
+    const items=Object.entries(grants)
+    let total=0
+    for(const [target,amount] of items){
+      if(!roll.rows.some(r=>r.eligible&&r.leader===target)||!Number.isSafeInteger(amount)||
+         amount<=0||!Number.isSafeInteger((w.people[target].money??0)+amount))return false
+      total+=amount
+    }
+    // Validate the entire order before applying the first transfer.
+    if(!items.length||total>roll.balance)return false
+    w.warChest.balance-=total
+    w.warChest.paid[id]=Object.fromEntries(items)
+    for(const [target,amount] of items){
+      const p=w.people[target]
+      p.money=(p.money??0)+amount
+      recognizeMerit(w,w.control,target,{amount,skirmish:id})
+    }
+    return true
   }
   function battleReport(id){
     const record=w.aftermath?.find(r=>r.skirmish===id)
@@ -2041,7 +2126,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       if (on) w.pause[reason] = true
       else delete w.pause[reason]
       return true
-    }, view, save, bindResident, bindCouncil, depart, column, musterReport, inquiryFor, detachmentReports, holdDetachment, frontReport, battleReport, companyRoll, disbandAtHome, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
+    }, view, save, bindResident, bindCouncil, depart, column, musterReport, inquiryFor, detachmentReports, holdDetachment, frontReport, battleReport, companyRoll, payCompanies, disbandAtHome, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
     get paused() { return Object.keys(w.pause).length > 0 }, state() { return clone(w) },
     lockField, unlockField, syncField, switchField, commitPersonal, fieldAdvance}
 }

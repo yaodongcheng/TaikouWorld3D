@@ -926,7 +926,8 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     }
     return session
   }
-  return {engage,readDispatch:journey.readDispatch,get briefing(){return journey.briefing()},
+  return {engage,readDispatch:journey.readDispatch,proposeAward:journey.proposeAward,issueAwards:journey.issueAwards,
+    get briefing(){return journey.briefing()},
     act,tick,switchTo,navigate,itinerary,advanceColumn:journey.advanceColumn,save:()=>({town:structuredClone(s),world:g.save()}),
     snapshot:()=>({time:g.time,epoch:g.epoch,person:structuredClone(me()),location:place(),phase:s.phase}),
     get frame(){return frame()},get guide(){return guide()},get context(){return context()},get player(){return me()},get now(){return g.time},get place(){return place()},

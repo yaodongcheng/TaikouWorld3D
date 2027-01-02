@@ -489,8 +489,35 @@ export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dis
     }else return null
     const [speaker,words]=lines[d.read??0]
     const line={speaker,words,index:d.read??0,total:lines.length,stage:d.stage}
-    if(d.stage==='reportBattle'&&line.index===line.total-1)line.roll=g.companyRoll(d.battle)
+    if(d.stage==='reportBattle'&&line.index===line.total-1){
+      const roll=line.roll=g.companyRoll(d.battle)
+      if(roll?.canPay){
+        roll.total=0
+        for(const row of roll.rows){
+          row.offer=row.eligible?d.grants?.[row.leader]??0:0
+          roll.total+=row.offer
+        }
+        roll.remaining=roll.balance-roll.total
+      }
+    }
     return line
+  }
+  function proposeAward(target,amount){
+    const roll=briefing()?.roll
+    const row=roll?.rows.find(r=>r.leader===target)
+    if(!roll?.canPay||!row?.eligible||!Number.isSafeInteger(amount)||amount<0||
+       amount>roll.remaining+row.offer)return false
+    d.grants??={}
+    if(amount)d.grants[target]=amount
+    else delete d.grants[target]
+    return true
+  }
+  function issueAwards(){
+    const roll=briefing()?.roll
+    if(!roll?.canPay||!roll.total||!g.payCompanies(d.battle,d.grants))return false
+    delete d.grants
+    know(me(),'本役发赏'+roll.total+'贯，尚余军费'+roll.remaining+'贯')
+    return true
   }
   function gather(){
     const info=g.musterReport(d.order,'rear','owari_alarm')
@@ -527,6 +554,9 @@ export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dis
   function readDispatch(index){
     const line=briefing()
     if(!line)return false
+    if(line.roll?.total)return false
+    const paid=line.roll?.rows.find(r=>r.leader===me().id)?.paid
+    if(paid)know(me(),'本役领赏'+paid+'贯')
     if(s.trip.post?.detached)return readFlank(line,index)
     if(line.stage==='news'&&line.speaker==='传令兵')know(hero,d.report.site+'告急')
     if(line.stage==='frontNews'||line.stage==='reportBattle'||line.stage==='contact'&&s.trip.post)know(me(),line.words)
@@ -646,7 +676,7 @@ export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dis
     }
     return column()
   }
-  return {task,begin,tick,rest,advanceScene,advanceColumn,enabled,column,briefing,readDispatch,
+  return {task,begin,tick,rest,advanceScene,advanceColumn,enabled,column,briefing,readDispatch,proposeAward,issueAwards,
     get mayCouncil(){return c.id===session.id},
     get definition(){return session},say}
 }

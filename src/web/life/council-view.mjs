@@ -146,7 +146,8 @@ export function decreeSheet(parent, view, make, send) {
 }
 
 export function amountPaper(parent, view, make, send) {
-  const layer = make('div', parent, 'paper-layer amount-layer')
+  const grant=view.kind==='award'
+  const layer = make('div', parent, 'paper-layer amount-layer'+(grant?' award-layer':''))
   const paper = make('section', layer, 'paper-view amount-paper')
   paper.setAttribute('role', 'dialog')
   paper.setAttribute('aria-modal', 'true')
@@ -158,7 +159,7 @@ export function amountPaper(parent, view, make, send) {
   make('p', paper, 'amount-hint', view.kind==='sale'?view.hint+'　主命至少 '+view.goal+' 贯':view.hint)
   make('p', paper, 'amount-prompt', view.prompt)
   const row = make('div', paper, 'amount-row')
-  const low = button('button', row, 'paper-button amount-quick', '最小')
+  const low = button('button', row, 'paper-button amount-quick', grant?'最少':'最小')
   const box = make('label', row, 'amount-box')
   const input = document.createElement('input')
   input.type = 'text'
@@ -171,29 +172,34 @@ export function amountPaper(parent, view, make, send) {
   input.setAttribute('aria-label', view.prompt)
   box.append(input)
   make('span', box, 'amount-unit', view.unit)
-  const high = button('button', row, 'paper-button amount-quick', '最大')
+  const high = button('button', row, 'paper-button amount-quick', grant?'最多':'最大')
   const quantity = () => /^[0-9]+$/.test(input.value) ? Number(input.value) : NaN
   const total = make('p', paper, 'amount-total')
   const update = () => {
     const value = quantity()
-    if(!Number.isSafeInteger(value)||value<view.min||value>view.max){
+    const invalid=!Number.isSafeInteger(value)||value<view.min||value>view.max
+    if(grant){
+      ok.disabled=invalid
+      input.setAttribute('aria-invalid',String(invalid))
+    }
+    if(invalid){
       total.textContent='请输入 '+view.min+'～'+view.max+' 之间的整数'
       return
     }
-    total.textContent = view.kind === 'sale'
+    total.textContent = grant?'剩余军费 '+(view.max-value).toLocaleString('zh-CN')+' 贯':view.kind === 'sale'
       ? `${value}千石 → ${value * view.price}贯　｜　兵粮 ${view.rice} 石　｜　私财 ${view.money} 贯`
       : `缴纳 ${value} 贯　｜　私财 ${view.money} 贯 → ${Math.max(0, view.money - value)} 贯`
   }
   input.oninput = update
-  update()
   low.onclick = () => { input.value = String(view.min); update(); input.focus() }
   high.onclick = () => { input.value = String(view.max); update(); input.focus() }
   if (view.error) make('p', paper, 'amount-error', view.error)
   const actions = make('footer', paper, 'amount-actions')
-  const back = button('button', actions, 'paper-button', '返回')
+  const back = button('button', actions, 'paper-button', grant?'取消':'返回')
   back.onclick = () => send('back')
-  const ok = button('button', actions, 'paper-button primary', '决定')
+  const ok = button('button', actions, 'paper-button primary', grant?'确定':'决定')
   ok.onclick = () => send('amount', quantity())
+  update()
   input.onkeydown = event => {
     if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); ok.click() }
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); back.click() }

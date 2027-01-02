@@ -230,28 +230,58 @@ async function enterBattle(){
   },disclosure)
 }
 let routeFocus=0
-// Special 05 N11. Only read the muster here. The column has no purse or
-// spending mandate, so reviewing this list must never issue a payment.
-function showRoll(line){
-  const {site,won,draw,rows}=line.roll
+// Special 05 N11/N14. Editing one proposal never authorizes the batch.
+function showRoll(line,focus){
+  const {site,won,draw,rows,canPay,balance,settled,total,remaining}=line.roll
+  const cash=value=>value.toLocaleString('zh-CN')+' 贯'
+  const nameOf=row=>row.name==='同备的足轻'?row.label+'队长':row.name
   const layer=make('div',field,'paper-layer army-roll')
   const sheet=make('section',layer,'paper-view roll-sheet')
   const header=make('div',sheet,'paper-head')
   make('i',header,'paper-icon')
   make('h2',header,'',won?'战报与论功':'收兵点名')
-  make('span',header,'paper-byline',site+'　·　'+(won?'得胜':draw?'两军撤离':'败退'))
+  const identity=(balance!==null?'主将 ':'')+game.player.name
+  make('span',header,'paper-byline',identity+'　·　'+site+'　·　'+(won?'得胜':draw?'两军撤离':'败退'))
   const head=make('div',sheet,'roll-line roll-head')
-  for(const word of ['统领','出阵','伤亡','归队','战功','功勋','拟赏'])make('span',head,'',word)
+  for(const word of ['统领','出阵','伤亡','归队','战功','功勋',settled?'实赏':'拟赏'])make('span',head,'',word)
   const detail=make('section',layer,'paper-view roll-detail')
   make('h2',detail,'',won?'论功行赏':'各备点名')
   const subject=make('div',detail,'roll-lord')
   const action=make('p',detail,'')
   const award=make('p',detail,'roll-message')
+  const grant=make('button',detail,'roll-grant')
+  grant.hidden=true
+  if(balance!==null){
+    detail.classList.add('funded')
+    const funds=make('div',detail,'roll-funds')
+    make('span',funds,'',total?'拟赏后余':'剩余军费')
+    make('strong',funds,'',cash(remaining??balance))
+    if(settled)make('p',detail,'roll-issued','本役已发赏 '+cash(rows.reduce((sum,r)=>sum+r.paid,0)))
+  }
+  function refresh(){
+    checkpoint(true)
+    layer.remove()
+    showRoll(game.briefing,routeFocus)
+  }
+  grant.onclick=()=>{
+    const row=rows[routeFocus]
+    if(!row.eligible||layer.inert)return
+    const max=remaining+row.offer
+    layer.inert=true
+    amountPaper(field,{kind:'award',title:nameOf(row)+'　·　赏金',min:0,max,value:row.offer,
+      prompt:'可调 0 至 '+cash(max),hint:'',unit:''},make,(action,value)=>{
+      if(action==='amount'&&!game.proposeAward(row.leader,value))return
+      field.querySelector('.award-layer').remove()
+      layer.inert=false
+      if(action==='amount')refresh()
+      else layer.focus({preventScroll:true})
+    })
+  }
   const portrait=(node,row)=>{
     const image=data.chapter.portraits?.[row.leader]??Object.values(data.chapter.portraits??{}).find(p=>p.names.includes(row.name))
     const face=make('i',node,'',image?'':row.label)
     if(image)face.style.backgroundImage='url('+image.url+')'
-    make('strong',node,'',row.name==='同备的足轻'?row.label+'队长':row.name)
+    make('strong',node,'',nameOf(row))
   }
   function select(i){
     routeFocus=(i+rows.length)%rows.length
@@ -263,27 +293,61 @@ function showRoll(line){
       '归队'+row.fit+'人。'+(row.wounded?(row.relieved?'统领负伤，已由同备接旗。':'统领负伤。'):'')+
       (row.defeated.length?'亲手讨取'+row.defeated.join('、')+'。':'')
     award.textContent=(row.merit?'得胜归队，已记武士功勋一点。':'本次未记随军功勋。')+
-      (row.defeated.length?'讨取之功另录，尚未行赏。':'')
+      (row.paid?'已领赏金 '+cash(row.paid)+'。'+(row.leader===game.player.id?'现有私财 '+cash(game.player.money)+'。':''):
+        canPay&&row.own?'主将不自赏。可择部将拟赏。':
+        row.defeated.length?'讨取之功另录。':'')
+    grant.hidden=!row.eligible
+    if(row.eligible){
+      grant.replaceChildren()
+      make('span',grant,'','拟赏')
+      make('strong',grant,'',cash(row.offer)+'  ›')
+    }
   }
   const buttons=rows.map((r,i)=>{
     const button=make('button',sheet,'roll-line')
     portrait(make('div',button,'roll-lord'),r)
-    for(const v of [r.mustered,r.losses,r.fit,r.defeated.length?'讨取':r.wounded?'负伤':r.merit?'随军':'—',r.merit?'＋'+r.merit:'—','—'])
+    const amount=r.paid||r.offer
+    const shown=amount?cash(amount):settled&&r.paid===undefined?'未详':'—'
+    for(const v of [r.mustered,r.losses,r.fit,r.defeated.length?'讨取':r.wounded?'负伤':r.merit?'随军':'—',r.merit?'＋'+r.merit:'—',shown])
       make('span',button,'',String(v))
     button.onclick=()=>select(i)
-    button.onpointerenter=()=>select(i)
+    button.onpointermove=()=>select(i)
     button.onfocus=()=>select(i)
     return button
   })
   const totals=make('div',sheet,'roll-line roll-total')
   make('strong',totals,'','全军')
   for(const key of ['mustered','losses','fit'])make('strong',totals,'',String(rows.reduce((n,r)=>n+r[key],0)))
-  const close=make('button',layer,'roll-done','返回军阵')
-  close.onclick=()=>readRoute()
+  const close=make('button',layer,'roll-done',total?'确认发赏 '+cash(total):'返回军阵')
+  close.onclick=()=>{
+    if(!total)return readRoute()
+    if(game.issueAwards())refresh()
+  }
   layer.tabIndex=-1
   layer.focus({preventScroll:true})
-  layer.selectRow=select
-  select(Math.max(0,rows.findIndex(r=>r.own)))
+  layer.route=action=>{
+    if(layer.inert){
+      const paper=field.querySelector('.award-layer')
+      if(action==='back')paper.querySelector('.amount-actions button').click()
+      if(action==='ok')paper.querySelector('.primary').click()
+      return
+    }
+    if(action==='up'||action==='down'){
+      layer.focus({preventScroll:true})
+      select(routeFocus+(action==='up'?-1:1))
+    }else if(action==='list')close.focus()
+    else if(action==='back'){
+      if(total)layer.focus({preventScroll:true})
+      else readRoute()
+    }else if(action==='ok'){
+      if(document.activeElement===close)close.click()
+      else if(!grant.hidden)grant.click()
+      else if(total)close.focus()
+      else readRoute()
+    }
+  }
+  const first=rows.findIndex(r=>r.eligible)
+  select(focus??(first>=0?first:Math.max(0,rows.findIndex(r=>r.own))))
 }
 function focusRoute(i){
   const items=field.querySelectorAll('.answers button')
@@ -293,11 +357,7 @@ function focusRoute(i){
 }
 function routeInput(action){
   const sheet=field.querySelector('.army-roll')
-  if(sheet){
-    if(action==='up'||action==='down')sheet.selectRow(routeFocus+(action==='up'?-1:1))
-    else if(action==='ok'||action==='back')readRoute()
-    return
-  }
+  if(sheet)return sheet.route(action)
   if(action==='up'||action==='down')focusRoute(routeFocus+(action==='up'?-1:1))
   else if(action==='ok')readRoute(routeFocus)
 }
@@ -399,6 +459,7 @@ const binds={Enter:'ok',' ':'ok',Escape:'back',Backspace:'back',ArrowUp:'up',Arr
 addEventListener('keydown',event=>{
   if(inField){theater?.key(event);return}
   if(travelFrame){
+    if(field.querySelector('.award-layer')&&event.key!=='Escape')return
     if(game.briefing&&binds[event.key]){
       event.preventDefault()
       if(!event.repeat)routeInput(binds[event.key])

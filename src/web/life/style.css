@@ -72,6 +72,30 @@ button{cursor:pointer;transition:filter .14s,transform .15s}
 .army-roll .roll-detail p{font-size:1.68cqw;line-height:1.6;margin-top:2cqw}
 .army-roll .roll-detail .roll-message{border-top:1px solid #75502c77;padding-top:1cqw;font-size:1.46cqw}
 .army-roll .roll-done{position:absolute;right:3.8%;top:86%;width:24.4%;height:6.8%;font:inherit;font-size:1.82cqw;border:1px solid #a38a62}
+.army-roll .funded p{margin:1.12cqw 0 0;font-size:1.47cqw;line-height:1.5}
+.army-roll .funded .roll-message{font-size:1.32cqw}
+.army-roll .roll-grant,.army-roll .roll-funds{position:absolute;left:10%;width:80%;align-items:center;justify-content:space-between;padding:0 1.15cqw;font:inherit;font-size:1.65cqw}
+.army-roll .roll-grant:not([hidden]){display:flex;bottom:28%;height:10.5%;border:0;background:var(--wa-sumi);color:#fff2ce}
+.army-roll .roll-funds{display:flex;bottom:12%;color:#604627}
+.army-roll .roll-funds strong{color:#113f52}
+.army-roll .funded .roll-issued{position:absolute;bottom:26%;left:14%;color:#113f52;font-size:1.65cqw}
+.army-roll .paper-byline{white-space:nowrap;font-size:1.4cqw}
+.army-roll .roll-sheet button span:last-child{font-size:1.27cqw;white-space:nowrap}
+.army-roll :is(.roll-grant,.roll-done):hover{filter:brightness(1.22)}
+.army-roll .roll-done:focus::before{content:"▸";position:absolute;left:1.6cqw}
+#field .award-layer{backdrop-filter:blur(.23cqw);background:#0d0b095c}
+.award-layer .amount-paper{width:55.5cqw;height:28.8cqw;padding:2.7cqw 3.9cqw}
+.award-layer .amount-title{width:100%;font-size:2.18cqw;color:#143e52;border-bottom:1px solid #695332;padding-bottom:1.45cqw}
+.award-layer :is(.paper-icon,.amount-hint,.amount-unit){display:none}
+.award-layer .amount-prompt{font-size:1.5cqw;color:#655239;margin:1.45cqw 0 1.5cqw}
+.award-layer .amount-row,.award-layer .amount-actions{width:100%;justify-content:space-between}
+.award-layer .amount-box{background:#b5915624;border:0;box-shadow:none;padding:0}
+.award-layer .amount-box input{width:21cqw;font-size:2.32cqw;padding:.55cqw}
+.award-layer .amount-box input:focus{background:none}
+.award-layer .paper-button{width:11cqw;height:3.65cqw;font-size:1.8cqw}
+.award-layer .amount-total{font-size:1.64cqw;color:#153f52;margin-top:.8cqw}
+.award-layer .amount-box input[aria-invalid=true],.award-layer .amount-row:has([aria-invalid=true])+.amount-total{color:#8e3018}
+.award-layer .paper-button.amount-quick{height:3.6cqw;font-size:1.72cqw}
 #field:not([data-mode=free]){background:linear-gradient(transparent 55%,#120e051a 73%,#100c0644)}
 #field .utterance{position:absolute;left:4.65%;bottom:4.3%;width:61%;height:28.5%;color:#302012;animation:unroll .19s ease-out;background:#e1ccab var(--paper) 5% 12%/376% auto;border:.18cqw double #816645;box-shadow:inset 0 0 0 .37cqw #e3c89d,inset 0 0 0 .51cqw #a28357,0 .3cqw 1.3cqw #130d0599}
 #field .speaker{position:absolute;left:4%;top:-6%;min-width:24%;text-align:center;padding:.6cqw 1.85cqw;background:linear-gradient(90deg,#223c4d,#122b40);clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%);color:#fff0cc;font-size:1.92cqw;letter-spacing:.12em;border-left:.5cqw double #d3b884}
