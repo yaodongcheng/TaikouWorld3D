@@ -24,6 +24,9 @@ const court={
   victory:[welcome,['lord','归蝶，我成功了！我军打倒了今川义元！'],congratulations],
   escape:[welcome,['lord','今川军虽败，义元却走脱了。'],['spouse','您能平安回来，我就放心了。']],
   returnHome:[welcome,['lord','归蝶，我回来了。'],['spouse','一路辛苦了。']],
+  restHome:[[null,'自宅',['歇息至明晨','返回']]],
+  receive:[['envoy','我是鸣海城代冈部元信。此番奉使而来，烦请通报。']],
+  settlement:[['lord','我已将义元首级交还冈部元信。鸣海城归我织田家了。']],
   overnight:[[null,'御殿',['歇息至明晨','返回']]],
   visitor:[['guard','主公，今川家的使者冈部元信在此求见。',null,89]],
   petition:[['envoy','在下冈部元信，奉今川家之命镇守鸣海。',null,90],
@@ -120,6 +123,7 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
     const a=person('spouse')
     place('spouse',spots.palace.x+1.25,spots.palace.y+1.6,'在御殿内候归')
     a.outside=false
+    a.careerSite=person('lord').careerSite
     turn(a,spots.gate)
   }
   awaitReturn()
@@ -147,70 +151,123 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
         r?.escapeReported?'escape':'returnHome')
     }
     if(h.step==='rest')return say('overnight')
-    if(g.envoyWaiting(d.battle))say(h.step==='notice'?'visitor':'petition')
+    if(g.petitionView(d.battle)===h.step)say(h.step==='notice'?'visitor':'petition')
+  }
+  function greetHousehold(h){
+    const chief=person('lord'),spouse=person('spouse')
+    if(dist(chief,spouse)>=2.6||spouse.outside)return
+    spouse.careerSite??=chief.careerSite
+    const news=g.shareHomecoming(d.battle,chief.id,spouse.id)
+    if(!news)return
+    know(spouse,'夫君已从桶狭间归来')
+    if(news.fallen)know(spouse,'义元战死')
+    if(news.escaped)know(spouse,'义元脱身')
+    turn(chief,spouse);turn(spouse,chief)
+    spouse.duty.work='在殿内休息'
+    h.greeted=true
+    if(h.step==='welcome')h.step='rest'
   }
   function finishCourt(h,scene){
-    const chief=me()
-    if(scene==='overnight'){
+    if(scene==='receive'){
+      if(g.receiveEnvoy(d.battle))know(me(),'冈部元信以今川家使者身份来访')
+    }else if(scene==='settlement'){
+      know(me(),'主公告知鸣海城归织田家')
+    }else if(scene==='overnight'||scene==='restHome'){
       h.since=g.time
       h.until=(Math.floor(g.time/day)+1)*day
       h.step='sleep'
-      chief.duty.work='歇息'
+      me().duty.work='歇息'
     }else if(scene==='visitor'){
-      know(chief,'冈部元信以今川家使者身份来访')
-      h.step='audience'
-      release('guard')
-      const envoy=person('envoy')
-      place('envoy',spots.palace.x-1.1,spots.palace.y+1.25,'奉使请还主君首级')
-      envoy.outside=false
-      turn(envoy,spots.gate)
+      if(g.announceEnvoy(d.battle)){
+        h.step='audience'
+        stageVisitors(h)
+      }
     }else if(scene==='petition'){
       if(g.grantPetition(d.battle)){
-        for(const a of [chief,person('envoy')])know(a,'归还义元首级，鸣海城归织田家')
         note('接收鸣海城')
         h.step='granted'
         h.reportUntil=g.time+15
       }else h.step='done'
-      const envoy=person('envoy')
-      envoy.approach={...spots.gate}
-      envoy.duty.work='返回鸣海'
+      stageVisitors(h)
     }else{
-      const spouse=person('spouse')
-      know(spouse,'夫君已从桶狭间归来')
-      if(scene==='triumph'||scene==='victory')know(spouse,'义元战死')
-      if(scene==='escape')know(spouse,'义元脱身')
-      spouse.duty.work='在殿内休息'
-      h.step='rest'
+      greetHousehold(h)
     }
     next(d.stage)
     if(h.step==='sleep')phase('sleep')
   }
+  function stageVisitors(h){
+    const scene=g.courtScene(d.battle),envoy=person('envoy'),guard=person('guard')
+    if(h.visitors===scene)return
+    h.visitors=scene
+    if(scene==='gate'){
+      if(guard!==me()){
+        place('guard',spots.gate.x+1.15,spots.gate.y+1.3,'等候禀报来使')
+        turn(guard,spots.palace)
+      }
+      place('envoy',spots.gate.x-1.15,spots.gate.y-.8,'等候通报')
+      envoy.outside=false
+      turn(envoy,guard)
+      h.step='notice'
+    }else if(scene==='hall'){
+      know(person('lord'),'冈部元信以今川家使者身份来访')
+      know(guard,'已向主公禀报冈部元信来访')
+      release('guard')
+      guard.duty.work='巡视城门'
+      // Keep the visitor walking when the controlled actor is at the gate.
+      const goal={x:spots.palace.x-1.1,y:spots.palace.y+1.25}
+      if(envoy.outside||dist(envoy,me())>6)place('envoy',goal.x,goal.y,'奉使请还主君首级')
+      else envoy.approach=goal
+      envoy.outside=false
+      envoy.duty.work='奉使请还主君首级'
+      turn(envoy,spots.gate)
+      h.step='audience'
+    }else{
+      if(h.step==='notice'||h.step==='audience')release('guard')
+      if(!envoy.outside){
+        envoy.approach={...spots.gate}
+        envoy.duty.work='返回鸣海'
+      }
+      if(scene==='departed'){
+        know(guard,'已向主公禀报冈部元信来访')
+        for(const a of [person('lord'),envoy])know(a,'归还义元首级，鸣海城归织田家')
+        h.reportUntil??=g.time+15
+        h.step='granted'
+      }else if(h.step==='notice'||h.step==='audience')h.step='done'
+    }
+  }
   function updateCourt(h){
+    if(me().id!==h.leader&&!h.greeted&&['welcome','sleep'].includes(h.step))greetHousehold(h)
     if(h.step==='granted'&&g.time>=h.reportUntil)h.step='done'
     if(h.step==='sleep'){
       me().moving=false
       g.advance(Math.min(900,Math.max(0,h.until-g.time)))
       if(g.time-h.since>=(h.until-h.since)/2)person('spouse').outside=true
       if(g.time<h.until)return true
-      me().duty.work='在殿内处理政务'
+      me().duty.work=me()===hero?'在家休整':'在殿内处理政务'
       h.step='morning'
       resume()
       note('翌晨起身')
     }
-    if(h.step==='morning'&&g.envoyWaiting(d.battle)){
-      place('guard',spots.gate.x+1.15,spots.gate.y+1.3,'等候禀报来使')
-      turn(person('guard'),spots.palace)
-      h.step='notice'
-    }
-    if((h.step==='notice'||h.step==='audience')&&!g.envoyWaiting(d.battle)){
-      release('guard')
-      person('envoy').outside=true
-      h.step='done'
-    }
+    stageVisitors(h)
     return false
   }
   function task(){
-    if(s.phase==='free'&&d.homecoming?.leader===me().id)return homeTask(d.homecoming)
+    if(s.phase==='free'&&d.homecoming){
+      const h=d.homecoming,a=me()
+      if(h.leader===a.id)return homeTask(h)
+      if(a===person('guard')){
+        const duty=g.petitionView(d.battle)
+        if(duty==='receive'||duty==='report'){
+          const target=duty==='receive'?{...person('envoy'),name:'来使'}:person('lord')
+          return {kind:'来使',title:duty==='receive'?'到城门问明来意':'入殿禀报来使',
+            detail:duty==='receive'?'有人在城门等候通报。':'将冈部元信来访一事禀报主公。',
+            target,subject:target.name,action:'交谈',ready:!target.outside&&dist(a,target)<2.6,duty}
+        }
+      }
+      if(a===hero&&d.stage==='returned'&&['welcome','rest'].includes(h.step)&&dist(a,home)<2.2)
+        return {kind:'日程',title:'回家歇息',detail:'可回自宅歇息至明晨。',target:{...home,name:'自宅'},
+          subject:'自宅',action:'歇息',ready:dist(a,home)<2.2,duty:'restHome'}
+    }
     if(!enabled()||s.phase!=='free')return
     const gate=spots.gate,lord=person('lord'),friend=person('friend'),messenger=person('courier'),nene=person('neighbor')
     const step=(kind,title,detail,target,action,subject=target.name,r=2.6)=>({
@@ -245,7 +302,10 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
     if(!t?.ready)return false
     const stage=d.stage
     note(t.action+' · '+t.subject)
-    if(d.homecoming?.leader===me().id)attend(d.homecoming,t)
+    if(t.duty){
+      if(t.duty!=='restHome')s.partner=t.target.role
+      say(t.duty==='report'?'visitor':t.duty)
+    }else if(d.homecoming?.leader===me().id)attend(d.homecoming,t)
     else if(stage==='leisure'&&t.action==='交谈')say('visit')
     else if(['leisure','visit'].includes(stage))show('','五月初一　辰时',['休息到评定','返回'],'rest')
     else if(stage==='resting')next('visit')
@@ -379,7 +439,7 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
       d.homecoming.arrived=true
       person('lord').duty.work='在殿内处理政务'
     }
-    if(d.homecoming?.leader===me().id&&updateCourt(d.homecoming))return true
+    if(d.homecoming&&updateCourt(d.homecoming))return true
     if(d.farewell&&dist(hero,person('neighbor'))>5){
       delete d.farewell
       release('neighbor')
@@ -676,10 +736,10 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
     const post=s.trip.post,body=g.disbandAtHome(d.battle,hero.id)
     if(!body)return false
     const chief=person('lord')
-    if(post){
-      Object.assign(chief,g.disbandAtHome(d.battle),spots.gate,{facts:post.facts,moving:false,heading:0})
+    if(post||d.after.won&&g.state().people[chief.id].alive){
+      Object.assign(chief,g.disbandAtHome(d.battle,chief.id),spots.gate,{facts:post?.facts??chief.facts,moving:false,heading:0})
       turn(chief,spots.palace)
-      d.homecoming={leader:chief.id,arrived:false}
+      d.homecoming={leader:chief.id,arrived:false,visitors:null}
       awaitReturn()
       know(chief,'率军返回'+sc.sites[s.trip.from].name)
     }
@@ -691,7 +751,14 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
     for(const role of ['lord','friend','guard','elder']){
       const a=person(role)
       release(role)
-      if(post&&a===chief){a.duty.work='班师归城';continue}
+      if(d.homecoming&&a===chief){
+        a.duty.work='班师归城'
+        if(!post){
+          a.x+=1.25
+          a.approach={...spots.palace}
+        }
+        continue
+      }
       ;[a.x,a.y]=a.duty.stations[0]
       a.duty.work='归城休整'
     }
@@ -715,8 +782,7 @@ export function dispatch({s,g,sc,script,hero,me,person,home,spots,show,phase,res
     if(s.trip.post?.detached)return readFlank(line,index)
     if(line.stage==='station'){
       if(line.gift){
-        const a=person('lord')
-        if(!a.valuables?.includes(line.gift))a.valuables=[...(a.valuables??[]),line.gift]
+        if(!g.acceptHeirloom(d.battle))return false
         know(me(),'收下了'+line.gift)
       }
       if(line.choices){

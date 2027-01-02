@@ -1,7 +1,7 @@
 import {fieldArmy} from '../src/combat/field-army.mjs'
 import {fighter,melee} from '../src/combat/melee.mjs'
 import {commandRanks} from '../src/ai/battle-line.mjs'
-import {companyFront,planCompanyAwards} from '../src/ai/chronicle.mjs'
+import {companyFront,planCompanyAwards,courtDuty} from '../src/ai/chronicle.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createSlots} from '@astra/engine/motion'
@@ -10,6 +10,15 @@ import {eliteDecision} from '../src/ai/elite.mjs'
 import {fightLane,orderVolley,advanceReserve,escortGuard} from '../src/ai/assault.mjs'
 import {coordinateAttackers} from '../src/ai/training.mjs'
 import {defenseMemory,readWindup} from '../src/ai/tactics.mjs'
+
+test('战后职分只根据当事人所知，胜利、通报和交涉不互相代替',()=>{
+  assert.equal(courtDuty({duty:'commander',victory:true,atBattle:true}),'return')
+  assert.equal(courtDuty({duty:'herald',victory:true,atCourt:true}),null)
+  assert.equal(courtDuty({duty:'herald',received:true,atCourt:true}),'announce')
+  const host={duty:'host',atCourt:true,offer:true,confirmed:true}
+  assert.equal(courtDuty(host),'accept')
+  for(const k of ['offer','confirmed','atCourt'])assert.equal(courtDuty({...host,[k]:false}),null)
+})
 
 test('战后按各备战功拟赏，同功同额，不能动用超过现有军费的二十分之一',()=>{
   const rows=[['chief',50,false],['one',8,true],['two',4,true],['three',4,true],['four',null,true]]

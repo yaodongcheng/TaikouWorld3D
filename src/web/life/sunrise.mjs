@@ -77,7 +77,8 @@ export function sunrise(map,script={}){
   sc.sites.pass.headquarters={unit:'ima',x:0,z:-23,rear:-26.5,width:3.6}
   // DX-play-02 078–080. The battlefield decides whether the blade can be recovered.
   sc.sites.pass.headquarters.heirloom={holder:'yoshimoto',item:'宗三左文字'}
-  sc.sites.pass.headquarters.petition={unit:'narumi',envoy:cast.envoy[0],site:'narumi',exit:'kutsu'}
+  sc.sites.pass.headquarters.petition={unit:'narumi',envoy:cast.envoy[0],site:'narumi',exit:'kutsu',
+    hostUnit:sc.people[cast.lord[0]].unit,herald:cast.guard[0],audienceDay:86400}
   sc.companyPlans={oda:line(sc.units.oda.leader,cast.retainer[0]),ima:line(sc.units.ima.leader)}
   const lines=openingLines.map(([role,text,tag,frame])=>[role,script[frame]??text,tag,frame])
   return {sc,local,lines,script}

@@ -370,12 +370,18 @@ export async function townScene(canvas,{craft,ground,actors},play){
   function direct(game,dt){
     const a=game.player,b=game.partner,s=game.area
     const h=groundAt(a),which=s.phase
+    const dais=district?91.65:31.35
+    const deep=game.place==='御殿'&&a.y>dais+1.25
     if(character!==a.id||site!==a.careerSite){
       site=a.careerSite
       character=a.id
       const facing=site==='town'?(district?-.8:-Math.PI/2):
         game.place==='自宅'?Math.PI:game.place==='御殿'?Math.PI/2:Math.atan2(-Math.cos(a.heading),Math.sin(a.heading))
-      reset(facing,a,game.place==='自宅'||game.place==='御殿')
+      const partner=deep&&game.context?.target
+      // A seated commander may be at the rear wall when control changes.
+      // Frame the nearby visitor on entry, then leave the stick in control.
+      const offset=partner?Math.sign(a.x-partner.x)*.86:0
+      reset(facing+offset,a,game.place==='自宅'||game.place==='御殿')
     }
     // Keep movement camera-relative until the stick is released. A wall can compress
     // the outdoor boom to a near-vertical view in this narrow room.
@@ -404,22 +410,35 @@ export async function townScene(canvas,{craft,ground,actors},play){
       const rise=district?.rise??0
       camera.position.set(-5.15,1.52+rise,-2.21)
       camera.lookAt(-7.85,1.14+rise,-3.03);fov=49
+    }else if(b&&which==='dispatch'&&deep&&b.y>dais-.2){
+      // The usual reverse shot can be outside the room when the two
+      // positions are swapped. Use the open side of the dais for both.
+      const x=(a.x+b.x)/2,y=(a.y+b.y)/2
+      const speaker=s.text?.role===a.role?a:b
+      camera.position.set(x,h+1.66,-Math.min(a.y,b.y)+2.55)
+      camera.lookAt(x+(speaker.x-x)*.17,h+1.21,-y)
+      fov=39
     }else if(b&&which==='dispatch'&&s.text?.role===a.role&&game.place==='御殿'){
       // Reverse angle from the same side of the conversation. Stay inside
       // the shallow dais even when the visitor is against the back wall.
       const d=Math.hypot(b.x-a.x,b.y-a.y)||1
       const u=(b.x-a.x)/d,v=(b.y-a.y)/d
       const gap=Math.max(.56,2.5-d)
-      camera.position.set(b.x+u*gap+v*1.05,h+1.62,-Math.min(b.y+v*gap-u*1.05,(district?91.65:31.35)+2.35))
+      camera.position.set(b.x+u*gap+v*1.05,h+1.62,-Math.min(b.y+v*gap-u*1.05,dais+2.35))
       camera.lookAt(a.x+v*.34,h+1.29,-a.y+u*.34)
       fov=39
     }else if(b){
       const d=Math.hypot(b.x-a.x,b.y-a.y)||1
       const u=(b.x-a.x)/d,v=(b.y-a.y)/d
-      const gap=Math.max(1.05,Math.min(2.35,3.45-d))
-      const side=game.place==='自宅'?.56:1.06
-      camera.position.set(a.x-u*gap+v*side,h+1.64,-a.y+v*gap+u*side)
-      camera.lookAt(b.x-v*.73,groundAt(b)+1.22,-b.y-u*.73)
+      // At arm's length, shoot across the pair so a shoulder cannot
+      // hide the listener. Leave free look and confined interiors alone.
+      const close=which==='dispatch'&&game.place!=='御殿'&&game.place!=='自宅'&&d<1.5
+      const gap=close?.24:Math.max(1.05,Math.min(2.35,3.45-d))
+      const side=close?2.24:game.place==='自宅'?.56:1.06
+      const eyeY=a.y-v*gap-u*side
+      camera.position.set(a.x-u*gap+v*side,h+1.64,game.place==='御殿'?-Math.min(eyeY,dais+2.35):-eyeY)
+      if(close)camera.lookAt((a.x+b.x)/2,groundAt(b)+1.23,-(a.y+b.y)/2)
+      else camera.lookAt(b.x-v*.73,groundAt(b)+1.22,-b.y-u*.73)
       fov=40
     }else if(which==='dialogue'){
       camera.position.set(a.x+.91,h+1.53,-a.y-2.15)

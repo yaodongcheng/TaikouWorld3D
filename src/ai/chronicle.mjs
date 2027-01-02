@@ -7,6 +7,15 @@
 import {searchPlan,regressGoals} from './owari.mjs'
 export {casualtyShock} from './tactics.mjs'
 
+// A local postwar duty. Each actor sees only their own sighting, orders
+// or delivered message. Control, travel and authority are checked by the world.
+export function courtDuty({duty,victory,atBattle,received,atCourt,offer,confirmed}){
+  if(duty==='commander'&&victory&&atBattle)return 'return'
+  if(duty==='herald'&&received&&atCourt)return 'announce'
+  if(duty==='host'&&atCourt&&offer&&confirmed)return 'accept'
+  return null
+}
+
 // Pay from the commander's own roll. A point is worth at most one kan,
 // with a twentieth of the available purse reserved as the ceiling per win.
 // Scale down together, leaving rounding remainders with the army.

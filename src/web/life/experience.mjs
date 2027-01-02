@@ -515,7 +515,9 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       return {kind:'归城',title:'清洲城 · 回御殿',detail:'各备已解散休整。穿过城门，直行回御殿。',target:{...missionSpots.palace,name:'御殿'}}
     }
     if(me()===hero&&s.council.dispatch.stage==='returned')
-      return {kind:'日程',title:'自由行动',detail:'已经回到清洲。'}
+      return {kind:'日程',title:'自由行动',detail:hero.facts.includes('主公告知鸣海城归织田家')?
+        '主公已告知鸣海城归织田家。':homecoming&&['welcome','rest'].includes(homecoming.step)?
+          '已回到清洲。可回自宅休息至明晨。':'已经回到清洲。'}
     const cue=encounter()
     if(cue){
       if(cue.role==='courier'||cue.role==='elder'||cue.role==='neighbor'){
@@ -598,6 +600,8 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     if(action==='复命')return startReport()
     if(locationOf(a)==='御殿'){
       s.partner='lord';turn(a,person('lord'));turn(person('lord'),a)
+      if(s.council.dispatch.homecoming&&!a.facts.includes('主公告知鸣海城归织田家')&&
+         g.hearSettlement(s.council.dispatch.battle,person('lord').id))return journey.say('settlement')
       return show('lord',script[50]??'有什么事？',['请教战略','告辞'],'topic')
     }
     if(!a.visited){
@@ -780,6 +784,12 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     if(g.paused)return
     const a=me(),p=s.phase
     if(p==='sleep'&&s.council.dispatch.homecoming?.step==='sleep'){
+      // A resting resident must not freeze another returning person's walk.
+      const chief=person('lord')
+      if(chief!==a&&chief.approach){
+        for(let i=0;i<900&&dist(chief,chief.approach)>.09;i++)move(chief,chief.approach,.15,district)
+        if(dist(chief,chief.approach)<.09)delete chief.approach
+      }
       journey.tick(dt)
       return
     }
@@ -807,8 +817,8 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
         other.moving=true
         if(dist(other,other.approach)<.09){
           delete other.approach
-          if(other.role==='envoy')other.outside=true
-          else turn(other,hero)
+          if(other.role==='envoy'&&dist(other,missionSpots.gate)<.1)other.outside=true
+          else turn(other,other.role==='envoy'?person('lord'):hero)
         }
         continue
       }

@@ -10,7 +10,7 @@ import {bodyState} from '../personal.mjs'
 import {withinReach} from '../signals.mjs'
 import {mobilize, validateCorps, staffActions, staffOrder, staffView} from '../corps.mjs'
 import {decide} from '../../../ai/owari.mjs'
-import {agentDecision,prepareObjectives,forecastObjectives,companyFront,relieveCompanies,casualtyShock,planCompanyAwards} from '../../../ai/chronicle.mjs'
+import {courtDuty,agentDecision,prepareObjectives,forecastObjectives,companyFront,relieveCompanies,casualtyShock,planCompanyAwards} from '../../../ai/chronicle.mjs'
 import {createRandom} from '@astra/engine/simulation'
 
 const clone = value => structuredClone(value)
@@ -120,11 +120,15 @@ export function checkChronicle(sc, map, state) {
     const transit=q.state==='travelling'||q.state==='returning'
     if(!plan||!['sent','travelling','waiting','returning','closed','cancelled'].includes(q.state)||
        ['unit','envoy','site','exit'].some(k=>q[k]!==plan[k])||
-       sc.units[sc.people[q.host]?.unit]?.home!==q.home||!sc.sites[q.home]||
+       sc.people[q.host]?.unit!==plan.hostUnit||sc.units[sc.people[q.host]?.unit]?.home!==q.home||!sc.sites[q.home]||
        !mail||mail.to!==q.envoy||mail.claims?.fallen!==camp.heirloom.holder||mail.claims.skirmish!==q.battle||
        !!q.away!==(transit||q.state==='waiting')||!!q.path!==transit||
        transit&&(!q.path.legs?.length||!Number.isFinite(q.path.start+q.path.end))||
        q.away&&mail.status!=='delivered'||
+       q.received&&!state.events.some(e=>e.id===q.received&&e.kind==='visitor_arrived'&&
+         e.actor===q.envoy&&e.target===plan.herald&&e.detail.skirmish===q.battle)||
+       q.announced&&!state.events.some(e=>e.id===q.announced&&e.kind==='visitor_report'&&
+         e.actor===plan.herald&&e.target===q.host&&e.detail.skirmish===q.battle)||
        q.granted&&!state.events.some(e=>e.id===q.granted&&e.kind==='cession'&&e.actor===q.envoy&&
          e.target===q.host&&e.detail.site===q.site&&e.detail.skirmish===q.battle))
       throw Error('来使与传报或行程不符')
@@ -712,7 +716,7 @@ function witnessUnit(sc,w,observer,id,point=null) {
   }
 }
 
-function updateUnits(sc, w, emitted) {
+function updateUnits(sc, w, emitted, arrived) {
   for (const [unitId, unit] of Object.entries(w.units)) {
     if (!unit.path || w.now < unit.path.end) continue
     const order = unit.order && w.orders.find(o => o.id === unit.order)
@@ -741,6 +745,7 @@ function updateUnits(sc, w, emitted) {
       if (emitted) pushEvent(w, 'rally', unitId, unit.at, members, {site:unit.at})
     }
     if (emitted) evaluateOpportunities(sc, w, emitted)
+    if(unit.at===unit.home)arrived?.(unitId)
   }
 }
 
@@ -1721,12 +1726,14 @@ export function chronicle(sc, map, options = {}, saved = null) {
   }
 
   function commit() {
-    updateUnits(sc,w,true)
+    updateUnits(sc,w,true,returnToCourt)
     restUnits(sc,w,true)
     detectSkirmishes(sc,w,true)
     encounterColumns(sc,map,w,sweep)
     const before=w.aftermath.length
     resolveSkirmishes(sc,w,true,fieldLock,map)
+    // Distribute news on the world clock, independent of the current seat.
+    if(w.mode==='career')for(let i=before;i<w.aftermath.length;i++)notifyGarrison(w.aftermath[i])
     // Only a newly closed battle can prompt the autonomous lord. Reading
     // the roll, loading a save or handing back control cannot replay it.
     const issuer=w.warChest?.issuer
@@ -1944,8 +1951,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       reliefWounded:!!first&&first.leader!==file.leader&&record.wounded.includes(first.leader)}:null
     const camp=sc.sites[record.site]?.headquarters,heirloom=camp?.heirloom
     const recovered=heirloom&&own.side===record.winner&&camp.unit!==unit&&leaderOf(sc,w,unit)===viewer&&
-      personal?.fallen?.includes(heirloom.holder)&&w.people[heirloom.holder]?.alive===false&&
-      w.events.some(e=>e.kind==='fallen'&&e.actor===heirloom.holder&&e.detail.skirmish===id&&e.witnesses.includes(viewer))
+      knowsLoss(id,viewer,heirloom.holder)
     return {id:record.id,skirmish:id,rounds:record.rounds,won:own.side===record.winner,company,
       heirloom:recovered?{item:heirloom.item,owner:sc.people[heirloom.holder].name}:null,
       escapeReported:!!personal?.escaped?.witness,
@@ -1961,16 +1967,71 @@ export function chronicle(sc, map, options = {}, saved = null) {
       w.owners[q.site]===sc.units[q.unit].side&&leaderOf(sc,w,q.unit)===q.envoy&&
       canCommand(sc,w,q.envoy,q.unit)&&!w.riders[q.envoy]
   }
-  function notifyGarrison(id){
-    const battle=w.skirmishes[id],camp=sc.sites[battle?.site]?.headquarters
-    const plan=camp?.petition,host=w.control,home=w.people[host]?.careerSite
-    if(w.petition||!plan||!home||!battleReport(id)?.heirloom||!holdsFort(plan))return
+  function knowsLoss(id,viewer,holder){
+    if(w.people[holder]?.alive!==false)return false
+    const fact=w.people[viewer]?.knowledge.facts['fallen:'+id]
+    const witness=fact?.claims?.fallen===holder&&fact.claims.skirmish===id?fact.source:null
+    return w.events.some(e=>e.kind==='fallen'&&e.actor===holder&&e.detail.skirmish===id&&
+      (e.witnesses.includes(viewer)||e.witnesses.includes(witness)))
+  }
+  function notifyGarrison(record){
+    const id=record.skirmish,camp=sc.sites[record.site]?.headquarters,plan=camp?.petition
+    if(w.petition||!plan||!record.units.some(u=>u.id===camp.unit&&u.side!==record.winner)||
+       !record.units.some(u=>u.id===plan.hostUnit&&u.side===record.winner))return
+    const host=leaderOf(sc,w,plan.hostUnit),home=sc.units[plan.hostUnit].home
+    if(!w.people[host]?.alive||!record.witnesses.includes(host))return
     const loss=w.events.find(e=>e.kind==='fallen'&&e.actor===camp.heirloom.holder&&e.detail.skirmish===id)
+    if(!loss)return
+    // A commander outside the melee needs a real eyewitness from their own
+    // company. The report is not acquired by rendering the battle summary.
+    if(!knowsLoss(id,host,loss.actor)){
+      const observer=unitMembers(sc,w,plan.hostUnit).find(pid=>pid!==w.control&&loss.witnesses.includes(pid))
+      if(observer)sendMail(sc,map,w,true,{from:observer,to:host,kind:'report',topic:'fallen:'+id,
+        claims:{fallen:loss.actor,skirmish:id},observedAt:loss.time})
+    }
+    if(!holdsFort(plan))return
     const from=freeRunners(sc,w,camp.unit).find(pid=>loss.witnesses.includes(pid))
     if(!from)return
     const result=sendMail(sc,map,w,true,{from,to:plan.envoy,kind:'report',inPerson:true,
       topic:'fallen:'+id,claims:{fallen:loss.actor,skirmish:id},observedAt:loss.time})
-    if(result.ok)w.petition={...plan,battle:id,host,home,mail:result.mail.id,state:'sent'}
+    if(result.ok)w.petition={unit:plan.unit,envoy:plan.envoy,site:plan.site,exit:plan.exit,
+      battle:id,host,home,mail:result.mail.id,state:'sent',regroupAt:w.now+300}
+  }
+  function returnToCourt(unit){
+    if(w.mode!=='career')return
+    // Mid-march saves predate the dispatch. Resume only on a real arrival,
+    // never on load, taking control or opening the town screen.
+    const last=w.aftermath.findLast(r=>r.units.some(u=>u.id===unit))
+    if(!last||sc.sites[last.site]?.headquarters?.petition?.hostUnit!==unit)return
+    const host=leaderOf(sc,w,unit),u=w.units[unit]
+    if(!w.people[host]?.alive)return
+    w.people[host].careerSite=u.home
+    if(!w.petition)notifyGarrison(last)
+    if(host!==w.control)takeHeirloom(last.skirmish,host)
+    const q=w.petition
+    if(!q||q.battle!==last.skirmish||q.host!==host)return
+    const day=sc.sites[last.site].headquarters.petition.audienceDay
+    q.openAt=(Math.floor(w.now/day)+1)*day
+  }
+  function takeHeirloom(id,host){
+    const item=battleReportFor(id,host)?.heirloom?.item
+    if(!item)return false
+    if(!w.people[host].valuables?.includes(item))(w.people[host].valuables??=[]).push(item)
+    return true
+  }
+  function shareHomecoming(id,host,listener){
+    const report=battleReportFor(id,host),a=w.people[host],b=w.people[listener]
+    if(!report||!a.alive||!b?.alive||!a.careerSite||a.careerSite!==b.careerSite||
+       sc.people[listener]?.role!=='civilian')return null
+    const facts=b.knowledge.facts,key='homecoming:'+id+':'+host
+    if(!facts[key]){
+      const claims={returned:true}
+      if(report.heirloom)claims.fallen=report.heirloom.owner
+      else if(report.escapeReported)claims.escaped=true
+      facts[key]={claims,source:host,observedAt:w.now,arrivedAt:w.now}
+      pushEvent(w,'homecoming',host,listener,[host,listener],{skirmish:id,site:a.careerSite})
+    }
+    return {...facts[key].claims}
   }
   function travelEnvoy(q,to,state){
     const path=route(map,personPoint(sc,w,q.envoy),[pointOfSite(sc,to)],true)
@@ -1984,6 +2045,13 @@ export function chronicle(sc, map, options = {}, saved = null) {
   function updatePetition(){
     const q=w.petition
     if(!q||['closed','cancelled'].includes(q.state))return
+    const plan=petitionPlan(q),army=w.units[plan.hostUnit]
+    if(q.host!==w.control&&q.regroupAt&&w.now>=q.regroupAt&&army.at===w.skirmishes[q.battle].site&&
+       !army.skirmish&&!army.path&&!army.order&&!army.routed&&leaderOf(sc,w,plan.hostUnit)===q.host){
+      const action=courtDuty({duty:'commander',victory:battleReportFor(q.battle,q.host)?.won,atBattle:true})
+      if(action==='return'&&directMove(sc,map,w,true,q.host,{unit:plan.hostUnit,to:q.home}).ok)delete q.regroupAt
+      else q.regroupAt=w.now+300
+    }
     if(q.state==='sent'){
       const mail=w.mail.find(m=>m.id===q.mail)
       if(mail?.status==='transit')return
@@ -1991,7 +2059,21 @@ export function chronicle(sc, map, options = {}, saved = null) {
       return
     }
     if(q.state==='waiting'){
-      if(!holdsFort(q))travelEnvoy(q,q.site,'returning')
+      if(!holdsFort(q)||w.owners[q.home]!==sc.people[q.host].side||!w.people[q.host].alive){
+        travelEnvoy(q,q.site,'returning')
+        return
+      }
+      if(!audienceOpen(q)||w.control===q.envoy)return
+      const since=w.now-Math.max(q.openAt??0,q.arrival)
+      if(!q.received&&w.control!==plan.herald&&since>=12)receive(q)
+      if(w.control===q.host)return
+      if(!q.announced){
+        if(w.control===plan.herald||since<30)return
+        if(courtDuty({duty:'herald',received:!!q.received,atCourt:true})==='announce')announce(q)
+      }else if(w.now>=q.answerAt&&courtDuty({duty:'host',atCourt:true,offer:true,
+          confirmed:knowsLoss(q.battle,q.host,sc.sites[w.skirmishes[q.battle].site].headquarters.heirloom.holder)})==='accept'){
+        settlePetition(q)
+      }
       return
     }
     if(w.now<q.path.end)return
@@ -2014,17 +2096,88 @@ export function chronicle(sc, map, options = {}, saved = null) {
       q.state='closed'
     }
   }
-  function envoyWaiting(id){
+  function petitionPlan(q){
+    return sc.sites[w.skirmishes[q.battle].site].headquarters.petition
+  }
+  function audienceOpen(q){
+    const plan=petitionPlan(q),u=w.units[plan.hostUnit]
+    return q.state==='waiting'&&w.now>=(q.openAt??0)&&u.at===q.home&&!u.path&&!u.skirmish&&
+      (q.announced||unitMembers(sc,w,u.id).includes(plan.herald))&&
+      leaderOf(sc,w,u.id)===q.host&&w.people[q.host].alive&&w.people[q.host].careerSite===q.home&&
+      w.people[q.envoy].careerSite===q.home&&w.owners[q.home]===sc.people[q.host].side&&holdsFort(q)
+  }
+  function announce(q){
+    const {herald,hostUnit}=petitionPlan(q)
+    if(q.announced||!audienceOpen(q)||!unitMembers(sc,w,hostUnit).includes(herald))return false
+    if(!q.received&&!receive(q))return false
+    q.announced=pushEvent(w,'visitor_report',herald,q.host,[herald,q.host,q.envoy],
+      {skirmish:q.battle,envoy:q.envoy})
+    q.answerAt=w.now+45
+    w.people[q.host].knowledge.facts['envoy:'+q.battle]={
+      claims:{envoy:q.envoy},source:herald,observedAt:q.arrival,arrivedAt:w.now}
+    return true
+  }
+  function announceEnvoy(id){
     const q=w.petition
-    return q?.battle===id&&q.host===w.control&&q.state==='waiting'&&
-      w.people[q.host].careerSite===q.home&&w.people[q.envoy].careerSite===q.home&&
-      w.owners[q.home]===sc.people[q.host].side&&holdsFort(q)
+    return q?.battle===id&&(w.control===q.host||w.control===petitionPlan(q).herald&&!!q.received)&&announce(q)
+  }
+  function petitionView(id){
+    const q=w.petition
+    if(!q||q.battle!==id)return null
+    const {herald}=petitionPlan(q)
+    if(w.control===q.host&&q.granted)return 'granted'
+    if(!audienceOpen(q))return null
+    if(w.control===q.host)return q.announced?'audience':'notice'
+    if(w.control===herald&&!q.announced)return q.received?'report':'receive'
+    return null
+  }
+  function receiveEnvoy(id){
+    const q=w.petition
+    if(petitionView(id)!=='receive')return false
+    return receive(q)
+  }
+  function receive(q){
+    const {herald}=petitionPlan(q)
+    if(q.received||!audienceOpen(q))return false
+    q.received=pushEvent(w,'visitor_arrived',q.envoy,herald,[q.envoy,herald],{skirmish:q.battle})
+    w.people[herald].knowledge.facts['envoy:'+q.battle]={
+      claims:{envoy:q.envoy},source:q.envoy,observedAt:w.now,arrivedAt:w.now}
+    return true
+  }
+  // For staging the participants. Never return negotiations or their
+  // outcome to uninvolved people through the quest projection.
+  function courtScene(id){
+    const q=w.petition
+    if(!q||q.battle!==id)return null
+    if(q.granted)return 'departed'
+    if(audienceOpen(q))return q.announced?'hall':'gate'
+    return null
+  }
+  function hearSettlement(id,source){
+    const q=w.petition
+    if(!q?.granted||q.battle!==id||q.host!==source||!w.people[source].alive||
+       w.control===source||w.people[source].careerSite!==q.home||
+       sc.people[source].side!==sc.people[w.control].side||
+       w.units[personUnit(sc,w,w.control)]?.at!==q.home)return false
+    const fact=w.people[w.control].knowledge.facts
+    const key='cession:'+id
+    if(!fact[key]){
+      fact[key]={claims:{site:q.site,owner:sc.people[source].side},source,observedAt:w.events[q.granted-1].time,arrivedAt:w.now}
+      pushEvent(w,'settlement_report',source,w.control,[source,w.control],{skirmish:id,site:q.site})
+    }
+    return true
   }
   function grantPetition(id){
-    const q=w.petition
-    if(!envoyWaiting(id)||!battleReport(id)?.heirloom||!travelEnvoy(q,q.site,'returning'))return false
+    return petitionView(id)==='audience'&&settlePetition(w.petition)
+  }
+  function settlePetition(q){
+    const id=q.battle
+    if(!q.announced||!audienceOpen(q)||!battleReportFor(id,q.host)?.heirloom||
+       !travelEnvoy(q,q.site,'returning'))return false
     w.owners[q.site]=sc.people[q.host].side
     q.granted=pushEvent(w,'cession',q.envoy,q.host,[q.host,q.envoy],{site:q.site,skirmish:id})
+    for(const pid of [q.host,q.envoy])w.people[pid].knowledge.facts['cession:'+id]={
+      claims:{site:q.site,owner:w.owners[q.site]},source:q.host,observedAt:w.now,arrivedAt:w.now}
     return true
   }
   function disbandAtHome(id,member=w.control){
@@ -2033,7 +2186,6 @@ export function chronicle(sc, map, options = {}, saved = null) {
        !w.people[member]||personUnit(sc,w,member)!==unit.id)return null
     const a=w.people[member]
     a.careerSite=unit.at
-    if(member===w.control)notifyGarrison(id)
     // First aid permits walking in town. Keep the wound and its battle ID
     // on the roll, so the casualty cannot fight again or collect a deed.
     if(a.alive&&a.wounded&&a.hp===0)a.hp=1
@@ -2294,7 +2446,7 @@ export function chronicle(sc, map, options = {}, saved = null) {
       if (on) w.pause[reason] = true
       else delete w.pause[reason]
       return true
-    }, view, save, bindResident, bindCouncil, depart, column, musterReport, inquiryFor, detachmentReports, holdDetachment, frontReport, battleReport, companyRoll, payCompanies, disbandAtHome, envoyWaiting, grantPetition, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
+    }, view, save, bindResident, bindCouncil, depart, column, musterReport, inquiryFor, detachmentReports, holdDetachment, frontReport, battleReport, companyRoll, payCompanies, disbandAtHome, shareHomecoming, acceptHeirloom:id=>takeHeirloom(id,w.control), petitionView, courtScene, receiveEnvoy, announceEnvoy, grantPetition, hearSettlement, get time() { return w.now }, get control() { return w.control }, get epoch() { return w.epoch },
     get paused() { return Object.keys(w.pause).length > 0 }, state() { return clone(w) },
     lockField, unlockField, syncField, switchField, commitPersonal, fieldAdvance}
 }
