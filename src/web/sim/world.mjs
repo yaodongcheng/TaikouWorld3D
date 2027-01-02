@@ -1,6 +1,6 @@
 import {createFixedClock} from '@astra/engine/simulation'
 import {createSweep} from '@astra/engine/geometry'
-import {version,day,leaders,ownership,troops,validate,xy,distance,position,route} from './scenario.mjs'
+import {version,day,leaders,ownership,troops,unitHouses,validate,xy,distance,position,route} from './scenario.mjs'
 import {history,decide} from '../../ai/owari.mjs'
 import {signals,remember} from './signals.mjs'
 import {engage,exchange,fielded,strength} from './battle.mjs'
@@ -427,6 +427,10 @@ export function world(map,options={},saved=null){
   }
   return {advance,act,request,pause,frame,rate,reset,enterFront,fight,
     fieldStatus(){return {identity:w.units[w.control].name+'　·　军团长'}},
+    fieldHouse(id){
+      const unit=w.people[id]?.home
+      return unitHouses[unit]??w.units[unit]?.side
+    },
     campActor(){return leader(w)},
     stow(a){
       if(field||w.play!=='field'||a.id!=='oda')throw Error('当前不在砦外')

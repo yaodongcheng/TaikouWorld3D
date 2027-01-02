@@ -60,15 +60,24 @@ def formation_assets(root):
     pack['spark'] = particle('flares','fragment')
     source = (base/'actors.js').read_text('utf8')
     surface = shader((base/'surface.js').read_text('utf8'), 'surfaceModel')
-    # Rainy field lighting washes out the lab's thread-only team colours.
-    # Dye the existing metal zones with their existing army tints, retaining
-    # the sampled wear, skin, cloth, horses and both normal maps.
-    accent = 'base+=tint*.008;'
-    if surface.count(accent) != 1:
-        raise ValueError('Review field armour dye on the new material')
-    surface = surface.replace(accent, 'base=mix(base,base*tint*1.5+tint*.092,.58);')
-    pack['vertex'] = shader(source, 'vertexShader')
-    pack['fragment'] = shader(source, 'fragmentShader').replace('${surfaceModel}',surface)
+    # Replace the lab's team lacquer with the same garment masks as close combat.
+    first = surface.index('  if(!face&&!horse&&id!=5.)')
+    last = surface.index('  if(horse)base*=', first)
+    surface = surface[:first] + '  base=livery(base,local,id,unitKit);\n' + surface[last:]
+    # Match the close actors' overcast fill instead of the lab's hard noon sun.
+    surface = surface.replace('vec3 key=vec3(2.08,1.67,1.18);','vec3 key=vec3(.56,.57,.60);')
+    # The rank ShaderMaterial writes to the same output as MeshStandardMaterial.
+    # Convert once, after linear fog. Keep the bright noon reflection off the hats.
+    surface = surface.replace('vec3(1.4,1.12,.8)', 'vec3(.23,.23,.24)')
+    output = 'gl_FragColor=vec4(mix(rgb,mist,1.-exp(-d*d)),1.);'
+    if surface.count(output) != 1 or 'colorspace_fragment' in surface:
+        raise ValueError('Review field colour space on the new material')
+    surface = surface.replace(output, output.replace('mix(rgb,', 'mix(rgb*.46,') + '\n#include <colorspace_fragment>\n')
+    vertex = shader(source, 'vertexShader')
+    if vertex.count('void main(){') != 1:
+        raise ValueError('Review field instance layout')
+    pack['vertex'] = 'attribute vec4 fieldKit;varying vec4 unitKit;\n'+vertex.replace('void main(){','void main(){unitKit=fieldKit;')
+    pack['fragment'] = 'varying vec4 unitKit;\n'+shader(source, 'fragmentShader').replace('${surfaceModel}',surface)
     return pack
 
 

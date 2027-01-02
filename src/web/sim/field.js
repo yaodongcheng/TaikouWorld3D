@@ -117,7 +117,7 @@ if(assets.weather==='rain'){
   scene.add(shower)
 }
 const blocked=barrierTest(battleBarriers)
-const {fig,combat,officers}=await fieldFigures(scene,assets.field,tex,site?.clear??fieldSight(blocked),elevation)
+const {fig,combat,officers}=await fieldFigures(scene,assets.field,tex,site?.clear??fieldSight(blocked),elevation,assets.formations?.normals)
 combat.site=site
 const clearance=[viewClearance(site?((x,z,r,y)=>site.occluded(x,z,y,r)):blocked),viewClearance(barrierTest(campBarriers))]
 canvas.dataset.cast=[assets.field.oda.name,assets.field.foot.name].join(',')

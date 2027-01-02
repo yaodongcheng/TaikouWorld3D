@@ -11,6 +11,8 @@ export const names={
 export const gates={kiy:81,town:206,narumi:82,oka:78}
 export const ownership={kiy:'oda',zen:'oda',naka:'oda',washi:'oda',maru:'oda',narumi:'ima',odaka:'ima',oka:'ima'}
 export const leaders=['oda','ima']
+// A contingent can serve another army without changing its colours.
+export const unitHouses={matsu:'matsudaira'}
 export const troops=[
   // ID, banner, allegiance, origin, roll size, commander, standing objective, preparation seconds
   ['oda','织田信长','oda','kiy',160,null,'zen',900],

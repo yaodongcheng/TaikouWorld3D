@@ -37,6 +37,16 @@ function paintCrest(p,mark,ink){
     p.restore()
   }
   switch(mark){
+    case 'aoi':
+      // Three heart-shaped leaves, with space left between the stems.
+      p.save();p.lineWidth=1.2;circle(0,0,10.8,true)
+      radial(3,()=>{
+        p.beginPath();p.moveTo(0,-.9)
+        p.bezierCurveTo(-8.9,-6.7,-3.9,-10.7,0,-7.9)
+        p.bezierCurveTo(3.9,-10.7,8.9,-6.7,0,-.9)
+        p.closePath();p.fill()
+      })
+      p.restore();break
     case 'mokko':
       // Five lobes around the central karahana. Keep the ground visible
       // through the outline and between petals, even on the reverse side.

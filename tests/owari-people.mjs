@@ -100,7 +100,8 @@ assert.ok(!scene.children.some(s=>s.visible))
 // Use the actual packaged painter and solver. Record drawing commands here,
 // leaving the appearance and legibility check to the playable encounter.
 {
- const {fieldStandards}=await import('@owari/standards')
+ const {fieldStandards,fieldDye,houseMarks}=await import('@owari/standards')
+ const pose=field.clips.stand.data.subarray(0,392)
  const commands=[]
  const context=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{
    get:(target,key)=>target[key]??((...args)=>commands.push([key,...args]))
@@ -133,6 +134,27 @@ assert.ok(!scene.children.some(s=>s.visible))
    assert.deepEqual(pos,start)
    assert.equal(second.material,fabric)
    assert.equal(field.children.length,2)
+   // No dependence on ally/enemy slot or the last costume rendered there.
+   const uid='ranker-41',markTex=houseMarks()
+   assert.equal(fieldDye(new T.Vector4(),'matsudaira',uid).w,3)
+   assert.deepEqual(fieldDye(new T.Vector4(),'unknown',uid).toArray(),[0,0,0,0])
+   for(const [index,house] of [[1,'ima'],[3,'ima'],[1,'oda'],[3,'matsudaira'],[1,undefined]]){
+     fig[index]({id:uid,hp:4},{x:0,y:0,yaw:0,pose},false,house)
+     const mesh=scene.children.find(o=>o.visible).children.find(o=>o.isSkinnedMesh)
+     const affected=[]
+     for(const [j,mat] of mesh.material.entries()){
+       const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>'}
+       mat.onBeforeCompile(shader)
+       if(!shader.uniforms.liveryKit)continue
+       affected.push(shader.uniforms.garment.value)
+       assert.equal(shader.uniforms.garment.value,sources.mori_shinsuke.groups[j].slot)
+       assert.equal(shader.uniforms.houseMarks.value,markTex)
+       assert.deepEqual(shader.uniforms.liveryKit.value,fieldDye(new T.Vector4(),house,uid))
+       assert.ok(shader.fragmentShader.includes('diffuseColor.rgb=livery('))
+     }
+     assert.deepEqual(affected,[4,7,9])
+     fig[index](null)
+   }
  }finally{
    if(old===undefined)delete globalThis.document
    else globalThis.document=old

@@ -20,6 +20,31 @@ const survey=process.execArgv.includes('--conditions=astra-test')
   ?{hash:'council-test',roster,grid:{march:(a,b)=>({status:'found',visited:1,path:[b]}),ford:()=>false,landing:({x,y})=>({x,y}),at:()=>1,afloat:()=>false,sight:()=>true}}
   :(await import('./world-grid.cjs')).default
 
+test('换位与换主不改松平军服，普通兵按实际名册归属着装',()=>{
+  const {sc}=sunrise(survey)
+  const detachment=sc.units.matsu
+  assert.equal(detachment.side,'ima')
+  const enemy=sc.units.maru
+  const state={units:{},people:{},companies:{},pause:{},riders:{},skirmishes:{
+    post:{id:'post',site:'maru',status:'active',next:180,units:['matsu','maru']}
+  }}
+  for(const unit of [detachment,enemy]){
+    const {id,members,leader}=unit
+    state.units[id]={}
+    state.companies[id]=[{number:1,arm:'spear',leader,members:members.slice(0,10)}]
+    for(const pid of members.slice(0,10))state.people[pid]={unit:id,alive:true,hp:8,max:8,stamina:100}
+  }
+  for(const side of ['ima','matsudaira'])for(const unit of [detachment,enemy]){
+    detachment.side=side
+    const g={state:()=>state,time:0,control:unit.leader,lockField(){},syncField(){}}
+    const {game,front}=createPersonal(g,sc,g.control,(...args)=>fieldArmy(...args,commandRanks))
+    assert.deepEqual(game.fieldHouses,unit===detachment?['matsudaira','oda']:['oda','matsudaira'])
+    for(const a of front.army.ranks)assert.equal(game.fieldHouse(a.pid),game.fieldHouses[a.team])
+    assert.equal(game.fieldHouse('unknown'),undefined)
+    assert.equal(detachment.side,side)
+  }
+})
+
 // Real 1582 cast, isolated contact. No claim that either campaign has
 // reached this encounter or that the six-person desk deploys companies.
 test('同一突阵换本能寺攻守双方，听见对方剧本，近卫护主不替玩家发令',()=>{

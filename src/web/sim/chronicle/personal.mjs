@@ -204,10 +204,12 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     return {name,words:words.replace('{name}',person.name),speaker:event.speaker}
   }
   const sideText = side => sc.factions?.[side]?.name || side
+  const livery=unit=>sc.units[unit]?.house??sc.units[unit]?.side
   const game = {
     get time() { return g.time },
     // Recompute from the columns on every entry, including older in-battle saves.
-    fieldHouses:columns?.map(({unit})=>sc.units[unit].side),
+    fieldHouses:columns?.map(({unit})=>livery(unit)),
+    fieldHouse:id=>livery(state.people[id]?.unit??sc.people[id]?.unit),
     companyStatus(){
       const info=army?.company()
       if(!info||controlId!==info.leader||controlId!==g.control)return null

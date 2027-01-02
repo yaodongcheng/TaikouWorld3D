@@ -2,7 +2,7 @@
 // carry places, people, units, authority, initial state and source-marked
 // historical opportunities. New events should be added here rather than by
 // editing another branch into the runtime.
-import {names, ownership, gates, troops, opening} from '../scenario.mjs'
+import {names, ownership, gates, troops, opening, unitHouses} from '../scenario.mjs'
 
 function materialize(def, mapHash) {
   const sites = structuredClone(def.sites)
@@ -22,6 +22,7 @@ function materialize(def, mapHash) {
     let i = 1
     while (members.length < size) add(unitId + '-' + i++)
     units[unitId] = {id: unitId, name: raw.name, side: raw.side, leader: raw.leader, home: raw.home,
+      house:raw.house??raw.side,
       at: raw.at ?? raw.home, members, size: members.length, goal: raw.goal ?? null,
       boss: raw.boss ?? null, prep: raw.prep ?? 0, kind: raw.kind || 'company',
       arms: raw.arms ? structuredClone(raw.arms) : {spear:1}}
@@ -103,7 +104,7 @@ export function buildOwari1560(map) {
     if (leaderId[id]) members[0] = leaderId[id]
     if (id === 'oda') { members[1] = 'mori_shinsuke'; members[2] = 'happi_koheita' }
     if (id === 'rear') members[1] = 'maeda_toshiie'
-    units[id] = {name, side, leader: members[0], home, at: home, members, size: n, goal, prep, boss, arms:arms[id]}
+    units[id] = {name, side, house:unitHouses[id], leader: members[0], home, at: home, members, size: n, goal, prep, boss, arms:arms[id]}
     for (const personId of members) {
       const isLeader = personId === members[0]
       people[personId] = isLeader

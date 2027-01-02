@@ -4,10 +4,98 @@ import {clothGrid,createCloth} from '@astra/engine/cloth'
 import {paintCrest} from '@owari/crests'
 
 // Battle dyes stay with the house. Unassigned houses wear plain linen.
+// All distances use the same cloth dyes and the same heraldry painter.
+// Colours below are linear albedo. Slot 0 is undyed (unidentified house).
 const heraldry=new Map([
-  ['oda',['#173c62','#fff0cc','mokko']],
-  ['ima',['#882427','#ffefcf','bars']]
+  ['oda',['#173c62','#fff0cc','mokko',.028,.185,.45]],
+  ['ima',['#882427','#ffefcf','bars',.53,.042,.025]],
+  ['matsudaira',['#254d39','#f4d08a','aoi',.036,.285,.119]]
 ])
+const order=[...heraldry.keys()]
+export function fieldDye(out,house,id){
+  const data=heraldry.get(house)
+  if(!data)return out.set(0,0,0,0)
+  // Small differences in dye strength survive roster swaps and promotion.
+  let h=0
+  for(let i=0;i<id.length;i++)h=(31*h+id.charCodeAt(i))|0
+  const k=.86+(h&7)*.04
+  return out.set(data[3]*k,data[4]*k,data[5]*k,order.indexOf(house)+1)
+}
+
+let marks
+export function houseMarks(){
+  if(marks)return marks
+  const canvas=document.createElement('canvas')
+  canvas.width=512;canvas.height=128
+  const p=canvas.getContext('2d')
+  for(const [i,key] of order.entries()){
+    p.save();p.translate(192+i*128,64);p.scale(5,5)
+    paintCrest(p,heraldry.get(key)[2],'#fff')
+    p.restore()
+  }
+  marks=new T.CanvasTexture(canvas)
+  return marks
+}
+
+// a10_0802 atlas in bind space: 4 jingasa, 7 coat, 9 waist and legs.
+// The vertex positions are shared by the skinned model and its baked LODs.
+export const liveryShader=`
+uniform sampler2D houseMarks;
+float monStamp(vec2 st,float index){
+  vec2 uv=clamp(st,-.98,.98)*.5+.5;
+  return texture2D(houseMarks,vec2((uv.x+index)*.25,uv.y)).a*
+    (1.-smoothstep(.91,1.,max(abs(st.x),abs(st.y))));
+}
+vec3 livery(vec3 base,vec3 p,float sheetId,vec4 kit){
+  if(kit.w<.5)return base;
+  float x=abs(p.x),y=p.y;
+  float value=dot(base,vec3(.27,.63,.10));
+  float shade=clamp(.105+2.55*sqrt(value),.16,1.14);
+  vec3 dyed=kit.rgb*shade;
+  vec3 ivory=(kit.w>2.5?vec3(.85,.51,.12):vec3(.89,.76,.51))*clamp(.32+shade*.67,.38,1.);
+  if(sheetId==4.){
+    float radius=length(p.xz);
+    float brim=smoothstep(.168,.176,radius)*(1.-smoothstep(.201,.21,radius));
+    base=mix(base,dyed,.79*brim);
+    vec2 stamp=vec2(p.x,(y-1.783)*1.82)/.064;
+    return mix(base,ivory,.85*monStamp(stamp,kit.w)*smoothstep(.052,.085,p.z));
+  }
+  if(sheetId==7.){
+    float sleeve=smoothstep(.19,.24,x);
+    // One light band, two narrow bands or an ochre cuff remain distinct
+    // when rain and low light make hue hard to read.
+    float binding=kit.w>2.5?1.-smoothstep(.015,.020,abs(x-.379)):
+      1.-smoothstep(.016,.022,abs(x-.30));
+    if(kit.w==2.)binding*=smoothstep(.003,.006,abs(x-.30));
+    float dyeCord=smoothstep(.014,.065,base.r-base.g);
+    base=mix(base,dyed,.81*sleeve+.55*dyeCord*(1.-sleeve));
+    base=mix(base,ivory,sleeve*.72*binding);
+    vec2 stamp=vec2(p.x,y-1.37)/(p.z>0. ? .064 : .083);
+    return mix(base,ivory,.74*monStamp(stamp,kit.w)*smoothstep(.077,.104,abs(p.z)));
+  }
+  if(sheetId==9.){
+    float belt=smoothstep(1.054,1.069,y);
+    float cord=smoothstep(.99,1.023,y)*smoothstep(.008,.045,base.r-base.g);
+    return mix(base,dyed,.83*max(belt,cord));
+  }
+  return base;
+}
+`
+export function dressInfantry(mat,slot,kit){
+  const previous=mat.onBeforeCompile,cache=mat.customProgramCacheKey()
+  mat.customProgramCacheKey=()=>cache+'-field-livery'
+  mat.onBeforeCompile=(shader,renderer)=>{
+    previous.call(mat,shader,renderer)
+    shader.uniforms.houseMarks={value:houseMarks()}
+    shader.uniforms.garment={value:slot}
+    shader.uniforms.liveryKit={value:kit}
+    shader.vertexShader='varying vec3 restPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n restPoint=position;')
+    shader.fragmentShader=liveryShader+'\nvarying vec3 restPoint;uniform vec4 liveryKit;uniform float garment;\n'+
+      shader.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\n diffuseColor.rgb=livery(diffuseColor.rgb,restPoint,garment,liveryKit);')
+  }
+}
 function dyedSilk(house){
   const [dye,ink,mark]=heraldry.get(house)??['#72634c','#ead3a4']
   const canvas=document.createElement('canvas')

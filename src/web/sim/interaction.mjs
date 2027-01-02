@@ -457,7 +457,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     }
     for(let i=0;i<fig.length;i++){
       const b=actors[i],label=tags[i]
-      fig[i](b,visible[i],camp)
+      fig[i](b,visible[i],camp,b&&sim.fieldHouse?.(b.id))
       label.hidden=true
       if(!b?.hp||!panel.hidden||b.side>0&&i!==partner||!i)continue
       if(activeFront?.army&&b.side<0&&b!==target&&!b.hit)continue
@@ -484,7 +484,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     const status=sim.fieldStatus?.(rig.yaw)
     const calls=panel.hidden&&!command?.active&&!skip&&status?.calls
     const speakers=calls?.length?new Map(calls.map(c=>[c.speaker,null])):null
-    ranks?.(activeFront?.army,camera,speakers,sim.fieldHouses)
+    ranks?.(activeFront?.army,camera,speakers,sim.fieldHouses,sim.fieldHouse)
     updateCall(calls,id=>{
       const rank=activeFront.army.ranks[id]
       if(!rank?.active||!rank.hp||site&&!site.clear({x:a.x,z:-a.y},rank))return

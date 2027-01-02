@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {fieldStandards} from '@owari/standards'
+import {fieldStandards,fieldDye,houseMarks,dressInfantry,liveryShader} from '@owari/standards'
 import {battlePresentation} from '@combat/character-pose'
 import {fieldCombat} from '@combat/pose'
 import {animationLOD,deformationThresholds,samplePoseRows,samplePose} from '@astra/engine/animation'
@@ -144,7 +144,7 @@ function grounded(geom,materials){
   }
   return {geom,materials,floor}
 }
-export async function fieldFigures(scene,pack,tex,line,height=()=>0){
+export async function fieldFigures(scene,pack,tex,line,height=()=>0,normals){
   const [oda,foot]=await Promise.all([model(pack.oda,tex),model(pack.foot,tex)])
   const bind=decode(pack.bind)
   for(const clip of Object.values(pack.clips))if(typeof clip.data==='string')clip.data=decode(clip.data)
@@ -152,19 +152,25 @@ export async function fieldFigures(scene,pack,tex,line,height=()=>0){
   combat.feedback.height=height
   const sword=fieldWeapon()
   const backs=new Map()
-  const opposing=foot.materials.map((m,i)=>{
-    const mat=m.clone()
-    if(i>=6)mat.color.setRGB(1.95,.75,.61)
-    return mat
-  })
-  for(const m of foot.materials.slice(6))m.color.setRGB(.82,1.25,1.95)
+  const panels=new Map()
+  await Promise.all(foot.materials.map(async(mat,i)=>{
+    const slot=pack.foot.groups[i].slot
+    if(![4,7,9].includes(slot))return
+    panels.set(mat,slot)
+    // The rank atlas already carries these normal maps. Reuse its weave,
+    // lacing and plate relief when this soldier enters close combat.
+    if(normals?.[slot]){
+      mat.normalMap=await tex('data:image/png;base64,'+normals[slot],false)
+      mat.normalMap.flipY=false
+      mat.normalScale.set(.78,-.78)
+    }
+  }))
   const build=(suit,i)=>{
     const {geom,materials,floor}=fittedModel(suit)
     const root=new T.Group()
     scene.add(root)
-    const {mesh,rig,writer}=skinnedCharacter(T,pack.parents,bind,{
-      geom,materials:i>2&&geom===foot.geom?opposing:materials
-    })
+    const {mesh,rig,writer}=skinnedCharacter(T,pack.parents,bind,{geom,materials})
+    const kit=new T.Vector4(0,0,0,0)
     // Reuse the camp's player sightline. Only fade pixels in front of the
     // player, after the original hair/cloth alpha test. Blades stay solid.
     const focus=i&&combat.site?.foreground
@@ -189,6 +195,15 @@ export async function fieldFigures(scene,pack,tex,line,height=()=>0){
       }
       return mat
     })
+    // Patch only the foot soldier's own panels. Keep borrowed pieces and
+    // individual armour untouched, and compose with the foreground fade.
+    mesh.material=mesh.material.map((mat,index)=>{
+      const slot=panels.get(materials[index])
+      if(slot==null)return mat
+      if(!focus)mat=mat.clone()
+      dressInfantry(mat,slot,kit)
+      return mat
+    })
     // As with the hand, take the projected Y-up socket, not the Z-up reference.
     const spine=writer.matrices[writer.map.indexOf(writer.rig.names.indexOf('spine_01'))]
     const back=new T.Vector3()
@@ -200,12 +215,13 @@ export async function fieldFigures(scene,pack,tex,line,height=()=>0){
       dispose(){
         scene.remove(root)
         rig.dispose()
-        if(focus)for(const mat of mesh.material)mat.dispose()
+        mesh.material.forEach((mat,j)=>{if(mat!==materials[j])mat.dispose()})
         if(suit.changedClothes)geom.dispose()
       },
-      draw(a,display,camp){
+      draw(a,display,camp,house){
         root.visible=!!a
         if(!a)return
+        fieldDye(kit,house,a.id)
         root.position.set(display.x,height(display.x,-display.y),-display.y)
         root.rotation.y=display.yaw
         writer.write(rig.boneMatrices,0,display.pose)
@@ -246,7 +262,7 @@ export async function fieldFigures(scene,pack,tex,line,height=()=>0){
     // returning from a save can reuse an existing slot with a different person.
     const rigs=new Map()
     let active=null
-    return (a,display,camp)=>{
+    return (a,display,camp,house)=>{
       if(i===0)backs.clear()
       if(!a){active?.hide();active=null;return}
       const body=named.has(a.id)?a.id:'foot'
@@ -266,7 +282,7 @@ export async function fieldFigures(scene,pack,tex,line,height=()=>0){
       }
       const next=rigs.get(suit)
       if(next!==active){active?.hide();active=next}
-      active.draw(a,display,camp)
+      active.draw(a,display,camp,house)
     }
   }
   const fig=Array.from({length:6},(_,i)=>wearer(i))
@@ -301,11 +317,14 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
   palette.set(decode(pack.horse.palette),mounted*58*16)
   bakeInfantry(bindInfantry(pack,T.Matrix4).poseWriter,palette,clips)
   const uniforms={frames:{value:poseTexture(T,palette,rows)},fabric:{value:fabric},relief:{value:relief},
+    houseMarks:{value:houseMarks()},
     lightMatrix:{value:new T.Matrix4()},shadeMap:{value:null},mist:{value:scene.fog.color},
     ink:{value:0},keyDirection:{value:sun.position.clone().normalize()},fieldMode:{value:0},haze:{value:.023}}
   const batches=[]
   function batch(geometry){
-    const b=characterBatch(T,scene,geometry,false,true,uniforms,pack.vertex,pack.fragment,()=>sun)
+    const b=characterBatch(T,scene,geometry,false,true,uniforms,pack.vertex,liveryShader+pack.fragment,()=>sun)
+    b.kit=new T.InstancedBufferAttribute(new Float32Array(b.body.count*4),4).setUsage(T.DynamicDrawUsage)
+    b.g.setAttribute('fieldKit',b.kit)
     b.g.instanceCount=0
     batches.push(b)
     return b
@@ -360,7 +379,9 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
     obj.position.set(x,y,z);obj.rotation.set(pitch,yaw,0,'YXZ');obj.updateMatrix()
     mesh.setMatrixAt(mesh.count++,obj.matrix)
   }
-  return (army,camera,speakers,houses)=>{
+  const kit=new T.Vector4()
+  return (army,camera,speakers,houses,fieldHouse)=>{
+    const house=a=>fieldHouse?.(a.pid)??houses?.[a.team]
     function standard(a,y,scale=1){
       const mount=(a.detail||a.command)&&backs?.get(a.pid)
       const x=mount?mount.x:a.x-.22*Math.sin(a.yaw),z=mount?mount.z:a.z-.22*Math.cos(a.yaw)
@@ -372,7 +393,7 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
       poles.setMatrixAt(poles.count++,obj.matrix)
       put(rods,u,y+3.60*scale,v,yaw,0,scale)
       put(caps,x,top,z,yaw,0,scale)
-      flags.show(houses?.[a.team],a,army.tick,u,y+3*scale,v,scale,yaw)
+      flags.show(house(a),a,army.tick,u,y+3*scale,v,scale,yaw)
     }
     const {named:leaders,backs}=officers?.(army)??{}
     for(const b of batches)b.g.instanceCount=0
@@ -433,6 +454,8 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
         stride:level===levels.length-1?4:1,interpolate:level<2})
       const weapon=!a.hp?'empty':a.role===4?'gun':a.role===2?'bow':'yari'
       const pieces=clothes[weapon][level]
+      fieldDye(kit,house(a),a.pid)
+      kit.toArray(pieces[0].kit.array,pieces[0].g.instanceCount*4)
       for(const b of pieces)b.push(a,y,row,next,weight,b===pieces[0]&&riding&&!!a.hp)
       put(shadows,a.x,ground+.024,a.z,a.yaw)
       if((a.standard||leading(a))&&a.hp)standard(a,y,a.command ? 1.12 : a.standard ? .84 : 1)
@@ -443,7 +466,7 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
       const y=height(s.x,s.z),rise=height(s.tx,s.tz)-y
       put(gun?trace:bolts,s.x+x*d,y+1.35+d*(rise+(1-d)*h),s.z+z*d,Math.atan2(x,z),-Math.atan2(rise+h*(1-2*d),Math.hypot(x,z)))
     }
-    for(const b of batches)b.body.needsUpdate=b.motion.needsUpdate=true
+    for(const b of batches)b.body.needsUpdate=b.motion.needsUpdate=b.kit.needsUpdate=true
     for(const mesh of [poles,rods,caps,bolts,shadows,flash,smoke,trace])mesh.instanceMatrix.needsUpdate=true
   }
 }
