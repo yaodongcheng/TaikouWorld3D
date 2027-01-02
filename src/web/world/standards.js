@@ -37,6 +37,26 @@ function paintCrest(p,mark,ink){
     p.restore()
   }
   switch(mark){
+    case 'mokko':
+      // Five lobes around the central karahana. Keep the ground visible
+      // through the outline and between petals, even on the reverse side.
+      p.save()
+      p.lineWidth=1.45
+      p.beginPath()
+      p.moveTo(-4.7,-6.47)
+      for(let i=0;i<5;i++){
+        p.bezierCurveTo(-3.7,-12.8,3.7,-12.8,4.7,-6.47)
+        p.rotate(2*Math.PI/5)
+      }
+      p.closePath();p.stroke()
+      radial(5,()=>{
+        p.beginPath();p.moveTo(-.75,-2.2)
+        p.bezierCurveTo(-5.6,-6.8,-1.9,-9.3,0,-7.65)
+        p.bezierCurveTo(1.9,-9.3,5.6,-6.8,.75,-2.2)
+        p.closePath();p.fill()
+      })
+      circle(0,0,1.6)
+      p.restore();break
     case 'diamonds':case 'diamond':
       for(const x of [-1,1])for(const y of [-1,1]){
         p.save();p.translate(x*5.6,y*4.5);poly(-5,0,0,-4.1,5,0,0,4.1);p.restore()

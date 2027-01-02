@@ -484,7 +484,7 @@ export function bindField({ranks,host,renderer,canvas,camera,resize,fig,combat,f
     const status=sim.fieldStatus?.(rig.yaw)
     const calls=panel.hidden&&!command?.active&&!skip&&status?.calls
     const speakers=calls?.length?new Map(calls.map(c=>[c.speaker,null])):null
-    ranks?.(activeFront?.army,camera,speakers)
+    ranks?.(activeFront?.army,camera,speakers,sim.fieldHouses)
     updateCall(calls,id=>{
       const rank=activeFront.army.ranks[id]
       if(!rank?.active||!rank.hp||site&&!site.clear({x:a.x,z:-a.y},rank))return

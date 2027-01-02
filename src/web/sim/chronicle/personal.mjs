@@ -206,6 +206,8 @@ export function createPersonal(g, sc, controlId, deployArmy) {
   const sideText = side => sc.factions?.[side]?.name || side
   const game = {
     get time() { return g.time },
+    // Recompute from the columns on every entry, including older in-battle saves.
+    fieldHouses:columns?.map(({unit})=>sc.units[unit].side),
     companyStatus(){
       const info=army?.company()
       if(!info||controlId!==info.leader||controlId!==g.control)return null

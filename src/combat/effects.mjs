@@ -5,7 +5,9 @@ import {AdditiveBlending,NormalBlending,DoubleSide,Mesh,MeshBasicMaterial,Buffer
 // Two transparent batches, in the same Y-up world as the swept weapon sockets.
 // Effects own their snapshots. Neither a redraw nor an interrupted attack can move an old edge.
 function batch(parent,light){
-  const geo=new BufferGeometry(),limit=4096
+  // Six simultaneous seven-sample swings can occupy 4032 vertices on
+  // their own. Keep space for the sparks and flashes of actual contact.
+  const geo=new BufferGeometry(),limit=light?8192:4096
   const data=n=>new BufferAttribute(new Float32Array(limit*n),n).setUsage(DynamicDrawUsage)
   const pos=data(3),color=data(4)
   geo.setAttribute('position',pos);geo.setAttribute('color',color)
@@ -40,18 +42,31 @@ export function createDuelEffects(parent){
   const light=batch(parent,true),ink=batch(parent,false)
   const edges=createTrail(128,e=>e),bursts=[],right=v(),up=v(),eye=v(),a=v(),b=v(),c=v(),d=v(),side=v(),tip=v(),tail=v()
   let clock=0
-  function edge(old,now,tint,glow,charged){
-    if(!glow&&old.tip.distanceToSquared(now.tip)<.00001)return
-    const life=glow?2:charged?9:6
-    edges.push(clock,{time:clock,p:old.base.clone(),q:old.tip.clone(),r:now.base.clone(),s:now.tip.clone(),
-      tint,glow,charged,life},life)
+  // Only adjacent samples of the same swing and hand can share a tangent.
+  // Store points, never a chain of historical attacks or mutable sockets.
+  const hands=[new WeakMap(),new WeakMap()]
+  function edge(actor,act,old,now,tint,glow,hand=0){
+    const travel=old.tip.distanceToSquared(now.tip)
+    if(!glow&&(travel<.00001||travel>2.25))return
+    const subtle=actor.slot>0&&!act.charged
+    const life=glow?2:act.charged?7:subtle?3:5
+    const e={time:clock,p:old.base.clone(),q:old.tip.clone(),r:now.base.clone(),s:now.tip.clone(),
+      tint,glow,life,gain:subtle?.37:act.charged?1.25:1}
+    const prev=hands[hand].get(actor)
+    if(!glow&&prev?.act===act&&prev.e.time===clock-1&&!prev.e.glow&&
+      prev.e.s.distanceToSquared(e.q)<.0001&&prev.e.r.distanceToSquared(e.p)<.0001){
+      e.before=prev.e.p;e.beforeTip=prev.e.q
+      prev.e.after=e.r;prev.e.afterTip=e.s
+    }
+    hands[hand].set(actor,{act,e})
+    edges.push(clock,e,life)
   }
   function feedback(event,actor,value){
     if(event==='blade'){
       const {from,to,glow,act}=value,tint=act.heavy?gold:actor.team?[1,.46,.23]:cool
-      edge(from,to,tint,glow,act.charged)
+      edge(actor,act,from,to,tint,glow)
       if(actor.kit?.paired||actor.gripMode==='dual'&&actor.leftBlade&&!act.leftHand)
-        edge(from.off,to.off,tint,glow,act.charged)
+        edge(actor,act,from.off,to.off,tint,glow,1)
       return
     }
     const spell=event==='element'
@@ -75,6 +90,15 @@ export function createDuelEffects(parent){
     a.copy(end).add(side);b.copy(end).sub(side)
     layer.tri(start,a,b,tint,0,alpha,alpha)
   }
+  const base0=v(),tip0=v(),base1=v(),tip1=v()
+  function curve(out,prev,start,end,next,t){
+    const u=1-t
+    // Catmull-Rom, one-sided at the beginning and end of a stroke.
+    out.lerpVectors(start,end,t*t*(3-2*t))
+    const s=t*u*u*(prev ? .5 : 1),k=t*t*u*(next ? .5 : 1)
+    return out.addScaledVector(end,s).addScaledVector(prev??start,-s)
+      .addScaledVector(next??end,-k).addScaledVector(start,k)
+  }
   function ribbon(e){
     const fade=(1-(clock-e.time)/e.life)**1.5
     if(e.glow){
@@ -88,17 +112,27 @@ export function createDuelEffects(parent){
       }
       return
     }
-    const prevFade=(1-(clock-e.time+1)/e.life)**1.5
+    const alpha=t=>e.gain*(1-(clock-e.time+1-t)/e.life)**1.6
+    let old=e.before?alpha(0):0,now
     function band(lo,hi,tint,x,y){
-      a.lerpVectors(e.p,e.q,lo);b.lerpVectors(e.p,e.q,hi)
-      c.lerpVectors(e.r,e.s,lo);d.lerpVectors(e.r,e.s,hi)
-      light.tri(a,c,b,tint,x*prevFade,x*fade,y*prevFade)
-      light.tri(b,c,d,tint,y*prevFade,x*fade,y*fade)
+      a.lerpVectors(base0,tip0,lo);b.lerpVectors(base0,tip0,hi)
+      c.lerpVectors(base1,tip1,lo);d.lerpVectors(base1,tip1,hi)
+      light.tri(a,c,b,tint,x*old,x*now,y*old)
+      light.tri(b,c,d,tint,y*old,x*now,y*now)
     }
-    band(.16,.96,e.tint,0,e.charged?.64:.37)
-    band(.94,1,e.tint,.6,0)
-    band(.958,.975,white,.72,.52)
-    band(.74,.748,e.tint,.16,.22)
+    base0.copy(e.p);tip0.copy(e.q)
+    const steps=e.before||e.after?4:1
+    for(let i=1;i<=steps;i++){
+      const t=i/steps
+      curve(base1,e.before,e.p,e.r,e.after,t)
+      curve(tip1,e.beforeTip,e.q,e.s,e.afterTip,t)
+      now=alpha(t)
+      band(.47,.925,e.tint,0,.20)
+      band(.925,1,e.tint,.20,0)
+      band(.90,.956,white,0,.36)
+      band(.956,1,white,.36,0)
+      base0.copy(base1);tip0.copy(tip1);old=now
+    }
   }
   function burst(o){
     const t=clock-o.time+1,fade=1-t/(o.life+1),size=o.scale
@@ -141,6 +175,9 @@ export function createDuelEffects(parent){
     }
     light.finish();ink.finish()
   }
-  function clear(){edges.clear();bursts.length=clock=0;draw(null,false)}
+  function clear(){
+    edges.clear();hands[0]=new WeakMap();hands[1]=new WeakMap()
+    bursts.length=clock=0;draw(null,false)
+  }
   return {feedback,tick,draw,clear,dispose(){light.dispose();ink.dispose()}}
 }

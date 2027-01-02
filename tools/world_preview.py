@@ -121,6 +121,10 @@ def theater_inputs(root):
     modules['@shared/field-actions'] = (root/'src/web/shared/field-actions.mjs').read_text('utf8')
     modules['dojo-meters'] = (root/'src/web/shared/dojo-hud.js').read_text('utf8')
     modules['@owari/interaction'] = (sim/'interaction.mjs').read_text('utf8')
+    # Share the map's crest painter with the field, without map HUD state or chart textures.
+    flags = (sim.parent/'world/standards.js').read_text('utf8')
+    modules['@owari/crests'] = 'export '+flags[flags.index('function paintCrest('):flags.index('function flagIcon(')]
+    modules['@owari/standards'] = (sim/'standards.mjs').read_text('utf8')
     career = sim.parent/'career'
     modules['@owari/utterance'] = 'export '+(root/'src/web/shared/utterance.js').read_text('utf8')
     palette = (root/'labs/elements/dojo-local/hud.rgb').read_bytes()
@@ -226,6 +230,8 @@ def page(root, tile_dir=None, *, visit=None, cast_source=local_cast, paper_hud=F
             parts += ['character-motion', 'character-pose', 'character-audio', 'locomotion', 'kama', 'blade', 'duel', 'pose', 'sound', 'effects']
             imports['@astra/engine/effects'] = uri('text/javascript', (engine/pkg['exports']['./effects']).read_bytes())
             imports['@astra/engine/audio'] = uri('text/javascript', (engine/pkg['exports']['./audio']).read_bytes())
+            for key in ('wind', 'cloth'):
+                imports['@astra/engine/'+key] = uri('text/javascript', (engine/pkg['exports']['./'+key]).read_bytes())
         for name in ('tactics','encounter','owari'):
             source = (root/'src/ai'/(name+'.mjs')).read_text('utf8')
             source = source.replace("from './tactics.mjs'", "from '@ai/tactics'").replace("from '../combat/exchange.mjs'", "from '@combat/exchange'")

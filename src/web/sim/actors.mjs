@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {fieldStandards} from '@owari/standards'
 import {battlePresentation} from '@combat/character-pose'
 import {fieldCombat} from '@combat/pose'
 import {animationLOD,deformationThresholds,samplePoseRows,samplePose} from '@astra/engine/animation'
@@ -150,6 +151,7 @@ export async function fieldFigures(scene,pack,tex,line,height=()=>0){
   const combat=fieldCombat(pack.clips,pack.parents,line,bank=>battlePresentation(bank))
   combat.feedback.height=height
   const sword=fieldWeapon()
+  const backs=new Map()
   const opposing=foot.materials.map((m,i)=>{
     const mat=m.clone()
     if(i>=6)mat.color.setRGB(1.95,.75,.61)
@@ -187,6 +189,9 @@ export async function fieldFigures(scene,pack,tex,line,height=()=>0){
       }
       return mat
     })
+    // As with the hand, take the projected Y-up socket, not the Z-up reference.
+    const spine=writer.matrices[writer.map.indexOf(writer.rig.names.indexOf('spine_01'))]
+    const back=new T.Vector3()
     const hand=suit.bySlot.melee?.[0].clone()
     root.add(mesh)
     if(hand){hand.matrixAutoUpdate=false;root.add(hand)}
@@ -205,6 +210,15 @@ export async function fieldFigures(scene,pack,tex,line,height=()=>0){
         root.rotation.y=display.yaw
         writer.write(rig.boneMatrices,0,display.pose)
         if(a.hp)root.position.y+=floor(rig.boneMatrices)
+        if(!camp&&a.hp){
+          // Use the animated waist, including recoil and interpolation. Keep
+          // the upright pole clear of the spine while the wearer leans.
+          back.fromArray(spine,12)
+          back.z-=.18
+          root.localToWorld(back)
+          back.yaw=display.yaw
+          backs.set(a.id,back)
+        }
         if(!hand)return
         hand.visible=!!a.hp&&(!camp||i===0)
         hand.matrix.fromArray(writer.matrices[suit.sockets.right])
@@ -233,6 +247,7 @@ export async function fieldFigures(scene,pack,tex,line,height=()=>0){
     const rigs=new Map()
     let active=null
     return (a,display,camp)=>{
+      if(i===0)backs.clear()
       if(!a){active?.hide();active=null;return}
       const body=named.has(a.id)?a.id:'foot'
       const melee=a.equipment?a.equipment.melee:'katana'
@@ -267,7 +282,7 @@ export async function fieldFigures(scene,pack,tex,line,height=()=>0){
       samplePose(pose,clip.data,clip.n,a.frame,!!a.hp)
       draw({id:a.pid,hp:a.hp},{x:a.x,y:-a.z,yaw:a.yaw,pose},false)
     }
-    return named
+    return {named,backs}
   }
   return {fig,combat,officers}
 }
@@ -334,8 +349,10 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
       puff(smoke,x+t*p.dx,1.25+t*.43,z+t*p.dz,.44+t*1.5,.8-t*1.8)
     }
   }
-  const flags=instances(new T.BoxGeometry(.58,1.17,.02),new T.MeshLambertMaterial(),16)
-  const poles=instances(new T.CylinderGeometry(.023,.023,3.3,6),shaft,16)
+  const flags=fieldStandards(scene)
+  const poles=instances(new T.CylinderGeometry(.019,.024,1,7),shaft,16)
+  const rods=instances(new T.CylinderGeometry(.014,.014,.72,6).rotateZ(Math.PI/2),shaft,16)
+  const caps=instances(new T.SphereGeometry(.042,7,5),new T.MeshLambertMaterial({color:0xe4ae55}),16)
   const shadows=instances(new T.CircleGeometry(.55,10).rotateX(-Math.PI/2),new T.MeshBasicMaterial({
     color:0x231708,transparent:true,opacity:.32,depthWrite:false}),1000)
   function put(mesh,x,y,z,yaw,pitch=0,scale=1){
@@ -343,16 +360,24 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
     obj.position.set(x,y,z);obj.rotation.set(pitch,yaw,0,'YXZ');obj.updateMatrix()
     mesh.setMatrixAt(mesh.count++,obj.matrix)
   }
-  function standard(a,y,scale=1){
-    const x=a.x-.27*Math.sin(a.yaw),z=a.z-.27*Math.cos(a.yaw)
-    put(poles,x,y+1.95*scale,z,a.yaw,0,scale)
-    flags.setColorAt(flags.count,new T.Color(a.team?0xb01f18:a.standard?0x1d68aa:0x15466c))
-    put(flags,x+.29*scale*Math.cos(a.yaw),y+3*scale,z-.29*scale*Math.sin(a.yaw),a.yaw,0,scale)
-  }
-  return (army,camera,speakers)=>{
-    const leaders=officers?.(army)
+  return (army,camera,speakers,houses)=>{
+    function standard(a,y,scale=1){
+      const mount=(a.detail||a.command)&&backs?.get(a.pid)
+      const x=mount?mount.x:a.x-.22*Math.sin(a.yaw),z=mount?mount.z:a.z-.22*Math.cos(a.yaw)
+      // A fixed oblique crossbar clears the sword shoulder. No camera facing.
+      const yaw=mount?mount.yaw-.44:a.yaw
+      const u=x+.31*scale*Math.cos(yaw),v=z-.31*scale*Math.sin(yaw)
+      const foot=mount?mount.y-.09:y+.89,top=y+3.7*scale
+      obj.matrix.makeScale(scale,top-foot,scale).setPosition(x,(top+foot)*.5,z)
+      poles.setMatrixAt(poles.count++,obj.matrix)
+      put(rods,u,y+3.60*scale,v,yaw,0,scale)
+      put(caps,x,top,z,yaw,0,scale)
+      flags.show(houses?.[a.team],a,army.tick,u,y+3*scale,v,scale,yaw)
+    }
+    const {named:leaders,backs}=officers?.(army)??{}
     for(const b of batches)b.g.instanceCount=0
-    for(const mesh of [flags,poles,bolts,shadows,flash,smoke,trace])mesh.count=0
+    flags.reset()
+    for(const mesh of [poles,rods,caps,bolts,shadows,flash,smoke,trace])mesh.count=0
     if(!army)return
     const focal=innerHeight/(2*Math.tan(camera.fov*Math.PI/360))
     let full=0
@@ -362,7 +387,7 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
     }
     const commander=army.ranks.find(a=>a.detail&&a.team===0&&a.hp&&leading(a))
     const bearer=commander&&army.ranks.find(a=>a.team===0&&a.standard&&a.hp)
-    // The blue standard stays with its actual bearer. Short back pennants
+    // The standard stays with its actual bearer. Short back pennants
     // identify the other files even when the main standard leaves the view.
     const pennants=commander?army.ranks.filter(a=>a.team===0&&a.hp&&a.active&&
       a.number===commander.number&&a!==bearer&&a!==commander).slice(0,3):[]
@@ -373,18 +398,16 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
       missileEffects(a,army.tick)
       const ground=height(a.x,a.z)
       if(pennants.includes(a)&&!leading(a)&&point.set(a.x,ground+1,a.z).distanceToSquared(camera.position)>10){
-        const x=a.x-.24*Math.sin(a.yaw),z=a.z-.24*Math.cos(a.yaw)
-        flags.setColorAt(flags.count,new T.Color(0x28649f))
-        put(flags,x+.15*Math.cos(a.yaw),ground+2.12,z-.15*Math.sin(a.yaw),a.yaw,0,.5)
-        put(poles,x,ground+1.68,z,a.yaw,0,.5)
+        standard(a,ground+.56,.52)
       }
       if(a.detail){
         // All promoted close fighters skip the instanced pass, on both sides.
-        if(a.hp&&!a.captain&&leading(a)&&point.set(a.x,ground+1,a.z).distanceToSquared(camera.position)>10)
-          standard(a,ground,.8)
+        if(a.hp&&leading(a)&&point.set(a.x,ground+1,a.z).distanceToSquared(camera.position)>10)
+          standard(a,ground,a.command ? .90 : .82)
         continue
       }
       if(a.command&&leaders?.has(a.pid)){
+        if(a.hp&&point.set(a.x,ground+1,a.z).distanceToSquared(camera.position)>10)standard(a,ground,1.12)
         if(speakers?.has(a.id))speakers.set(a.id,ground)
         continue
       }
@@ -412,7 +435,7 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
       const pieces=clothes[weapon][level]
       for(const b of pieces)b.push(a,y,row,next,weight,b===pieces[0]&&riding&&!!a.hp)
       put(shadows,a.x,ground+.024,a.z,a.yaw)
-      if((a.standard||leading(a))&&a.hp)standard(a,y)
+      if((a.standard||leading(a))&&a.hp)standard(a,y,a.command ? 1.12 : a.standard ? .84 : 1)
     }
     for(const s of army.shots){
       const gun=army.ranks[s.source].role===4
@@ -421,7 +444,6 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
       put(gun?trace:bolts,s.x+x*d,y+1.35+d*(rise+(1-d)*h),s.z+z*d,Math.atan2(x,z),-Math.atan2(rise+h*(1-2*d),Math.hypot(x,z)))
     }
     for(const b of batches)b.body.needsUpdate=b.motion.needsUpdate=true
-    for(const mesh of [flags,poles,bolts,shadows,flash,smoke,trace])mesh.instanceMatrix.needsUpdate=true
-    if(flags.instanceColor)flags.instanceColor.needsUpdate=true
+    for(const mesh of [poles,rods,caps,bolts,shadows,flash,smoke,trace])mesh.instanceMatrix.needsUpdate=true
   }
 }

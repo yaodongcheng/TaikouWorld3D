@@ -662,6 +662,7 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
       assert.throws(()=>experience(survey,{...flag,world:JSON.stringify(saved)}),/接旗/)
       const resumed=experience(survey,flag),again=resumed.engage(),sim=again.game
       const line=again.front.army.sides[0].companies[2]
+      assert.deepEqual(sim.fieldHouses,['oda','ima'])
       assert.equal(line.leader,successor.id)
       assert.deepEqual(line.relays,file.relays)
       assert.ok(!resumed.switchTo(take?friend.id:successor.id))
@@ -1345,6 +1346,7 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
     while(ambush.briefing)ambush.readDispatch()
     const defense=ambush.engage()
     const {front,game:commander}=defense
+    assert.deepEqual(commander.fieldHouses,['ima','oda'])
     assert.equal(front.actors[0].id,'yoshimoto')
     assert.equal(front.actors[0].y,23)
     assert.equal(ambush.switchTo('hideyoshi'),false)

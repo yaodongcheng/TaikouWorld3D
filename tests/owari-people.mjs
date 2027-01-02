@@ -18,7 +18,7 @@ const T=await import('three')
 const {fieldFigures}=await import('@owari/actors')
 const scene=new T.Scene()
 assert.equal(field.parents.length,56)
-const {fig,combat}=await fieldFigures(scene,field,async()=>({}),()=>true)
+const {fig,combat,officers}=await fieldFigures(scene,field,async()=>({}),()=>true)
 const sources={...field.people,nobunaga:field.oda,mori_shinsuke:field.foot,nobutada:field.foot}
 Object.assign(sources,{oda:field.oda,matsu:field.people.ieyasu,ima:field.people.yoshimoto,'matsu-1':field.foot})
 const expected={oda:'a01_1936',matsu:'0858',ima:'J2-a01_0577','matsu-1':'a10_0802',nobunaga:'a01_1936',hideyoshi:'a01_1996',ieyasu:'0858',shibata:'J2-a01_0562',maeda_toshiie:'J2-a01_0574',mitsuhide:'J2-a01_0565',yoshimoto:'J2-a01_0577',mori_shinsuke:'a10_0802',nobutada:'a10_0802'}
@@ -27,6 +27,8 @@ for(const id of [...Object.keys(expected),'maeda_toshiie','nobunaga']){
  assert.equal(a.name,expected[id])
  const pose=field.clips.stand.data.subarray(0,392)
  fig[0]({id,hp:1},{x:0,y:0,yaw:0,pose},false)
+ const seat=officers(null).backs.get(id)
+ assert.ok(seat.y>.6&&seat.y<1.5&&Math.hypot(seat.x,seat.z)<.55,id+' back mount '+seat.toArray())
  const active=scene.children.filter(s=>s.visible)
  assert.equal(active.length,1)
  const mesh=active[0].children.find(c=>c.isSkinnedMesh)
@@ -94,6 +96,48 @@ for(const melee of ['katana',null,'katana']){
 }
 fig[0](null)
 assert.ok(!scene.children.some(s=>s.visible))
+
+// Use the actual packaged painter and solver. Record drawing commands here,
+// leaving the appearance and legibility check to the playable encounter.
+{
+ const {fieldStandards}=await import('@owari/standards')
+ const commands=[]
+ const context=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{
+   get:(target,key)=>target[key]??((...args)=>commands.push([key,...args]))
+ })
+ const old=globalThis.document
+ globalThis.document={createElement:()=>({getContext:()=>context})}
+ try{
+   const field=new T.Scene(),flags=fieldStandards(field),oda={yaw:0},ima={yaw:1}
+   const show=(house,a,t)=>flags.show(house,a,t,0,3,0,1)
+   show('oda',oda,0)
+   assert.ok(commands.some(([name])=>name==='bezierCurveTo'))
+   commands.length=0
+   show('ima',ima,0)
+   assert.equal(commands.filter(([name,x])=>name==='fillRect'&&x===-8).length,2)
+   const [first,second]=field.children
+   const fabric=first.material
+   assert.notEqual(fabric,second.material)
+   const pos=second.geometry.attributes.position.array,start=pos.slice()
+   for(let tick=1;tick<=12;tick++){flags.reset();show('ima',ima,tick)}
+   assert.equal(first.visible,false)
+   assert.equal(second.visible,true)
+   assert.ok(pos.every(Number.isFinite))
+   assert.deepEqual(pos.slice(0,21),start.slice(0,21))
+   assert.notDeepEqual(pos,start)
+   const frozen=pos.slice()
+   flags.reset();show('ima',ima,12);show('oda',oda,12)
+   assert.deepEqual(pos,frozen)
+   assert.equal(first.material,fabric)
+   flags.reset();show('oda',{yaw:0},13)
+   assert.deepEqual(pos,start)
+   assert.equal(second.material,fabric)
+   assert.equal(field.children.length,2)
+ }finally{
+   if(old===undefined)delete globalThis.document
+   else globalThis.document=old
+ }
+}
 
 // Same decoded field and commands, one with the actual scene's presentation
 // and one with only authoritative sweep poses. Compare all contacts and health.

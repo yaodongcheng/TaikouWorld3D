@@ -339,6 +339,37 @@ test('effect batches copy live sockets, distinguish misses, hits and breaks and 
   assert.equal(scene.children.length,0)
 })
 
+test('blade strokes curve within a swing and never bridge attacks or teleports',()=>{
+  const scene=new Group(),camera=new PerspectiveCamera(),fx=createDuelEffects(scene)
+  const geo=scene.getObjectByName('dojo-edge').geometry
+  const actor={slot:0},act={}
+  const pose=(x,y)=>({base:new Vector3(),tip:new Vector3(x,y,0)})
+  function mark(from,to,move=act){
+    fx.feedback('blade',actor,{from,to,act:move})
+    fx.draw(camera)
+    return geo.drawRange.count
+  }
+  const a=pose(-1,0),b=pose(0,1),c=pose(1,0)
+  const single=mark(a,b)
+  fx.tick()
+  const curved=mark(b,c)
+  assert.ok(curved>2*single)
+  const p=geo.attributes.position
+  assert.ok(Array.from({length:curved},(_,i)=>[p.getX(i),p.getY(i)])
+    .some(([x,y])=>x<-.1&&x>-.9&&y>1+x+.04))
+  const peak=()=>Math.max(...Array.from({length:geo.drawRange.count},(_,i)=>geo.attributes.color.getW(i)))
+  const hero=peak()
+  fx.clear();actor.slot=2
+  assert.equal(mark(a,b),single)
+  assert.ok(peak()<hero)
+  fx.tick()
+  assert.equal(mark(b,c,{}),2*single)
+  assert.equal(mark(c,pose(80,12)),2*single)
+  fx.clear()
+  assert.equal(mark(b,c),single)
+  fx.dispose()
+})
+
 practice('repeated timed deflections break the attacker without spending defender stamina',()=>{
   const {p,b,enemy,tick,events}=duelRun()
   b.lock()
