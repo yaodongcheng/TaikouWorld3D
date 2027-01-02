@@ -343,6 +343,12 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
     obj.position.set(x,y,z);obj.rotation.set(pitch,yaw,0,'YXZ');obj.updateMatrix()
     mesh.setMatrixAt(mesh.count++,obj.matrix)
   }
+  function standard(a,y,scale=1){
+    const x=a.x-.27*Math.sin(a.yaw),z=a.z-.27*Math.cos(a.yaw)
+    put(poles,x,y+1.95*scale,z,a.yaw,0,scale)
+    flags.setColorAt(flags.count,new T.Color(a.team?0xb01f18:a.standard?0x1d68aa:0x15466c))
+    put(flags,x+.29*scale*Math.cos(a.yaw),y+3*scale,z-.29*scale*Math.sin(a.yaw),a.yaw,0,scale)
+  }
   return (army,camera,speakers)=>{
     const leaders=officers?.(army)
     for(const b of batches)b.g.instanceCount=0
@@ -350,7 +356,11 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
     if(!army)return
     const focal=innerHeight/(2*Math.tan(camera.fov*Math.PI/360))
     let full=0
-    const commander=army.ranks.find(a=>a.detail&&a.team===0&&a.captain)
+    const leading=a=>{
+      const file=army.sides?.[a.team]?.companies.find(c=>c.number===a.number)
+      return file?file.leader===a.pid:a.captain
+    }
+    const commander=army.ranks.find(a=>a.detail&&a.team===0&&a.hp&&leading(a))
     const bearer=commander&&army.ranks.find(a=>a.team===0&&a.standard&&a.hp)
     // The blue standard stays with its actual bearer. Short back pennants
     // identify the other files even when the main standard leaves the view.
@@ -362,13 +372,18 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
       if(!a.active)continue
       missileEffects(a,army.tick)
       const ground=height(a.x,a.z)
-      if(pennants.includes(a)&&point.set(a.x,ground+1,a.z).distanceToSquared(camera.position)>10){
+      if(pennants.includes(a)&&!leading(a)&&point.set(a.x,ground+1,a.z).distanceToSquared(camera.position)>10){
         const x=a.x-.24*Math.sin(a.yaw),z=a.z-.24*Math.cos(a.yaw)
         flags.setColorAt(flags.count,new T.Color(0x28649f))
         put(flags,x+.15*Math.cos(a.yaw),ground+2.12,z-.15*Math.sin(a.yaw),a.yaw,0,.5)
         put(poles,x,ground+1.68,z,a.yaw,0,.5)
       }
-      if(a.detail)continue
+      if(a.detail){
+        // All promoted close fighters skip the instanced pass, on both sides.
+        if(a.hp&&!a.captain&&leading(a)&&point.set(a.x,ground+1,a.z).distanceToSquared(camera.position)>10)
+          standard(a,ground,.8)
+        continue
+      }
       if(a.command&&leaders?.has(a.pid)){
         if(speakers?.has(a.id))speakers.set(a.id,ground)
         continue
@@ -397,14 +412,7 @@ export async function formationFigures(scene,renderer,sun,pack,height=()=>0,offi
       const pieces=clothes[weapon][level]
       for(const b of pieces)b.push(a,y,row,next,weight,b===pieces[0]&&riding&&!!a.hp)
       put(shadows,a.x,ground+.024,a.z,a.yaw)
-      const company=army.sides?.[a.team]?.companies.find(c=>c.number===a.number)
-      const leading=company?company.leader===a.pid:a.captain
-      if((a.standard||leading&&!a.detail)&&a.hp){
-        const x=a.x-.27*Math.sin(a.yaw),z=a.z-.27*Math.cos(a.yaw)
-        put(poles,x,y+1.95,z,a.yaw)
-        flags.setColorAt(flags.count,new T.Color(a.team?0xb01f18:a.standard?0x1d68aa:0x15466c))
-        put(flags,x+.29*Math.cos(a.yaw),y+3,z-.29*Math.sin(a.yaw),a.yaw)
-      }
+      if((a.standard||leading(a))&&a.hp)standard(a,y)
     }
     for(const s of army.shots){
       const gun=army.ranks[s.source].role===4

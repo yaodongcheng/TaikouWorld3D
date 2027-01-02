@@ -209,7 +209,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     companyStatus(){
       const info=army?.company()
       if(!info||controlId!==info.leader||controlId!==g.control)return null
-      return {...info,name:sc.people[controlId].name,label:companyName(info.number)}
+      return {...info,name:member?allyName(controlId):sc.people[controlId].name,label:companyName(info.number)}
     },
     commandRoster(){
       if(!commanding||front.outcome||controlId!==g.control)return null
@@ -274,6 +274,33 @@ export function createPersonal(g, sc, controlId, deployArmy) {
         const calls=[heard.index,...(heard.others??[])].map(i=>battleCall(i,army)).filter(Boolean)
         if(calls.length)status.calls=calls
       }
+      const successor=member&&file?.changes>0&&file.leader&&file.leader!==row.leader
+      const retiring=command==='withdraw'||file?.order==='withdraw'
+      if(captain&&!commanding&&(successor||retiring)){
+        const company=army.company()
+        const action=retiring?'撤回后阵':file.reforming?'收拢本备':file.manual?
+          ({move:'移动',hold:'坚守',charge:'冲锋',follow:'跟随'})[file.manual.kind]:assignment
+        const compulsory=retiring&&(!file.manual||command==='withdraw')
+        const why=command==='withdraw'?'全军撤退':file.spirit<25?'本备溃退':'继续后撤'
+        const local=file.manual&&!compulsory
+        const label=compulsory?why:local?'已令'+action:company?.nearby?action:
+          company?'靠拢同伴':'暂无部下'
+        task.title=(successor?'接旗 ':companyName(row.number)+' ')+label
+        const instruction=compulsory?why+'，停止发令。':
+          company?.nearby?(local?'可向本备改令。':'可向本备下令。'):company?'靠近同备方能传令。':'暂无可令之兵。'
+        task.detail+=(successor?'\n队长负伤，由你接旗。':'\n')+instruction
+        if(local&&file.manual.kind==='withdraw'){
+          // A local order is not proof of arrival. Report only visible
+          // companions and measure against their own assigned positions.
+          for(const ally of front.actors.slice(1,3)){
+            const goal=ally.formation
+            if(!ally.hp||goal?.order!=='withdraw'||!goal.assigned||
+              !row.members.includes(ally.id)||!army.visibleAlly(ally.id))continue
+            const remaining=Math.hypot(ally.x-goal.x,ally.y-goal.y)
+            task.detail+='\n'+allyName(ally.id)+(remaining<=.5?'已到后阵。':'距后阵'+Math.ceil(remaining)+'米。')
+          }
+        }
+      }
       if(member&&!captain&&!front.outcome){
         const recent=front.army.interventions?.findLast(e=>e.by===controlId&&front.combatTick-e.tick<120)
         const pressure=army.nearbyFight()
@@ -286,9 +313,18 @@ export function createPersonal(g, sc, controlId, deployArmy) {
           task.detail=companyName(row.number)+'　'+assignment+'。可拦敌，也可留阵。'
           status.opponent=enemy.id
         }else if(captainAt){
-          task.detail='本备队长　'+allyName(file.leader)+'　'+bearing(captainAt,yaw)
+          const name=allyName(file.leader)
+          task.detail=(successor?'队长负伤，'+name+'接旗。':'本备队长　'+name)+'　'+bearing(captainAt,yaw)
           if(Math.hypot(captainAt.x-front.actors[0].x,captainAt.y-front.actors[0].y)>6)
             task.title=assignment+' 旗在'+bearing(captainAt,yaw)
+          if(successor){
+            const speaker=front.army.ranks.find(a=>a.pid===file.leader)
+            if(front.army.tick-file.relays?.at(-1)?.tick<84&&!front.actors.some(a=>a.id===file.leader&&a.hit)){
+              const others=(status.calls??[]).filter(c=>c.speaker!==speaker.id)
+              status.calls=[{name,speaker:speaker.id,words:retiring?'我来接旗，往后撤！':'旗在我这儿，跟上！'},...others]
+            }
+            if(!retiring&&file.reforming)task.title=bearing(captainAt,yaw)+' 随旗整队'
+          }
         }
         if(recent){
           const speaker=front.army.ranks.find(a=>a.pid===recent.ally)
@@ -298,7 +334,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
           }
         }
       }
-      if(command!=='withdraw'&&(led===controlId||captain)&&enemyLeader?.hp)
+      if(!retiring&&!file?.reforming&&(led===controlId||captain)&&enemyLeader?.hp)
         status.opponent=enemyLeader.id
       return status
     },
@@ -307,6 +343,7 @@ export function createPersonal(g, sc, controlId, deployArmy) {
     fight(input, combat) {
       if (front.outcome) return {actors:front.actors, result:front.result}
       const tick=front.combatTick
+      const carrying=member&&currentFile()?.leader===controlId
       stepFront(front, input, combat,member?army?.onContact:null)
       if(army&&tick!==front.combatTick)army.step(combat)
       const actor=front.actors[0]
@@ -339,6 +376,12 @@ export function createPersonal(g, sc, controlId, deployArmy) {
         }
         const lossText = army?(front.outcome==='突围'?'已越过后帐，传令全军撤离。':'')+'本队及友军负伤 '+(losses[sc.people[controlId].side]||0)+' 人。':Object.entries(losses).map(([side, n]) => sideText(side) + '负伤 ' + n + ' 人').join('，') ||
           '此战无人倒下。'
+        const file=currentFile()
+        const tookFlag=carrying||member&&file?.changes&&file.leader===controlId&&actor.hp
+        // The rescue line already names the new bearer when we fall.
+        const duty=tookFlag&&actor.hp?'接掌'+companyName(file.number)+'旗，'+(file.order!=='withdraw'?'收队归阵。':
+          file.manual?.by===controlId?'已令本备后撤。':front.army.sides[0].order==='withdraw'?
+            '全军撤退。':file.spirit<25?'本备溃退。':'本备后撤。'):''
         const aid=front.army?.interventions?.findLast(e=>e.by===controlId)
         const cover=aid?'为'+allyName(aid.ally)+(aid.kind==='block'?'挡下一击。':'打断敌兵起手。'):''
         // A shout need not lead to an intervention. Only report callers heard
@@ -355,8 +398,9 @@ export function createPersonal(g, sc, controlId, deployArmy) {
           hits:front.hits || 0, parries:front.parries || 0, deflects:front.deflects || 0,
           alliedBlocks:front.alliedBlocks || 0, enemyBlocks:front.enemyBlocks || 0,
           bodies:[...front.roster,...deployed.map(a=>a.pid)], title:labels.title,
-          lossText:report+cover+standing+lossText,downed,
+          lossText:report+duty+cover+standing+lossText,downed,
         }
+        if(tookFlag)front.result.ledCompany=file.number
         if(escaped)front.result.escaped=escaped
         front.result.fallen = fallenIds
         sync()

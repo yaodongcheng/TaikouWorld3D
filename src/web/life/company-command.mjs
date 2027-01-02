@@ -104,12 +104,13 @@ export function companyCommand({hud,make,view,project,portraits,save}){
     launch.hidden=opened||!info?.nearby
     if(!opened)return
     if(!info?.nearby)return close()
-    title.textContent='队将　'+info.name+'　'+info.count+' 人'
+    title.textContent='队将　'+info.name+'　在阵'+info.deployed+'人'
+    title.title='在阵 '+info.deployed+' 人，含后备共 '+info.count+' 人'
     name.textContent=arms[info.arm]+info.label+'　士气 '+info.spirit
     intent.textContent=info.manual?'已接令　·　'+(info.manual.kind==='move'?'移动':tasks[info.order]):tasks[info.order]
     const t=Math.floor(front.t),pad=n=>String(n).padStart(2,'0')
     clock.textContent=(paused?'暂停':'行进中 ¼')+'　'+pad(Math.floor(t/60))+':'+pad(t%60)
-    flag.textContent=info.name+'　'+info.count
+    flag.textContent=info.name+'　全备'+info.count+'人'
     const captain=front.actors[0]
     const pin=(el,p,h)=>{
       const [x,y,z]=project(p.x,p.z,h)

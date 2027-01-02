@@ -212,6 +212,7 @@ export const owners=new Map([
     ...['scanContacts','advanceWorld','priorReceipt','transferControl'].map(fn=>[fn,'web/sim/world.mjs']),
     ...['mobilize','validateCorps'].map(fn=>[fn,'web/sim/corps.mjs']),
     ['withinReach','web/sim/signals.mjs'],['agentDecision','ai/chronicle.mjs'],
+    ['nextCaptain','ai/tactics.mjs'],['validateRelays','ai/chronicle.mjs'],
     ['staffOrder','web/sim/corps.mjs'],['travelRoutes','web/world/travel.js'],
     ['stepFront','web/sim/personal.mjs'],['utterance','web/shared/utterance.js'],
     ['melee','combat/melee.mjs'],['createSparring','combat/sparring.mjs'],

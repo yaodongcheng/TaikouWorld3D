@@ -5,6 +5,12 @@
 export function casualtyShock(losses,present,commanders=0){
   return Math.ceil(100*losses/Math.max(1,present))+30*commanders
 }
+// The muster is authoritative. Personal camera slots, actor order and
+// render tiers must not decide who takes a fallen captain's place.
+export function nextCaptain(row,fit,front=fit){
+  return row.members.find(id=>fit.has(id)&&front.has(id))??
+    row.members.find(id=>fit.has(id))??null
+}
 export const rivals=[
   {label:'足轻',hp:110,delay:74,pace:.86,guard:5,initiative:1.18,reserve:26},
   {label:'师范',hp:150,delay:58,pace:1,guard:3,initiative:1,reserve:37},

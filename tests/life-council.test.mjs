@@ -629,6 +629,109 @@ test('三月旧档接续五月评定、修业落第、两次传令、亲手整�
       assert.throws(()=>experience(survey,{...end,world:JSON.stringify(recorded)}),/掩护记录/)
     }
     for(const kind of ['self','late','miss','wall','block','interrupt'])intercept(kind)
+    // Force only the casualty and spacing. Selection, formation goals,
+    // authority, clocks, the second wound and roll-up all use the real game.
+    function handoff(take){
+      const clone=experience(survey,crew.save())
+      const live=clone.engage(),f=live.front
+      if(take)assert.ok(clone.switchTo('mori_shinsuke'))
+      const step=(game,n)=>{for(let i=0;i<n;i++)game.fight({x:0,y:0},fixtureContact)}
+      step(live.game,6)
+      const file=f.army.sides[0].companies.find(c=>c.number===3)
+      const captain=f.army.ranks.find(a=>a.pid===file.leader)
+      assert.ok(captain.active&&!captain.detail)
+      assert.equal(live.game.companyStatus(),null)
+      assert.equal(live.game.issueCompany('hold'),false)
+      const successor=f.actors.find(a=>a.id==='mori_shinsuke')
+      const friend=f.actors.find(a=>a.id==='shibata')
+      Object.assign(successor,{x:0,y:-10})
+      Object.assign(friend,{x:7,y:-10})
+      Object.assign(f.actors.find(a=>a.id==='maeda_toshiie'),{x:11,y:-10})
+      captain.hp=0
+      step(live.game,26)
+      assert.equal(file.leader,successor.id)
+      assert.equal(file.changes,1)
+      assert.equal(file.order,'regroup')
+      assert.ok(file.reforming)
+      const flag=clone.save(),saved=JSON.parse(flag.world)
+      const tamper=saved.field.front.army.sides[0].companies[2]
+      tamper.leader=friend.id
+      assert.throws(()=>experience(survey,{...flag,world:JSON.stringify(saved)}),/接旗/)
+      tamper.leader=successor.id
+      tamper.relays[0].tick=saved.field.front.army.tick+1
+      assert.throws(()=>experience(survey,{...flag,world:JSON.stringify(saved)}),/接旗/)
+      const resumed=experience(survey,flag),again=resumed.engage(),sim=again.game
+      const line=again.front.army.sides[0].companies[2]
+      assert.equal(line.leader,successor.id)
+      assert.deepEqual(line.relays,file.relays)
+      assert.ok(!resumed.switchTo(take?friend.id:successor.id))
+      if(!take){
+        assert.equal(sim.companyStatus(),null)
+        assert.equal(sim.issueCompany('hold'),false)
+        assert.match(sim.fieldStatus().task.detail,/毛利新介接旗/)
+        assert.ok(sim.fieldStatus().calls?.some(c=>c.name==='毛利新介'&&c.words.includes('旗')))
+        assert.equal(again.front.actors[0].formation,undefined)
+        const other=again.front.actors.find(a=>a.id==='maeda_toshiie')
+        assert.equal(other.formation.order,'regroup')
+        const x=other.x
+        step(sim,15)
+        assert.ok(other.x<x)
+        again.front.actors.find(a=>a.id===successor.id).hp=0
+        step(sim,30)
+        assert.equal(line.changes,2)
+        assert.equal(line.leader,'maeda_toshiie')
+        assert.equal(sim.companyStatus(),null)
+        return
+      }
+      assert.match(sim.fieldStatus().task.title,/接旗.*收拢/)
+      assert.equal(sim.commandRoster(),null)
+      assert.ok(sim.companyStatus().nearby)
+      assert.equal(sim.issueCompany('hold',{},2),false)
+      assert.ok(sim.previewCompany('move',{x:2,z:6}).length)
+      assert.equal(line.manual,undefined)
+      assert.ok(sim.issueCompany('hold'))
+      assert.equal(line.reforming,undefined)
+      assert.equal(line.manual.by,successor.id)
+      const commandSave=resumed.save()
+      const struck=experience(survey,commandSave),injured=struck.engage()
+      injured.front.actors[0].hp=0
+      const verdict=injured.game.fight({x:0,y:0},fixtureContact).result
+      assert.equal(verdict.ledCompany,3)
+      assert.doesNotMatch(verdict.lossText,/接掌|交旗/)
+      assert.equal(verdict.relief.leader,'maeda_toshiie')
+      const history=JSON.parse(struck.save().world).skirmishes[injured.skirmish.id]
+      assert.equal(history.personal[successor.id].ledCompany,3)
+      assert.equal(history.fieldCommands.oda.companies[2].leader,'maeda_toshiie')
+      const fresh=experience(survey,commandSave),returned=fresh.engage()
+      assert.equal(returned.game.companyStatus().manual.kind,'hold')
+      const ally=returned.front.actors.find(a=>a.id===friend.id)
+      const y=ally.y
+      assert.ok(returned.game.issueCompany('withdraw'))
+      assert.match(returned.game.fieldStatus().task.title,/接旗.*已令撤回/)
+      step(returned.game,18)
+      assert.equal(ally.formation.order,'withdraw')
+      assert.match(returned.game.fieldStatus().task.detail,/柴田胜家距后阵\d+米/)
+      assert.ok(ally.y<y)
+      assert.equal(returned.front.actors[0].y,-10)
+      assert.ok(returned.game.issueCompany('auto'))
+      returned.front.army.sides[0].stance='撤退'
+      step(returned.game,2)
+      assert.equal(returned.game.companyStatus(),null)
+      assert.equal(returned.game.issueCompany('charge',{x:0,z:1}),false)
+      assert.match(returned.game.fieldStatus().task.title,/接旗.*全军撤退/)
+      assert.match(returned.game.fieldStatus().task.detail,/停止发令/)
+      const result=returned.game.fight({leave:true},fixtureContact).result
+      assert.match(result.lossText,/接掌三备旗.*全军撤退/)
+      const sk=JSON.parse(fresh.save().world).skirmishes[returned.skirmish.id]
+      const settled=sk.fieldCommands.oda.companies[2]
+      assert.equal(settled.leader,successor.id)
+      assert.equal(settled.changes,1)
+      assert.equal(settled.reforming,undefined)
+      assert.equal(settled.relays,undefined)
+      assert.equal(sk.wounded.filter(id=>id===captain.pid).length,1)
+    }
+    handoff(false)
+    handoff(true)
     const session=crew.engage(),front=session.front
     assert.equal(front.actors[0].id,'shibata')
     assert.match(session.game.fieldStatus().identity,/柴田胜家/)

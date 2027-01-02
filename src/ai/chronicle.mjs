@@ -5,7 +5,8 @@
 // inputs to these choices.
 
 import {searchPlan,regressGoals} from './owari.mjs'
-export {casualtyShock} from './tactics.mjs'
+import {nextCaptain,casualtyShock} from './tactics.mjs'
+export {casualtyShock}
 
 // A local postwar duty. Each actor sees only their own sighting, orders
 // or delivered message. Control, travel and authority are checked by the world.
@@ -29,6 +30,34 @@ export function planCompanyAwards({won,canPay,balance,rows}){
     .filter(([,amount])=>amount>0))
 }
 
+// Resolve the crew available at each handoff, not today's survivors.
+// Legacy encounters have only a mutable leader and change count.
+export function validateRelays(g,c,ranks,team,tick){
+  const count=n=>Number.isSafeInteger(n)&&n>=0
+  if(g.relays!==undefined){
+    if(!Array.isArray(g.relays)||g.relays.length!==g.changes||g.changes>c.members.length)
+      throw Error('备队接旗记录损坏')
+    if(g.changes){
+      const squad=new Map(ranks.filter(a=>a.team===team&&a.number===c.number).map(a=>[a.pid,a]))
+      const fallen=new Set()
+      let prior=c.leader,last=0
+      for(const transfer of g.relays){
+        fallen.add(prior)
+        if(!count(transfer?.tick)||transfer.tick<=last||transfer.tick>tick||squad.get(prior)?.hp||
+          typeof transfer.reserve!=='boolean'||!Array.isArray(transfer.eligible)||
+          !transfer.eligible.length||transfer.eligible.length>squad.size||
+          new Set(transfer.eligible).size!==transfer.eligible.length||
+          transfer.eligible.some(pid=>fallen.has(pid)||!squad.has(pid)||
+            !transfer.reserve&&!squad.get(pid).active))throw Error('备队接旗记录损坏')
+        prior=nextCaptain(c,new Set(transfer.eligible))
+        last=transfer.tick
+      }
+      if(g.leader!==prior&&(g.leader!==null||[...squad.values()].some(a=>a.hp)))
+        throw Error('备队接旗记录损坏')
+    }
+  }
+}
+
 // Field coordinates expire when combat returns to campaign time. Reconcile
 // casualties even on the last exchange, when no new front will be selected.
 // The sealed muster stays intact. Survivors already at the front take priority.
@@ -37,14 +66,15 @@ export function relieveCompanies(command,rows,present,front=present){
     const g=command.companies.find(c=>c.number===row.number)
     const replaced=!present.has(g.leader)||!row.members.includes(g.leader)
     if(replaced){
-      const fit=row.members.filter(id=>present.has(id))
-      g.leader=fit.find(id=>front.has(id))??fit[0]??null
+      g.leader=nextCaptain(row,present,front)
       if(g.leader)g.changes++
     }
     if(!g.leader)g.order='withdraw'
-    else if(g.manual||replaced)g.order=command.order==='withdraw'?'withdraw':'regroup'
+    else if(g.manual||replaced)g.order=command.order==='withdraw'||g.order==='withdraw'?'withdraw':'regroup'
     delete g.manual
     delete g.pending
+    delete g.reforming
+    if(g.relays?.length)delete g.relays
     delete g.scattered
     delete g.rallyAt
   }

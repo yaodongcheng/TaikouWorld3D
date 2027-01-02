@@ -10,7 +10,7 @@ import {bodyState} from '../personal.mjs'
 import {withinReach} from '../signals.mjs'
 import {mobilize, validateCorps, staffActions, staffOrder, staffView} from '../corps.mjs'
 import {decide} from '../../../ai/owari.mjs'
-import {courtDuty,agentDecision,prepareObjectives,forecastObjectives,companyFront,relieveCompanies,casualtyShock,planCompanyAwards} from '../../../ai/chronicle.mjs'
+import {courtDuty,agentDecision,prepareObjectives,forecastObjectives,companyFront,relieveCompanies,validateRelays,casualtyShock,planCompanyAwards} from '../../../ai/chronicle.mjs'
 import {createRandom} from '@astra/engine/simulation'
 
 const clone = value => structuredClone(value)
@@ -1401,7 +1401,9 @@ function validateArmy(sc,w,sk,front){
         const g=side.companies[n]
         const post=sc.sites[sk.site]?.headquarters
         const commander=team===0&&!!post&&leaderOf(sc,w,u)===w.control
-        if(g?.rallyAt!=null&&(!g.scattered||!count(g.rallyAt)||g.rallyAt>tick))throw Error('备队整队时刻损坏')
+        if(g?.reforming!=null&&(g.reforming!==true||!g.changes||g.manual||g.order!=='regroup'||g.scattered))
+          throw Error('备队接旗记录损坏')
+        if(g?.rallyAt!=null&&(!g.scattered&&!g.reforming||!count(g.rallyAt)||g.rallyAt>tick))throw Error('备队整队时刻损坏')
         if(g?.scattered!=null&&(post?.unit!==u||typeof g.scattered!=='boolean'||c.members.includes(leaderOf(sc,w,u))))
           throw Error('备队整队状态损坏')
         for(const [m,pending] of [[g?.manual,false],[g?.pending,true]]){
@@ -1420,6 +1422,7 @@ function validateArmy(sc,w,sk,front){
             (g.leader!==null&&!c.members.includes(g.leader))||(!g.changes&&g.leader!==null&&g.leader!==c.leader)||
             (g.leader!==c.leader&&ranks.some(a=>a.pid===c.leader&&a.hp>0)))
           throw Error('备队指挥记录损坏')
+        validateRelays(g,c,ranks,team,tick)
       }
     }
   }
@@ -1971,7 +1974,9 @@ export function chronicle(sc, map, options = {}, saved = null) {
     const seat=rows.find(r=>r.own&&r.leader!==viewer)
     if(seat){
       const personal=sk.personal?.[viewer],aid=personal?.interventions?.at(-1)
-      seat.member={hits:personal?.hits??0,credit:!!report.credit,
+      const acting=command.companies.find(c=>c.number===seat.number)?.leader===viewer&&!hurt.has(viewer)
+      const former=!acting&&personal?.ledCompany===seat.number
+      seat.member={hits:personal?.hits??0,credit:!!report.credit,acting,former,
         wounded:report.wounded,defeated:report.defeated}
       if(aid?.by===viewer){
         const file=roster.find(c=>c.members.includes(aid.ally))
@@ -2459,7 +2464,8 @@ export function chronicle(sc, map, options = {}, saved = null) {
       // The rescuers can identify the officer who took the flag here. Do not
       // stream later changes to a wounded player waiting for the report.
       const unit=personUnit(sc,w,w.control)
-      const row=w.companies[unit]?.find(r=>r.leader===w.control)
+      const row=w.companies[unit]?.find(r=>r.leader===w.control||
+        r.number===result.ledCompany&&r.members.includes(w.control))
       const file=sk.fieldCommands[unit]?.companies.find(c=>c.number===row?.number)
       if(woundedIds.includes(w.control)&&file?.leader&&members.has(file.leader))
         result={...result,relief:{label:companyName(file.number),leader:file.leader,name:flagBearer(file.leader)}}

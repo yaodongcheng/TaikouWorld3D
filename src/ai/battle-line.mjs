@@ -1,7 +1,7 @@
 import {createMassBatch} from '@astra/engine/mass'
 import {createSpatialGrid} from '@astra/engine/navigation'
 import {createSlots} from '@astra/engine/motion'
-import {attackRanks,defenseIntent,pressureWindow,casualtyShock} from './tactics.mjs'
+import {attackRanks,defenseIntent,pressureWindow,casualtyShock,nextCaptain} from './tactics.mjs'
 import {formationStep} from './army.mjs'
 
 // One epoch per encounter. Campaign IDs survive saves. Only row numbers
@@ -32,7 +32,7 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
   const groups=[],sides=army.sides??=columns.map(col=>({
     unit:col.unit,stance:col.stance??'常',morale:col.morale??100,pressure:0,order:'advance',since:0,
     companies:col.rows.map(row=>({number:row.number,leader:row.leader,arm:row.arm,
-      order:'form',since:0,spirit:100,changes:0}))
+      order:'form',since:0,spirit:100,changes:0,relays:[]}))
   }))
   const stats=army.decisions??={commands:0,targets:0,candidates:0,reliefs:0,withdrawals:0,charges:0}
   for(const col of columns){
@@ -128,7 +128,7 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     const soldiers=members.filter(a=>a.active&&a.hp&&a!==focus)
     if(!soldiers.length)return null
     const nearby=soldiers.some(a=>measure(a,focus)<=10&&(!actions.visible||actions.visible(focus,a)))
-    return {number:s.number,leader:s.leader,arm:s.arm,count:members.filter(a=>a.hp).length,
+    return {number:s.number,leader:s.leader,arm:s.arm,count:members.filter(a=>a.hp).length,deployed:soldiers.length+1,
       spirit:s.spirit,order:s.order,manual:s.manual&&{...s.manual},nearby,
       positions:soldiers.map(a=>({x:a.x,z:a.z}))}
   }
@@ -189,6 +189,8 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
   }
   function accept(g,m,tick){
     const {state:s,side}=g
+    if(s.reforming)delete s.rallyAt
+    delete s.reforming
     if(m.kind==='auto'){
       delete s.manual
       phase(s,side.order==='hold'?'hold':g===ownGroup?'escort':'advance',tick)
@@ -206,15 +208,19 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     return true
   }
   function position(a,g,m=g.state.manual){
-    if(!m)return
-    const i=g.members.indexOf(a),n=g.members.indexOf(focus)
+    const rally=!m&&g.state.reforming&&g.state.order==='regroup'?officer(g):null
+    if(!m&&!rally)return
+    if(rally===a)return {x:a.x,z:a.z}
+    if(rally)m={kind:'follow',width:5,angle:direction(a.team)>0?4:0}
+    const formation=rally?g.members.filter(b=>b.active&&b.hp):g.members
+    const i=formation.indexOf(a),n=formation.indexOf(rally||focus)
     const slot=n>=0&&i>n?i-1:i,row=Math.floor(slot/m.width),col=slot%m.width
     // Keep the captain's corridor open. The two close escorts start on
     // opposite wings and must not cross the captain on the way back.
     const side=(col%2?1:-1)*(1.42+Math.floor(col/2)*1.28),back=1.65+row*1.4
     const yaw=m.angle*Math.PI/4,c=Math.cos(yaw),s=Math.sin(yaw)
     if(headquarters&&m.kind!=='follow'&&a.pid===m.by)return {x:m.x,z:m.z}
-    const center=m.kind==='follow'?focus:m
+    const center=m.kind==='follow'?(rally||focus):m
     return {x:clamp(center.x+side*c-back*s,-25,25),z:clamp(center.z+side*s+back*c,-26,26)}
   }
   function command(tick){
@@ -249,28 +255,40 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
     }
     for(const g of groups){
       const {state:s,side,line,lost,row}=g
-      const chief=g.members.find(a=>a.pid===s.leader&&a.hp)
+      let chief=g.members.find(a=>a.pid===s.leader&&a.hp)
       if(!chief){
-        const next=line[0]??g.members.find(a=>a.hp)
+        const fit=new Set(g.members.filter(a=>a.hp).map(a=>a.pid))
+        const next=nextCaptain(row,fit,new Set(line.map(a=>a.pid)))
+        delete s.manual
+        delete s.pending
+        delete s.rallyAt
+        delete s.reforming
         if(next){
-          s.leader=next.pid;s.changes++;stats.reliefs++
-        }else s.leader=null
+          // A late reinforcement cannot retroactively become the captain.
+          // Keep the actual candidates until this encounter is committed.
+          if(!s.changes)s.relays??=[]
+          s.relays?.push({tick,eligible:line.length?line.map(a=>a.pid):[...fit],reserve:!line.length})
+          s.changes++;stats.reliefs++
+          chief=g.members.find(a=>a.pid===next)
+          if(chief.active&&!s.scattered&&s.order!=='withdraw')s.reforming=true
+        }
+        s.leader=next
       }
       const strength=line.length+lost
       const shock=s.changes?18:0
       s.spirit=clamp(side.morale-Math.floor(70*lost/Math.max(4,strength))-shock,0,100)
-      const retreat=side.order==='withdraw'||s.spirit<25
-      if(ambushed(g)){
-        // The ambushed files recover when their own captain gathers
-        // a live rank. No scripted timer or map-wide recovery.
-        if(s.scattered){
-          const gathered=chief?.active&&line.filter(a=>a!==chief&&measure(a,chief)<=5&&
-            (!actions.visible||actions.visible(chief,a))).length>=2
-          if(!gathered)delete s.rallyAt
-          else if(tick-(s.rallyAt??=tick)>=60){
-            delete s.scattered
-            delete s.rallyAt
-          }
+      const retreat=!chief||side.order==='withdraw'||s.spirit<25
+      if(s.reforming||s.scattered){
+        // Same five-metre, two-second rally as an ambushed file. If a
+        // successor has just one survivor, that survivor suffices.
+        const needed=s.reforming?Math.min(2,line.length-1):2
+        const gathered=!retreat&&chief?.active&&line.filter(a=>a!==chief&&measure(a,chief)<=5&&
+          (!actions.visible||actions.visible(chief,a))).length>=needed
+        if(!gathered)delete s.rallyAt
+        if(s.reforming&&(retreat||needed<=0)||gathered&&tick-(s.rallyAt??=tick)>=60){
+          delete s.scattered
+          delete s.reforming
+          delete s.rallyAt
         }
       }
       if(headquarters&&g.team===focus.team&&g!==ownGroup){
@@ -284,9 +302,9 @@ export function commandRanks(army,columns,focus,actions,chunkSize=64){
       if(retreat){
         if(s.order!=='withdraw')stats.withdrawals++
         phase(s,'withdraw',tick)
-      }else if(s.scattered)phase(s,'regroup',tick)
+      }else if(s.order==='withdraw'&&!s.manual&&tick-s.since<90)continue
+      else if(s.scattered||s.reforming)phase(s,'regroup',tick)
       else if(s.manual)phase(s,orders[s.manual.kind],tick)
-      else if(s.order==='withdraw'&&tick-s.since<90)continue
       else if(side.alarm&&s.leader!==focus.pid&&(row.arm==='spear'||row.arm==='horse')){
         if(s.order!=='rescue')stats.recalls=(stats.recalls??0)+1
         phase(s,'rescue',tick)

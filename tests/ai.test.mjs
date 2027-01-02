@@ -473,6 +473,45 @@ test('部队依既有备号轮换，伤员、尚未到达者及上一时段已�
   assert.ok(command.companies.every(g=>g.order==='withdraw'))
 })
 
+test('接旗按原编成，收拢要求连续目击，已经撤开的阵列不因换将立刻折返',()=>{
+  for(const retreat of [false,true]){
+    const ranks=Array.from({length:8},(_,id)=>({
+      pid:'soldier'+id,id,team:0,number:4,active:true,detail:true,role:1,
+      x:id,home:id,z:0,hp:4,clip:'ready',frame:0
+    }))
+    // The first detailed fighter is neither the captain nor next in line.
+    const row={number:4,arm:'spear',leader:'soldier3',
+      members:[3,4,0,1,2,5,6,7].map(i=>ranks[i].pid)}
+    let clear=true
+    const army={ranks},columns=[{unit:'own',team:0,rows:[row],width:8}]
+    const ai=commandRanks(army,columns,ranks[3],{visible:()=>clear,move(){},engage(){}})
+    const file=army.sides[0].companies[0],step=n=>{army.tick=n;ai.step(n,[8])}
+    step(1)
+    assert.ok(ai.issue(retreat?'withdraw':'hold'))
+    ranks[3].hp=0
+    step(15)
+    assert.equal(file.leader,'soldier4')
+    assert.equal(file.manual,undefined)
+    assert.equal(ai.company(),null)
+    assert.equal(file.order,retreat?'withdraw':'regroup')
+    if(retreat){
+      step(75)
+      assert.equal(ai.directive(ranks[2]).order,'withdraw')
+      assert.ok(ai.directive(ranks[2]).y<0)
+      continue
+    }
+    assert.equal(file.rallyAt,15)
+    clear=false;step(45)
+    assert.equal(file.rallyAt,undefined)
+    clear=true;step(60);step(105)
+    assert.equal(file.order,'regroup')
+    step(120)
+    assert.equal(file.reforming,undefined)
+    assert.equal(file.order,'advance')
+    assert.equal(file.changes,1)
+  }
+})
+
 test('二备护卫按来向留在各翼，前列伤亡不会让后列穿过队长',()=>{
   const ranks=[0,-3.7,3.7,-4.95,4.95].map((x,id)=>({
     pid:'p'+id,id,team:0,number:2,active:true,detail:!id,role:1,

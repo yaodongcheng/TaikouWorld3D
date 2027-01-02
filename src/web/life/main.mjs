@@ -238,7 +238,8 @@ function showRoll(line,focus){
   make('i',header,'paper-icon')
   make('h2',header,'',won?'战报与论功':'收兵点名')
   const seat=rows.find(row=>row.member)
-  const identity=(balance!==null?'主将 ':seat&&game.player.role!=='ashigaru'?seat.label+'队员 ':'')+game.player.name
+  const role=seat?.member.acting||seat?.member.former?seat.label+'代将 ':seat&&game.player.role!=='ashigaru'?seat.label+'队员 ':''
+  const identity=(balance!==null?'主将 ':role)+game.player.name
   make('span',header,'paper-byline',identity+'　·　'+site+'　·　'+(won?'得胜':draw?'两军撤离':'败退'))
   const head=make('div',sheet,'roll-line roll-head')
   for(const word of ['统领','出阵','伤亡','归队','战功','功勋',settled?'实赏':'拟赏'])make('span',head,'',word)
@@ -290,7 +291,9 @@ function showRoll(line,focus){
     const service=[row.rounds?'列阵交锋'+row.rounds+'合':'',row.downs?'击倒'+row.downs+'人':'',
       row.trophies?(row.defeated.length?'亲讨'+row.defeated.join('、'):'部下讨取敌将')+'，另计'+row.trophies*4+'功':''].filter(Boolean)
     action.textContent=row.label+(row.place?'　战功第'+row.place:'')+'　归队'+row.fit+'人。'+
-      (row.wounded?(row.successor?'统领负伤，'+row.successor+'接旗。':'统领负伤。'):'')+
+      (row.wounded?(row.member?.former?'本人接旗后负伤，'+(row.successor?'由'+row.successor+'接替。':'交还指挥。'):
+          row.member?.acting?'统领负伤，本人接旗，战毕交还指挥。':
+          row.successor?'统领负伤，'+row.successor+'接旗。':'统领负伤。'):'')+
       (service.length?(row.firstRound>1?'自第'+row.firstRound+'合起，':'')+service.join('、')+'。':'')
     const recognition=row.merit?'得胜归队，已记武士功勋一点。':
       won&&row.wounded?'本备战功照录。统领负伤，未记个人随军功勋。':'本次未记随军功勋。'
