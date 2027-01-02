@@ -49,6 +49,13 @@ button{cursor:pointer;transition:filter .14s,transform .15s}
 #leaves input,#leaves select{font-size:1.55cqw;color:#362613;text-align:center;background:#e5d1ad;box-shadow:inset 0 0 .55cqw #84633b;border:.08cqw solid #85693f}
 #leaves input::placeholder{color:inherit}
 #leaves .paper{background:#e4cda7 var(--paper) 5% 12%/376% auto;color:#3a2416}
+#leaves .bookmark{transform:rotate(4.8deg);transform-origin:top center}
+[data-page=A03] #leaves .bookmark{transform:rotate(8.33deg) scale(.7854);clip-path:polygon(1% 0,100% 0,100% 99%)}
+[data-page=A03] .bookmark span:nth-child(2){left:42%;font-size:1.52cqw}
+.bookmark::before{content:"";position:absolute;inset:19% 5% 32% 5%;background:var(--paper) -4cqw -6cqw/100cqw auto;filter:brightness(1.11) saturate(.83);mask-image:linear-gradient(transparent,#000 5% 95%,transparent)}
+.bookmark span{position:absolute;top:21.4%;width:1em;word-break:break-all;font:700 2.68cqw/1.18 "STKaiti","KaiTi",serif;color:#14394b;left:62%}
+.bookmark span:nth-child(2){left:38%;font-size:1.91cqw;font-weight:400;color:#67432a}
+.bookmark span:nth-child(3){left:14%;font-size:1.5cqw;line-height:1.125;font-weight:400;color:#37241a}
 #leaves .paper.current{background:#112d40;color:#fce8b0}
 #field{font-size:2.05cqw;pointer-events:none}
 #field button{pointer-events:auto}

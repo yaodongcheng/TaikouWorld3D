@@ -9,7 +9,7 @@ import {companyCommand} from './company-command.mjs'
 import {firstVolume} from './book.mjs'
 import {experience} from './experience.mjs'
 import {approach,dressApproach} from './okehazama.mjs'
-import {sunrise} from './sunrise.mjs'
+import {sunrise,sunriseDate} from './sunrise.mjs'
 import {townScene} from './scene.mjs'
 import {councilAgenda,volunteerPaper,decreeSheet,amountPaper} from './council-view.mjs'
 import {createGamepadReader,radialStick} from '@astra/engine/input'
@@ -68,13 +68,7 @@ let developer=false,game,scene,loading=false,last=0,previous='',lastSave=0,trave
 const shift=shiftGesture(),mouse=mouseLook()
 const keys=new Set(),sample=createGamepadReader()
 const prepare=Promise.all([townScene(canvas,data,play),roads(data.roads)])
-const date=()=>{
-  const days=Math.floor(game.now/86400)
-  if(!days)return '二月三十'
-  const digits='〇一二三四五六七八九',n=(days-1)%30+1
-  const label=n<10?'初'+digits[n]:n===10?'初十':(n>=20?digits[Math.floor(n/10)]:'')+'十'+(digits[n%10]==='〇'?'':digits[n%10])
-  return digits[3+Math.floor((days-1)/30)]+'月'+label
-}
+const date=()=>sunriseDate(game.now)
 function checkpoint(force=false){
   if(developer||!game||(!force&&game.area.phase!=='free'))return
   const stamp={...game.save(),label:game.place+'　'+date()}
@@ -298,6 +292,7 @@ function showRoll(line,focus){
       won&&row.wounded?'本备战功照录。统领负伤，未记个人随军功勋。':'本次未记随军功勋。'
     award.textContent=recognition+
       (row.paid?'已领赏金 '+cash(row.paid)+'。'+(row.leader===game.player.id?'现有私财 '+cash(game.player.money)+'。':''):
+        settled&&balance!==null&&row.own?'主将不自赏。各备赏额由主将裁定。':
         canPay&&row.own?'主将不自赏。可择部将拟赏。':
         row.defeated.length?'讨取之功另录。':'')
     grant.hidden=!row.eligible
@@ -312,7 +307,7 @@ function showRoll(line,focus){
     portrait(make('div',button,'roll-lord'),r)
     const amount=r.paid||r.offer
     const shown=amount?cash(amount):settled&&r.paid===undefined?'未详':'—'
-    for(const v of [r.mustered,r.losses,r.fit,r.score??'—',r.merit?'＋'+r.merit:'—',shown])
+    for(const v of [r.mustered,r.losses,r.fit,r.score??'未录',r.merit?'＋'+r.merit:'—',shown])
       make('span',button,'',String(v))
     button.onclick=()=>select(i)
     button.onpointermove=()=>select(i)

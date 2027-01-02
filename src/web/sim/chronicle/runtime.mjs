@@ -1754,10 +1754,14 @@ export function chronicle(sc, map, options = {}, saved = null) {
 
   // Town and chronicle share one inventory per resident. Bind only when
   // starting or restoring a career, never while a battle owns the record.
-  function depart(issuer,to){
+  function depart(issuer,to,after){
     const unit=personUnit(sc,w,w.control)
+    // A commander taken over at contact travels with the unit, without
+    // a separate town location. Only the witnessed return may use this.
+    const homeward=after&&w.control===issuer&&w.people[issuer].careerSite==null&&
+      w.units[unit]?.home===to&&w.skirmishes[after]?.site===w.units[unit].at&&battleReport(after)?.won
     if(w.mode!=='career'||fieldLock||!unit||!w.units[unit]?.at||
-        leaderOf(sc,w,unit)!==issuer||w.people[w.control].careerSite!==w.units[unit].at||
+        leaderOf(sc,w,unit)!==issuer||(!homeward&&w.people[w.control].careerSite!==w.units[unit].at)||
         !w.people[w.control].alive||Object.keys(w.pause).length)return {error:'未在本队集结'}
     const result=directMove(sc,map,w,true,issuer,{unit,to})
     if(result.ok){
@@ -1916,16 +1920,22 @@ export function chronicle(sc, map, options = {}, saved = null) {
     const company=Number.isInteger(file?.fit)?{label:companyName(file.number),fit:file.fit,
       leader:file.leader,name:flagBearer(file.leader),
       reliefWounded:!!first&&first.leader!==file.leader&&record.wounded.includes(first.leader)}:null
+    const camp=sc.sites[record.site]?.headquarters,heirloom=camp?.heirloom
+    const recovered=heirloom&&own.side===record.winner&&camp.unit!==unit&&leaderOf(sc,w,unit)===viewer&&
+      personal?.fallen?.includes(heirloom.holder)&&w.people[heirloom.holder]?.alive===false&&
+      w.events.some(e=>e.kind==='fallen'&&e.actor===heirloom.holder&&e.detail.skirmish===id&&e.witnesses.includes(viewer))
     return {id:record.id,skirmish:id,rounds:record.rounds,won:own.side===record.winner,company,
+      heirloom:recovered?{item:heirloom.item,owner:sc.people[heirloom.holder].name}:null,
       escapeReported:!!personal?.escaped?.witness,
       defeated:strikes.map(d=>sc.people[d.target].name),
       draw:!record.winner,fit:own.fit,wounded:a.wound===id,credit:deed?.id??null,
       fallen:(personal?.fallen??[]).map(pid=>sc.people[pid].name)}
   }
-  function disbandAtHome(id){
+  function disbandAtHome(id,member=w.control){
     const report=battleReport(id),unit=w.units[personUnit(sc,w,w.control)]
-    if(!report||fieldLock||unit.skirmish||unit.path||unit.at!==unit.home)return null
-    const a=w.people[w.control]
+    if(!report||fieldLock||unit.skirmish||unit.path||unit.at!==unit.home||
+       !w.people[member]||personUnit(sc,w,member)!==unit.id)return null
+    const a=w.people[member]
     a.careerSite=unit.at
     // First aid permits walking in town. Keep the wound and its battle ID
     // on the roll, so the casualty cannot fight again or collect a deed.

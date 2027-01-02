@@ -12,6 +12,13 @@ export const cast={
   neighbor:['nene','宁宁','町人','0868',1.2,4,'返回町内',[[2.3,1]]],
   merchant:['rice_merchant','米屋老板','町人','0806',4.08,-22.3,'在米屋照料生意',[[4.08,-22.3]]]
 }
+export function sunriseDate(seconds){
+  const days=Math.floor(seconds/86400)
+  if(!days)return '二月三十'
+  const digits='〇一二三四五六七八九',n=(days-1)%30+1
+  const label=n<10?'初'+digits[n]:n===10?'初十':(n>=20?digits[Math.floor(n/10)]:'')+'十'+(digits[n%10]==='〇'?'':digits[n%10])
+  return digits[3+Math.floor((days-1)/30)]+'月'+label
+}
 export function sunrise(map,script={}){
   const sc=buildOwari1560({...map,sites:{}})
   // Mobilisation is relative to the actual departure, never to the February calendar.
@@ -63,6 +70,8 @@ export function sunrise(map,script={}){
   const line=(chief,second)=>[['spear',chief],['spear',second],['bow'],['horse'],['gun']]
   // This local camp has a rear opening opposite the approach road.
   sc.sites.pass.headquarters={unit:'ima',x:0,z:-23,rear:-26.5,width:3.6}
+  // DX-play-02 078–080. The battlefield decides whether the blade can be recovered.
+  sc.sites.pass.headquarters.heirloom={holder:'yoshimoto',item:'宗三左文字'}
   sc.companyPlans={oda:line(sc.units.oda.leader,cast.retainer[0]),ima:line(sc.units.ima.leader)}
   const lines=openingLines.map(([role,text,tag,frame])=>[role,script[frame]??text,tag,frame])
   return {sc,local,lines,script}

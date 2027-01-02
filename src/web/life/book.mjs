@@ -1,5 +1,19 @@
 // Normalised 1920×1080 sheet coordinates of the first volume. The book only returns an intent.
-import {cast} from './sunrise.mjs'
+import {cast,sunriseDate} from './sunrise.mjs'
+
+// A02 uses the controlled character, including legacy field checkpoints
+// that predate the town label. Never substitute the chapter's default lead.
+export function bookmarkFields(save){
+  let world
+  try{world=JSON.parse(save.world)}catch{return ['','','']}
+  const town=save.town,post=town?.trip?.post
+  const actor=post?.id===world.control?post:town?.people?.[world.control]
+  const unit=world.units?.[world.people?.[world.control]?.unit]
+  const place=save.label?.split('　')[0]||save.location||
+    (town?.trip?.order?(unit?.path?'随军行进':unit?.skirmish?'本队接战':'本队驻地'):'')
+  const date=Number.isFinite(world.now)?'一五六〇年'+sunriseDate(world.now)+'日':''
+  return [actor?.name??'',place,date]
+}
 export function firstVolume(book,bookmark,chapter,begin){
   const root=book.querySelector('#leaves'),initial=bookmark?'A02':'A01'
   let page=initial,from='C01',selected=0,rows=[],filters=[]
@@ -120,10 +134,16 @@ export function firstVolume(book,bookmark,chapter,begin){
     }else if(page.startsWith('A')){
       hit('继续',25,334,412,105,()=>begin(bookmark))
       hit('剧本选择',25,520,412,103,()=>render('B01'))
-      if(page==='A02'){
-        const sign=region('div',1460,372,162,363,'art paper')
-        sign.style.cssText+=';writing-mode:vertical-rl;transform:rotate(5deg);font:1.7cqw KaiTi;text-align:center;padding:1cqw'
-        sign.textContent=bookmark.label
+      if(page==='A02'||page==='A03'){
+        // The trial pivots about the top edge. The closed pose tucks
+        // the same printed fields under the diagonal edge of the cover.
+        const open=page==='A02'
+        const sign=region('div',open?1481:1512,open?195:280,278,771,'art bookmark')
+        for(const text of bookmarkFields(bookmark)){
+          const ink=document.createElement('span')
+          ink.textContent=text
+          sign.append(ink)
+        }
       }
     }else if(page.startsWith('B')){
       chapterLeaf()

@@ -83,8 +83,13 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   if(s.trip?.post){
     const {post,actor}=s.trip,state=g.state()
     const unit=state.people[g.control]?.unit
+    const dispatch=s.council.dispatch
+    const returning=dispatch.stage==='returning'&&!post.detached&&post.id===id('lord')&&g.battleReport(dispatch.battle)?.won
+    const returningOrder=o=>dispatch.order===o.id&&s.trip.order===o.id&&state.units[unit]?.order===o.id&&
+      state.units[unit].home===s.trip.from&&state.units[unit].path?.goal===s.trip.from&&
+      o.issuer===post.id&&o.to===s.trip.from&&o.state==='accepted'
     if(s.phase!=='travel'||!s.trip.order||!s.people[actor]||post.id!==g.control||post.unit!==unit||
-       !state.orders.some(o=>o.id===post.order&&o.unit===unit&&(o.state==='completed'||
+       !state.orders.some(o=>o.id===post.order&&o.unit===unit&&(returning?returningOrder(o):o.state==='completed'||
          post.detached&&(state.units[unit].order===o.id&&o.state==='accepted'||
            o.issuer===post.id&&o.state==='interrupted'&&state.skirmishes[post.clash]?.units.includes(unit)))))
       throw Error('接管人物与军阵不符')
@@ -492,6 +497,11 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   function guide(){
     const task=journey.task()
     if(task)return task
+    const homecoming=s.council.dispatch.homecoming
+    if(s.phase==='free'&&homecoming?.leader===me().id){
+      if(homecoming.arrived)return {kind:'日程',title:'自由行动',detail:'已回到清洲御殿，各备正在休整。'}
+      return {kind:'归城',title:'清洲城 · 回御殿',detail:'各备已解散休整。穿过城门，直行回御殿。',target:{...missionSpots.palace,name:'御殿'}}
+    }
     if(me()===hero&&s.council.dispatch.stage==='returned')
       return {kind:'日程',title:'自由行动',detail:'已经回到清洲。'}
     const cue=encounter()
@@ -806,6 +816,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
     if(s.phase==='travel'&&s.trip?.order){
       const d=s.council.dispatch,trip=s.trip
       // Cross-front handoff keeps the retainer's return journey intact.
+      if(d.stage==='station'&&d.read)return false
       if((d.stage==='station'||d.stage==='reportBattle'&&!d.read)&&target!==trip.actor&&!trip.post?.detached){
         const state=g.state(),p=state.people[target],unit=state.units[p?.unit]
         const plan=sc.operation?.detachments?.[unit?.id],battle=state.skirmishes[d.battle]
@@ -827,7 +838,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
       }
       function rememberPost(){
         if(!trip.post)return
-        if(s.people[trip.post.id])Object.assign(s.people[trip.post.id],body(g.state().people[trip.post.id]))
+        if(s.people[trip.post.id])Object.assign(s.people[trip.post.id],body(g.state().people[trip.post.id]),{facts:trip.post.facts})
         trip.heard??={}
         trip.heard[trip.post.id]=trip.post.facts
       }
@@ -928,7 +939,7 @@ export function experience(map,saved=null,episode=sunrise(map),district=null,con
   }
   return {engage,readDispatch:journey.readDispatch,proposeAward:journey.proposeAward,issueAwards:journey.issueAwards,
     get briefing(){return journey.briefing()},
-    act,tick,switchTo,navigate,itinerary,advanceColumn:journey.advanceColumn,save:()=>({town:structuredClone(s),world:g.save()}),
+    act,tick,switchTo,navigate,itinerary,advanceColumn:journey.advanceColumn,save:()=>({town:structuredClone(s),world:g.save(),location:place()}),
     snapshot:()=>({time:g.time,epoch:g.epoch,person:structuredClone(me()),location:place(),phase:s.phase}),
     get frame(){return frame()},get guide(){return guide()},get context(){return context()},get player(){return me()},get now(){return g.time},get place(){return place()},
     get councilView(){return councilView()},get tradeView(){return tradeView()},get reportView(){return reportView()},

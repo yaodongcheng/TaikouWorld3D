@@ -251,6 +251,10 @@ export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dis
     }
   }
   function tick(dt){
+    if(d.homecoming&&!d.homecoming.arrived&&dist(person('lord'),spots.palace)<2.6){
+      d.homecoming.arrived=true
+      person('lord').duty.work='在殿内处理政务'
+    }
     if(d.farewell&&dist(hero,person('neighbor'))>5){
       delete d.farewell
       release('neighbor')
@@ -444,6 +448,21 @@ export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dis
     if(s.trip.post?.detached)return flankBriefing(point)
     const chief=person('lord').name
     let lines
+    if(d.stage==='station'){
+      const post=s.trip.post,report=g.battleReport(d.battle)
+      if(!post||post.defending||post.id!==person('lord').id||post.id!==point.commander||
+         !report?.won||point.moving||point.contact||point.site===s.trip.from)return null
+      const gift=report.heirloom,home=sc.sites[s.trip.from].name
+      lines=[]
+      if(gift)lines.push(['近侍','殿下，这是'+gift.owner+'的佩刀「'+gift.item+'」。请您收下！'],
+        [chief,'嗯，那我就收下了。大家干得很好！'])
+      lines.push(['近侍',(gift?'「'+gift.item+'」已收妥。':'')+'各备已齐，伤员也安顿好了。请殿下下令班师。'])
+      const index=d.read??0
+      if(!lines[index])throw Error('班师进度与战报不符')
+      const [speaker,words]=lines[index]
+      return {speaker,words,index,total:lines.length,stage:d.stage,
+        gift:index===1?gift?.item:null,choices:index===lines.length-1?[{label:'返回'+home}]:null}
+    }
     if(d.stage==='halt'){
       lines=[[chief,'全军止步！在热田祈胜，等后队赶上来。'],
         [hero.name,'一路跑得喘不过气来……主公倒连气儿也没乱。']]
@@ -529,15 +548,24 @@ export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dis
     }
   }
   function disband(){
-    const body=g.disbandAtHome(d.battle)
+    const post=s.trip.post,body=g.disbandAtHome(d.battle,hero.id)
     if(!body)return false
+    const chief=person('lord')
+    if(post){
+      Object.assign(chief,g.disbandAtHome(d.battle),spots.gate,{facts:post.facts,moving:false,heading:0})
+      turn(chief,spots.palace)
+      d.homecoming={leader:chief.id,arrived:false}
+      know(chief,'率军返回'+sc.sites[s.trip.from].name)
+    }
     s.trip=null
     Object.assign(hero,body,spots.gate,{moving:false,heading:0})
+    if(post){hero.x+=1.95;hero.y-=1.3}
     control?.reset()
     if(d.previousClothes)hero.equipment.clothes=d.previousClothes
     for(const role of ['lord','friend','guard','elder']){
       const a=person(role)
       release(role)
+      if(post&&a===chief){a.duty.work='班师归城';continue}
       ;[a.x,a.y]=a.duty.stations[0]
       a.duty.work='归城休整'
     }
@@ -547,6 +575,7 @@ export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dis
       return true
     }
     place('neighbor',spots.gate.x+1.1,spots.gate.y-3.2,'等候藤吉郎归来')
+    if(post)hero.onStage=true
     turn(hero,person('neighbor'))
     next(d.after.won?'reunion':'refuge')
     return true
@@ -558,6 +587,23 @@ export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dis
     const paid=line.roll?.rows.find(r=>r.leader===me().id)?.paid
     if(paid)know(me(),'本役领赏'+paid+'贯')
     if(s.trip.post?.detached)return readFlank(line,index)
+    if(line.stage==='station'){
+      if(line.gift){
+        const a=person('lord')
+        if(!a.valuables?.includes(line.gift))a.valuables=[...(a.valuables??[]),line.gift]
+        know(me(),'收下了'+line.gift)
+      }
+      if(line.choices){
+        if(index!==0)return false
+        const result=g.depart(me().id,s.trip.from,d.battle)
+        if(!result.ok){d.error=result.error;return false}
+        hero.careerSite=null
+        d.order=s.trip.order=me().order=result.order.id
+        d.stage='returning';d.read=0;d.fraction=0
+        note('下令班师')
+        return true
+      }
+    }
     if(line.stage==='news'&&line.speaker==='传令兵')know(hero,d.report.site+'告急')
     if(line.stage==='frontNews'||line.stage==='reportBattle'||line.stage==='contact'&&s.trip.post)know(me(),line.words)
     if(line.index+1<line.total){d.read=line.index+1;return true}
@@ -662,7 +708,7 @@ export function dispatch({s,g,sc,hero,me,person,home,spots,show,phase,resume,dis
         note(point.contact?'本队接敌':'撤至'+point.siteName)
         return column()
       }
-      if(d.stage==='returning'&&s.trip.post){
+      if(d.stage==='returning'&&s.trip.post&&!(s.trip.post.id===person('lord').id&&d.after.won)){
         d.stage='station';d.fraction=0;note('撤回'+point.siteName)
         return column()
       }
